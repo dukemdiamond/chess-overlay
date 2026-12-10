@@ -24,7 +24,7 @@ It watches a 2D board in any browser or app, follows the game, and runs Stockfis
 - **Out of the way.** The eval bar and panel hide while the Analyzer is in front, and stay on the desktop where the board is when you switch desktops. When a game ends in checkmate, it opens in the Analyzer (you can turn this off in Settings > General).
 - **Panel size.** Small, Medium or Large, from the S/M/L button in the panel or in Settings.
 - **Chess.com account.** Link your username to see your ratings per time control, a rating-over-time chart and your recent games. Send any of them to the Analyzer for a full review. Only chess.com's public API is used: no login, and the app identifies itself with a generic User-Agent.
-- **Analyzer.** Every game the overlay sees is saved. Review it later with the move list, eval graph, accuracy, grade counts and a free-exploration board. PGN import and export.
+- **Analyzer.** Every game the overlay sees is saved. Review it later with the move list, eval graph, accuracy, the engine's top three lines and a free-exploration board. Click a grade count (say, Black's 2 mistakes) to jump to those moves. Retry a mistake to find the better move yourself. A progress bar shows how far the review is and about how long is left. PGN import and export.
 
 ## Requirements
 
