@@ -31,6 +31,13 @@ describe('computeLayout', () => {
     expect(l.panel.x + l.panel.width).toBeLessThanOrEqual(wa.width)
   })
 
+  it('moves the eval bar right of a board at the left screen edge', () => {
+    const l = computeLayout({ x: 4, y: 120, width: 640, height: 640 }, wa)
+    expect(l.evalSide).toBe('right')
+    expect(l.overlay.x).toBe(4)
+    expect(l.panel.x).toBeGreaterThanOrEqual(l.overlay.x + l.overlay.width)
+  })
+
   it('keeps a small board panel tall enough and on screen', () => {
     const l = computeLayout({ x: 100, y: 700, width: 300, height: 300 }, wa)
     expect(l.panel.height).toBe(520)

@@ -16,6 +16,8 @@ export interface OverlayLayout {
   overlay: Rect
   panel: Rect
   panelSide: 'left' | 'right' | 'overlap'
+  /** The eval bar goes right of the board when the board touches the screen's left edge. */
+  evalSide: 'left' | 'right'
 }
 
 /**
@@ -29,8 +31,9 @@ export function computeLayout(
   panelWidth: number = PANEL_WIDTH
 ): OverlayLayout {
   const PANEL_WIDTH = panelWidth
+  const evalSide = board.x - EVAL_BAR_GAP - EVAL_BAR_WIDTH < workArea.x ? 'right' : 'left'
   const overlay: Rect = {
-    x: Math.round(board.x - EVAL_BAR_GAP - EVAL_BAR_WIDTH),
+    x: Math.round(evalSide === 'left' ? board.x - EVAL_BAR_GAP - EVAL_BAR_WIDTH : board.x),
     y: Math.round(board.y),
     width: Math.round(board.width + EVAL_BAR_GAP + EVAL_BAR_WIDTH),
     height: Math.round(board.height)
@@ -38,7 +41,7 @@ export function computeLayout(
 
   const waRight = workArea.x + workArea.width
   const waBottom = workArea.y + workArea.height
-  const rightX = board.x + board.width + PANEL_GAP
+  const rightX = overlay.x + overlay.width + PANEL_GAP
   const leftX = overlay.x - PANEL_GAP - PANEL_WIDTH
   const fitsRight = rightX + PANEL_WIDTH <= waRight
   const fitsLeft = leftX >= workArea.x
@@ -70,7 +73,8 @@ export function computeLayout(
   return {
     overlay,
     panel: { x: Math.round(x), y: Math.round(y), width: PANEL_WIDTH, height: Math.round(height) },
-    panelSide
+    panelSide,
+    evalSide
   }
 }
 

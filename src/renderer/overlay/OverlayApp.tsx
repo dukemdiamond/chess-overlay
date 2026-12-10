@@ -30,6 +30,8 @@ export function OverlayApp() {
   const live = useLive()
   const settings = useSettings()
   const { h } = useWindowSize()
+  const [evalSide, setEvalSide] = useState<'left' | 'right'>('left')
+  useEffect(() => window.api.on('overlay:layout', (l) => setEvalSide(l.evalSide)), [])
   if (!live) return null
 
   const bottom = live.playerColor
@@ -48,11 +50,14 @@ export function OverlayApp() {
   return (
     <div className="overlay-root">
       {view?.evalBar !== false ? (
-        <div className={`overlay-eval ${dim ? 'dim' : ''}`} style={{ width: EVAL_BAR_WIDTH, height: h }}>
+        <div
+          className={`overlay-eval ${dim ? 'dim' : ''}`}
+          style={{ width: EVAL_BAR_WIDTH, height: h, ...(evalSide === 'left' ? { left: 0 } : { left: h + EVAL_BAR_GAP }) }}
+        >
           <EvalBar score={live.eval} bottom={bottom} />
         </div>
       ) : null}
-      <div className="overlay-board" style={{ left: EVAL_BAR_WIDTH + EVAL_BAR_GAP, width: h, height: h }}>
+      <div className="overlay-board" style={{ left: evalSide === 'left' ? EVAL_BAR_WIDTH + EVAL_BAR_GAP : 0, width: h, height: h }}>
         {showBadge ? (() => {
           const o = squareOrigin(last.uci.slice(2, 4), bottom, h)
           const inset = badge * 0.15

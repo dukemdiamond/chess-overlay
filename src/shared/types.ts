@@ -190,6 +190,8 @@ export interface Settings {
   /** Linked chess.com account, or empty. */
   chesscomUsername: string
   shortcuts: Record<ShortcutAction, string>
+  /** Hide Rooky from the Dock and the app switcher; it stays in the menu bar. macOS only. */
+  incognito: boolean
   hasApiKey: boolean
 }
 

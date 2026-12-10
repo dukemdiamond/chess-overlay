@@ -6,7 +6,7 @@ import { EvalGraph } from '../ui/EvalGraph'
 import { MoveList } from '../ui/MoveList'
 import { MoveExplain } from '../ui/MoveExplain'
 import { GradeBadge } from '../ui/GradeBadge'
-import { SettingsView } from './SettingsView'
+import { SettingsView, Tile } from './SettingsView'
 import { outcome } from '@shared/outcome'
 import { ChessComView } from './ChessComView'
 import { ImportDialog } from './ImportDialog'
@@ -294,8 +294,22 @@ export function AnalyzerApp() {
   return (
     <div className="az">
       <aside className="az-side">
-        <div className="az-side-head drag">
-          <span className="az-title">Games</span>
+        <nav className="az-nav drag">
+          <button className={`az-nav-item no-drag ${view === 'game' ? 'active' : ''}`} onClick={() => setView('game')}>
+            <Tile icon="board" tint="#2c66aa" size={26} />
+            <span>Games</span>
+          </button>
+          <button className={`az-nav-item no-drag ${view === 'chesscom' ? 'active' : ''}`} onClick={() => setView('chesscom')}>
+            <Tile icon="pawn" tint="#81b64c" size={26} />
+            <span>Chess.com</span>
+          </button>
+          <button className="az-nav-item no-drag" onClick={() => setView('settings')}>
+            <Tile icon="gear" tint="#8e8e93" size={26} />
+            <span>Settings</span>
+          </button>
+        </nav>
+        <div className="az-side-head">
+          <span className="az-title">Your games</span>
           <button className="btn-ghost no-drag" onClick={() => setImporting(true)}>
             Import PGN
           </button>
@@ -343,14 +357,6 @@ export function AnalyzerApp() {
               </div>
             </button>
           ))}
-        </div>
-        <div className="az-side-foot">
-          <button className={`btn-ghost ${view === 'chesscom' ? 'active' : ''}`} onClick={() => setView('chesscom')}>
-            Chess.com
-          </button>
-          <button className="btn-ghost" onClick={() => setView('settings')}>
-            Settings
-          </button>
         </div>
       </aside>
 

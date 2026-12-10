@@ -63,6 +63,7 @@ export function defaultSettings(cpuCount: number): Settings {
     askEffort: 'low',
     chesscomUsername: '',
     shortcuts: { ...DEFAULT_SHORTCUTS },
+    incognito: false,
     hasApiKey: false
   }
 }
