@@ -141,6 +141,28 @@ export function BarApp() {
   useEffect(() => {
     if (nextGameStarted) setReview(null)
   }, [nextGameStarted])
+  // Hint: lights up the piece to move on the real board, until the position changes
+  const [hintFen, setHintFen] = useState<string | null>(null)
+  const [hintBusy, setHintBusy] = useState(false)
+  const hintOn = hintFen !== null && live?.fen === hintFen
+  const flash = (text: string) => {
+    setNotice(text)
+    window.setTimeout(() => setNotice(''), 3000)
+  }
+  const hintClick = async () => {
+    if (hintOn) {
+      setHintFen(null)
+      void window.api.invoke('hint:clear')
+      return
+    }
+    if (!live?.board) return flash('No board to give a hint on')
+    setHintBusy(true)
+    const fen = live.fen
+    const r = await window.api.invoke('hint:show').catch(() => null)
+    setHintBusy(false)
+    if (r) setHintFen(fen)
+    else flash("Couldn't find a hint for this position")
+  }
   const openReview = () => {
     if (review === null) return
     void window.api.invoke('window:openAnalyzer', { gameId: review })
@@ -265,6 +287,14 @@ export function BarApp() {
         <button className="bar-chip" onClick={() => void window.api.invoke('ask:why')} data-tip={hint('Ask why', 'askWhy')}>
           <span>Why</span>
           {settings ? <Keys keys={keysFor(settings, 'askWhy')} /> : null}
+        </button>
+        <button
+          className={`bar-chip bar-tactic ${hintOn ? 'on' : ''}`}
+          onClick={() => void hintClick()}
+          disabled={hintBusy}
+          data-tip={hintOn ? 'Hide the hint' : 'Light up the piece to move'}
+        >
+          <span>{hintBusy ? 'Hint…' : 'Hint'}</span>
         </button>
         <button
           className={`bar-chip bar-tactic ${drop === 'tactic' ? 'on' : ''}`}

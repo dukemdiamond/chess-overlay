@@ -70,5 +70,14 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE games ADD COLUMN black_elo INTEGER;
   ALTER TABLE games ADD COLUMN url TEXT;
   ALTER TABLE games ADD COLUMN players_checked_at INTEGER;
+  `,
+  // 4: the game's moves as one string, to find the same game saved twice, and the game a copy belongs to
+  `
+  ALTER TABLE games ADD COLUMN move_key TEXT;
+  ALTER TABLE games ADD COLUMN duplicate_of INTEGER REFERENCES games(id) ON DELETE CASCADE;
+  UPDATE games SET move_key = (
+    SELECT group_concat(uci, ' ') FROM (SELECT uci FROM moves m WHERE m.game_id = games.id ORDER BY m.ply)
+  );
+  CREATE INDEX games_move_key ON games(user_id, move_key) WHERE move_key IS NOT NULL;
   `
 ]

@@ -228,6 +228,9 @@ describe('PlayerLookup', () => {
     expect(repo.getGame(id)!.white).toBe('TestPlayer')
     expect(repo.getGame(id)!.externalId).toBeNull()
     expect(repo.gamesByExternalId(['uuid-1002']).get('uuid-1002')).toBe(imported)
+    // the recording is a second copy of the imported game: the list shows that one only
+    expect(repo.listGames().map((g) => g.id)).toEqual([imported])
+    expect(repo.canonicalId(id)).toBe(imported)
   })
 })
 

@@ -61,6 +61,22 @@ export function MoveExplain({
         </span>
       </div>
       <GradeChip grade={move.grade} />
+      {/* the board comes before the lines that come and go, so it stays put from move to move */}
+      {showLine && line.uci.length ? (
+        <div className="mx-line-box">
+          <MiniLine
+            id={`${idPrefix}-mini`}
+            fen={line.fen}
+            uci={line.uci}
+            orientation={orientation}
+            firstColor={bad ? GRADE_COLOR[move.grade] : GRADE_COLOR.best}
+          />
+          <div className="mx-line-row">
+            <span className="mx-line">{formatLine(line.fen, line.san.slice(0, 8))}</span>
+            <CopyButton text={formatLine(line.fen, line.san.slice(0, 8))} label="Copy these moves" />
+          </div>
+        </div>
+      ) : null}
       {eloCap ? (
         better && move.capped ? (
           <div className="mx-better">
@@ -72,21 +88,6 @@ export function MoveExplain({
         <div className="mx-better">
           Better: <strong>{best.san[0]}</strong>
           {why ? `. ${why}` : null}
-        </div>
-      ) : null}
-      {showLine && line.uci.length ? (
-        <div className="mx-line-box">
-          <MiniLine
-            id={`${idPrefix}-mini-${move.ply}`}
-            fen={line.fen}
-            uci={line.uci}
-            orientation={orientation}
-            firstColor={bad ? GRADE_COLOR[move.grade] : GRADE_COLOR.best}
-          />
-          <div className="mx-line-row">
-            <span className="mx-line">{formatLine(line.fen, line.san.slice(0, 8))}</span>
-            <CopyButton text={formatLine(line.fen, line.san.slice(0, 8))} label="Copy these moves" />
-          </div>
         </div>
       ) : null}
       {text && move.explanation ? <p className="mx-text">{move.explanation}</p> : null}

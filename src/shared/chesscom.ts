@@ -167,8 +167,8 @@ export const MATCH_TAIL = 2
 /** Below this many matching moves, the whole game has to match exactly. */
 const MATCH_SHORT = 10
 /** A chess.com game must end within this window around the recorded one. */
-const MATCH_BEFORE_MS = 2 * 60_000
-const MATCH_AFTER_MS = 30 * 60_000
+export const MATCH_BEFORE_MS = 2 * 60_000
+export const MATCH_AFTER_MS = 30 * 60_000
 
 /** Position part of a FEN: placement, side to move, castling, en passant. */
 function positionKey(fen: string): string {

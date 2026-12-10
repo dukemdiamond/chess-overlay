@@ -6,6 +6,7 @@ import { CappedEngine } from './engine/capped'
 import { ChessComClient, PlayerLookup } from './chesscom'
 import { activeMode, eloCapOf, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
+import { Chess } from 'chess.js'
 import { readTactic } from '../shared/tactic'
 import { WindowManager } from './windows'
 import { registerShortcuts, type ShortcutHandlers } from './shortcuts'
@@ -176,6 +177,8 @@ app.whenReady().then(() => {
 
   /** The grade badge the overlay draws on the board, in overlay-window DIPs. */
   let badge: { x: number; y: number; size: number } | null = null
+  /** The hint highlight the overlay draws, in overlay-window DIPs. */
+  let hintMask: { x: number; y: number; size: number } | null = null
 
   /** Tells the capture window where our own bar, panel and badge are, so it ignores them. */
   const sendMask = (): void => {
@@ -188,6 +191,11 @@ app.whenReady().then(() => {
       .map((w) => w.getBounds())
       .map((b) => ({ x: b.x - d.x, y: b.y - d.y, width: b.width, height: b.height }))
     const o = windows.overlay
+    // the hint highlight covers a piece: capture must not read it as part of the board
+    if (hintMask && o && !o.isDestroyed() && o.isVisible()) {
+      const b = o.getBounds()
+      rects.push({ x: b.x - d.x + hintMask.x - 1, y: b.y - d.y + hintMask.y - 1, width: hintMask.size + 2, height: hintMask.size + 2 })
+    }
     if (badge && o && !o.isDestroyed() && o.isVisible()) {
       const b = o.getBounds()
       // a pixel of margin for the badge's shadow
@@ -282,6 +290,10 @@ app.whenReady().then(() => {
     badge = b
     sendMask()
   })
+  listen('overlay:hintMask', (m) => {
+    hintMask = m
+    sendMask()
+  })
   listen('capture:error', (e) => {
     console.warn('capture:', e)
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
@@ -358,6 +370,8 @@ app.whenReady().then(() => {
   handle('chesscom:overview', (username) => chesscom.overview(username))
   handle('chesscom:history', async (username, months) => {
     const h = await chesscom.history(username, months)
+    // live games recorded from these, so they show as saved instead of being imported again
+    players.linkRecorded(h.games)
     const local = repo.gamesByExternalId(h.games.map((g) => g.id))
     for (const g of h.games) g.gameId = local.get(g.id) ?? null
     chesscomGames = new Map(h.games.map((g) => [g.id, g]))
@@ -388,7 +402,8 @@ app.whenReady().then(() => {
 
   handle('games:list', () => repo.listGames())
   handle('games:progress', () => games.progress())
-  handle('games:get', (id) => repo.getGame(id))
+  // a hidden second copy (see Repo.markDuplicates) opens as the game it copies
+  handle('games:get', (id) => repo.getGame(repo.canonicalId(id)))
   handle('games:importPgn', (text) => games.importPgn(text))
   handle('games:delete', (id) => {
     repo.deleteGame(id)
@@ -406,6 +421,30 @@ app.whenReady().then(() => {
   })
 
   handle('ask:why', () => askWhy())
+  handle('hint:show', async (square) => {
+    const fen = live.state().fen
+    if (!fen || !live.state().board) return null
+    let from = typeof square === 'string' && /^[a-h][1-8]$/.test(square) ? square : null
+    let san = ''
+    if (!from) {
+      const cap = eloCapOf(settings.get())
+      const uci = cap
+        ? await capped.pick(fen, cap)
+        : (await engine.analyse(fen, { movetime: 1000, multipv: 1, priority: 'interactive' })).lines[0]?.pv[0]
+      if (!uci) return null
+      from = uci.slice(0, 2)
+      try {
+        san = new Chess(fen).move({ from, to: uci.slice(2, 4), promotion: uci[4] }).san
+      } catch {
+        return null
+      }
+    }
+    // the position may have moved on while Stockfish thought
+    if (live.state().fen !== fen) return null
+    windows.sendTo('overlay', 'overlay:hint', { fen, square: from })
+    return { square: from, san }
+  })
+  handle('hint:clear', () => windows.sendTo('overlay', 'overlay:hint', null))
   handle('tactic:find', async () => {
     const fen = live.state().fen
     if (!fen) return null

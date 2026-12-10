@@ -33,6 +33,14 @@ export function Tactic({ fen, orientation }: { fen: string; orientation: Color }
     }
   }, [fen, tries])
 
+  // the hint lights up the piece to move, here and on the real board
+  const hintSquare = result && step === 1 && result.uci.length ? result.uci[0].slice(0, 2) : null
+  useEffect(() => {
+    if (!hintSquare) return
+    void window.api.invoke('hint:show', hintSquare)
+    return () => void window.api.invoke('hint:clear')
+  }, [hintSquare])
+
   return (
     <div className="history tactic fade-in">
       <div className="history-tabs">
@@ -47,7 +55,7 @@ export function Tactic({ fen, orientation }: { fen: string; orientation: Color }
           {result && step >= 2 && result.uci.length ? (
             <MiniLine id="tactic" fen={result.fen} uci={result.uci} orientation={orientation} firstColor="#81b64c" />
           ) : (
-            <Board id="tactic-still" fen={fen} orientation={orientation} showNotation={false} />
+            <Board id="tactic-still" fen={fen} orientation={orientation} showNotation={false} hint={hintSquare} />
           )}
         </div>
         <div className="tactic-text">
@@ -58,8 +66,8 @@ export function Tactic({ fen, orientation }: { fen: string; orientation: Color }
           ) : (
             <>
               <p className="tactic-clue">{result.clue}</p>
-              {result.found && step >= 1 && result.piece ? (
-                <p className="tactic-hint">It starts with {result.piece}.</p>
+              {step >= 1 && result.piece ? (
+                <p className="tactic-hint">{result.found ? `It starts with ${result.piece}.` : `Move ${result.piece}.`}</p>
               ) : null}
               {step >= 2 ? (
                 <div className="tactic-answer">
@@ -72,7 +80,7 @@ export function Tactic({ fen, orientation }: { fen: string; orientation: Color }
                 </div>
               ) : null}
               <div className="tactic-steps">
-                {result.found && step === 0 ? (
+                {step === 0 && result.piece ? (
                   <button className="tactic-btn" onClick={() => setStep(1)}>
                     Hint
                   </button>

@@ -1,4 +1,6 @@
 import {
+  MATCH_AFTER_MS,
+  MATCH_BEFORE_MS,
   matchRecordedGame,
   parseArchive,
   parseProfile,
@@ -172,8 +174,45 @@ export class PlayerLookup {
     )
     this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
     if (!match) return 'none'
+    this.link(gameId, match)
+    this.notify()
+    return 'found'
+  }
+
+  /**
+   * Links finished live games to the chess.com games they were, from a list the
+   * Chess.com screen just fetched, so those games show as saved and are not
+   * imported a second time. Returns how many were linked.
+   */
+  linkRecorded(candidates: ChessComGame[]): number {
+    const ends = candidates.map((c) => c.endTime).filter((t) => t > 0)
+    if (!ends.length) return 0
+    // a match ends within [started - MATCH_BEFORE, ended + MATCH_AFTER] of the recording
+    const ids = this.repo.unlinkedLiveGames(Math.min(...ends) - MATCH_AFTER_MS, Math.max(...ends) + MATCH_BEFORE_MS)
+    let n = 0
+    for (const id of ids) {
+      const g = this.repo.getGame(id)
+      if (!g || !g.moves.length) continue
+      const match = matchRecordedGame(
+        { initialFen: g.initialFen, ucis: g.moves.map((m) => m.uci), startedAt: g.startedAt, endedAt: g.endedAt },
+        candidates
+      )
+      if (!match) continue
+      this.repo.updateGame(id, { playersCheckedAt: Date.now() })
+      this.link(id, match)
+      n++
+    }
+    if (n) this.notify()
+    return n
+  }
+
+  /** Copies names, ratings, link and chess.com id from the matching chess.com game onto a live game. */
+  private link(gameId: number, match: ChessComGame): void {
+    const g = this.repo.getGame(gameId)
+    if (!g) return
     // the chess.com id lets the Chess.com screen open this game instead of importing it again
     const taken = this.repo.gamesByExternalId([match.id]).get(match.id)
+    const twin = taken !== undefined && taken !== gameId
     this.repo.updateGame(gameId, {
       white: match.white.username,
       black: match.black.username,
@@ -181,12 +220,11 @@ export class PlayerLookup {
       blackElo: match.black.rating || null,
       url: match.url || null,
       playerColor: match.color,
-      ...(taken === undefined || taken === gameId ? { externalId: match.id } : {}),
+      // already imported from chess.com: this recording is a second copy, so it hides behind that one
+      ...(twin ? { duplicateOf: this.repo.canonicalId(taken) } : { externalId: match.id }),
       ...(g.result === '*' ? { result: resultOf(match) } : {})
     })
     const updated = this.repo.getGame(gameId)
     if (updated) this.repo.updateGame(gameId, { pgn: buildPgn(updated, false) })
-    this.notify()
-    return 'found'
   }
 }

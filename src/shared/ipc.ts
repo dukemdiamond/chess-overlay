@@ -83,6 +83,12 @@ export interface InvokeMap {
   'ask:why': { args: []; result: void }
   /** Looks for a tactic in the current live position. */
   'tactic:find': { args: []; result: TacticResult | null }
+  /**
+   * Lights up a square on the real board: the given one, or the square of the piece
+   * Stockfish would move (at the mode's Elo cap, if set). Null clears it.
+   */
+  'hint:show': { args: [square?: string | null]; result: { square: string; san: string } | null }
+  'hint:clear': { args: []; result: void }
   /** Opens the panel and asks this question about the selected move. */
   'ask:question': { args: [string]; result: void }
   'ask:send': { args: [AskRequest]; result: void }
@@ -126,6 +132,8 @@ export interface EventMap {
   'capture:command': CaptureCommand
   /** Which side of the board the overlay draws the eval bar on. */
   'overlay:layout': { evalSide: 'left' | 'right' }
+  /** The hint square to light up while the board shows `fen`, or null. */
+  'overlay:hint': { fen: string; square: string } | null
 }
 
 /** One-way messages from renderers to main. */
@@ -137,6 +145,8 @@ export interface SendMap {
   'panel:select': { ply: number }
   /** Where the overlay draws the grade badge, in overlay-window DIPs, or null. Capture ignores it. */
   'overlay:badge': { x: number; y: number; size: number } | null
+  /** Where the hint highlight is drawn, in overlay-window DIPs, so capture ignores it. */
+  'overlay:hintMask': { x: number; y: number; size: number } | null
 }
 
 export type InvokeChannel = keyof InvokeMap
@@ -175,6 +185,8 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'engine:analyse',
   'engine:status',
   'tactic:find',
+  'hint:show',
+  'hint:clear',
   'ask:why',
   'ask:question',
   'ask:send',
@@ -209,7 +221,8 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'panel:scroll',
   'analyzer:open',
   'capture:command',
-  'overlay:layout'
+  'overlay:layout',
+  'overlay:hint'
 ]
 
-export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'capture:templates', 'panel:select', 'overlay:badge']
+export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'capture:templates', 'panel:select', 'overlay:badge', 'overlay:hintMask']
