@@ -28,9 +28,9 @@ describe('ask context', () => {
     const ctx = moveContext(moves, 1, 'b')
     expect(ctx).toContain('You play Black.')
     expect(ctx).toContain('Game so far: 1.e4\n')
-    expect(ctx).toContain('Move: 1... f6 by Black')
+    expect(ctx).toContain('Move: f6 by Black (move 1)')
     expect(ctx).toContain(`FEN before: ${moves[1].fenBefore}`)
-    expect(ctx).toContain('1. 1...e5 2.Nf3 (+0.3)')
+    expect(ctx).toContain('Line 1: e5 2.Nf3 (+0.3)')
     expect(ctx).toContain('Engine line after the move: 2.Qh5')
   })
 

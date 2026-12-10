@@ -236,27 +236,27 @@ export function fullmoveNumber(fen: string): number {
   return Number(fen.split(' ')[5] ?? 1) || 1
 }
 
-/** "23...Bxf3 24.gxf3 Qg5+" from a FEN and SAN moves. */
+/**
+ * "Bxf3 24.gxf3 Qg5+" from a FEN and SAN moves. Numbers go before White's moves
+ * only; a line that starts with Black has no "..." prefix.
+ */
 export function formatLine(fen: string, san: string[], maxMoves = san.length): string {
   let num = fullmoveNumber(fen)
   let turn = sideToMove(fen)
   const parts: string[] = []
-  san.slice(0, maxMoves).forEach((m, i) => {
-    if (turn === 'w') parts.push(`${num}.${m}`)
-    else parts.push(i === 0 ? `${num}...${m}` : m)
+  san.slice(0, maxMoves).forEach((m) => {
+    parts.push(turn === 'w' ? `${num}.${m}` : m)
     if (turn === 'b') num++
     turn = opposite(turn)
   })
   return parts.join(' ')
 }
 
-/** SAN with a move number, e.g. "23. Nf3" or "23... Nf6". */
-export function numberedSan(fenBefore: string, san: string): string {
-  const n = fullmoveNumber(fenBefore)
-  return sideToMove(fenBefore) === 'w' ? `${n}. ${san}` : `${n}... ${san}`
+/** Move number of the move played from `fenBefore`. */
+export function moveNumber(fenBefore: string): number {
+  return fullmoveNumber(fenBefore)
 }
 
-/** EPD key (placement, side, castling, en passant) for position lookups. */
 export function epd(fen: string): string {
   return fen.split(' ').slice(0, 4).join(' ')
 }

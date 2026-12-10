@@ -1,4 +1,4 @@
-import { formatLine, fullmoveNumber, numberedSan } from './board'
+import { formatLine, fullmoveNumber } from './board'
 import { GRADE_LABEL } from './grading'
 import { formatScore } from './winprob'
 import type { Color, GradedMove, SanLine } from './types'
@@ -14,10 +14,11 @@ How to answer:
 - Give an evaluation in pawns at most once.
 - Only state lines and evaluations that appear in the engine output you were given or that the engine_analyse tool returned. To check a different move or a "what if", call engine_analyse instead of guessing.
 - When the engine's reason isn't clear from the lines, say "the engine prefers" instead of inventing a reason.
-- Don't narrate your tool use, and don't open with praise or filler. No exclamation marks, no emoji, no headings.
+- Don't narrate your tool use, and don't open with praise or filler. No exclamation marks, no emoji, no headings, no bullet points, no em dashes.
+- Put move numbers only before White's moves ("6.exd6 Bxd6"). Never write "..." before a Black move; say "Black plays Nf6" instead.
 
 Bad: "Great question! This move is actually quite interesting, as it showcases a key strategic concept. It's important to note that the knight plays a crucial role here."
-Good: "Nf3 drops the e5 pawn. After 5...Nxe5 6.Nxe5 Qxe5, Black is a pawn up with a centralized queen."`
+Good: "Nf3 drops the e5 pawn. Black takes with Nxe5, and after 6.Nxe5 Qxe5 Black is a pawn up with a centralized queen."`
 
 const MARK: Partial<Record<GradedMove['grade'], string>> = {
   brilliant: '!!',
@@ -43,23 +44,20 @@ export function moveContext(moves: GradedMove[], ply: number, playerColor: Color
   out.push(`You play ${playerColor === 'w' ? 'White' : 'Black'}.`)
   const before = moves.slice(0, ply)
   if (before.length) {
-    let broke = true
     const marked = before.map((x) => {
-      const n = fullmoveNumber(x.fenBefore)
-      const num = x.color === 'w' ? `${n}.` : broke ? `${n}...` : ''
+      const num = x.color === 'w' ? `${fullmoveNumber(x.fenBefore)}.` : ''
       const sym = MARK[x.grade]
-      broke = Boolean(sym)
       return num + x.san + (sym ? ` (${sym} ${GRADE_LABEL[x.grade].toLowerCase()})` : '')
     })
     out.push(`Game so far: ${marked.join(' ')}`)
   }
-  out.push(`Move: ${numberedSan(m.fenBefore, m.san)} by ${m.color === 'w' ? 'White' : 'Black'}, graded ${GRADE_LABEL[m.grade]}.`)
+  out.push(`Move: ${m.san} by ${m.color === 'w' ? 'White' : 'Black'} (move ${fullmoveNumber(m.fenBefore)}), graded ${GRADE_LABEL[m.grade]}.`)
   out.push(`FEN before: ${m.fenBefore}`)
   out.push(`FEN after: ${m.fenAfter}`)
   out.push(`Eval before: ${formatScore(m.evalBefore)}. Eval after: ${formatScore(m.evalAfter)} (White's point of view, in pawns).`)
   if (m.lines.length) {
     out.push('Engine top lines before the move:')
-    m.lines.forEach((l, i) => out.push(`${i + 1}. ${lineText(m.fenBefore, l)}`))
+    m.lines.forEach((l, i) => out.push(`Line ${i + 1}: ${lineText(m.fenBefore, l)}`))
   }
   if (m.refutation?.san.length) out.push(`Engine line after the move: ${lineText(m.fenAfter, m.refutation)}`)
   const motifs = m.motifs.filter((x) => x.kind !== 'none')
