@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest'
+import { Chess } from 'chess.js'
+import { GameTracker, fenFromPlacement, type TrackerEvent } from '@shared/tracker'
+import { START_FEN, START_PLACEMENT, placementFromFen } from '@shared/board'
+
+function placements(sans: string[], from = START_FEN): string[] {
+  const c = new Chess(from)
+  return sans.map((s) => {
+    c.move(s)
+    return placementFromFen(c.fen())
+  })
+}
+
+/** Pushes each placement twice (a stable reading) and collects events. */
+function feed(t: GameTracker, ps: string[], times = 2): TrackerEvent[] {
+  const out: TrackerEvent[] = []
+  for (const p of ps) for (let i = 0; i < times; i++) out.push(...t.push(p))
+  return out
+}
+
+const moves = (ev: TrackerEvent[]) => ev.filter((e) => e.type === 'move').map((e) => (e as { san: string }).san)
+
+describe('GameTracker', () => {
+  it('waits for a stable start, then records moves', () => {
+    const t = new GameTracker()
+    expect(t.push(START_PLACEMENT)).toEqual([])
+    expect(t.push(START_PLACEMENT)).toEqual([{ type: 'new-game', fen: START_FEN, gap: false }])
+    const ev = feed(t, placements(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']))
+    expect(moves(ev)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'])
+    expect(t.ucis).toEqual(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'])
+    expect(t.ply).toBe(5)
+  })
+
+  it('ignores a single noisy frame', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    const noisy = START_PLACEMENT.replace('P', '.')
+    expect(t.push(noisy)).toEqual([])
+    expect(moves(feed(t, placements(['d4'])))).toEqual(['d4'])
+  })
+
+  it('handles castling, en passant and promotion', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    const line = ['e4', 'd5', 'e5', 'f5', 'exf6', 'Nc6', 'fxg7', 'Bf5', 'gxh8=Q', 'Qd7', 'Nf3', 'O-O-O', 'Bc4', 'e6', 'O-O']
+    expect(moves(feed(t, placements(line)))).toEqual(line)
+  })
+
+  it('picks the right promotion piece', () => {
+    const fen = '8/P7/8/8/8/8/8/k6K w - - 0 1'
+    const t = new GameTracker({ lostFrames: 2 })
+    feed(t, [placementFromFen(fen)])
+    const ev = feed(t, placements(['a8=N', 'Kb2'], fen))
+    expect(moves(ev)).toEqual(['a8=N', 'Kb2'])
+  })
+
+  it('catches two moves seen in one frame', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    const ps = placements(['e4', 'c5', 'Nf3', 'd6'])
+    const ev = feed(t, [ps[0], ps[2], ps[3]])
+    expect(moves(ev)).toEqual(['e4', 'c5', 'Nf3', 'd6'])
+  })
+
+  it('follows a takeback, and a takeback followed by a new move', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    const ps = placements(['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6'])
+    feed(t, ps)
+    // undo Nf6
+    expect(feed(t, [ps[4]])).toEqual([{ type: 'takeback', toPly: 5 }])
+    // undo back to after Nc6 and play Qxf7+ instead of Bc4 Nf6
+    const alt = placements(['e4', 'e5', 'Qh5', 'Nc6', 'Qxf7+'])
+    const ev = feed(t, [alt[4]])
+    expect(ev[0]).toEqual({ type: 'takeback', toPly: 4 })
+    expect(moves(ev)).toEqual(['Qxf7+'])
+    expect(t.ply).toBe(5)
+  })
+
+  it('starts a new game when the start position comes back', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4', 'e5', 'Nf3', 'Nc6']))
+    const ev = feed(t, [START_PLACEMENT])
+    expect(ev).toEqual([{ type: 'new-game', fen: START_FEN, gap: false }])
+    expect(t.ply).toBe(0)
+  })
+
+  it('treats the start position early in a game as a takeback', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4']))
+    expect(feed(t, [START_PLACEMENT])).toEqual([{ type: 'takeback', toPly: 0 }])
+  })
+
+  it('joins a game in progress once a move shows whose turn it is', () => {
+    const t = new GameTracker({ lostFrames: 3 })
+    const c = new Chess()
+    for (const s of ['d4', 'd5', 'c4', 'e6', 'Nc3']) c.move(s)
+    const mid = placementFromFen(c.fen())
+    expect(feed(t, [mid], 3)).toEqual([{ type: 'lost' }])
+    c.move('Nf6')
+    const ev = feed(t, [placementFromFen(c.fen())])
+    expect(ev[0]).toMatchObject({ type: 'new-game', gap: true })
+    expect((ev[0] as { fen: string }).fen.split(' ')[1]).toBe('b')
+    expect(moves(ev)).toEqual(['Nf6'])
+  })
+
+  it('loses track after an unexplained jump and recovers', () => {
+    const t = new GameTracker({ lostFrames: 4 })
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4', 'e5']))
+    const c = new Chess()
+    for (const s of ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6']) c.move(s)
+    expect(feed(t, [placementFromFen(c.fen())], 2)).toEqual([])
+    expect(feed(t, [placementFromFen(c.fen())], 2)).toEqual([{ type: 'lost' }])
+    expect(t.started).toBe(false)
+    c.move('Nc3')
+    expect(moves(feed(t, [placementFromFen(c.fen())]))).toEqual(['Nc3'])
+  })
+})
+
+describe('fenFromPlacement', () => {
+  it('fills castling rights from the piece placement', () => {
+    expect(fenFromPlacement(START_PLACEMENT, 'w')).toBe(START_FEN)
+    const p = placementFromFen('r3k3/8/8/8/8/8/8/4K2R w - - 0 1')
+    expect(fenFromPlacement(p, 'b')).toBe('r3k3/8/8/8/8/8/8/4K2R b Kq - 0 1')
+  })
+
+  it('rejects a side to move that leaves the other king in check', () => {
+    const p = placementFromFen('4k3/8/8/8/8/8/8/4KR2 w - - 0 1')
+    const check = placementFromFen('4k3/8/8/8/8/8/8/4R1K1 w - - 0 1')
+    expect(fenFromPlacement(check, 'w')).toBeNull()
+    expect(fenFromPlacement(check, 'b')).not.toBeNull()
+    expect(fenFromPlacement(p, 'w')).not.toBeNull()
+  })
+})
