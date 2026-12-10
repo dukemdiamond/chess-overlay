@@ -6,7 +6,7 @@ import type { BrowserWindow } from 'electron'
  * Development hooks, all off unless the environment variable is set:
  * - CHESS_OVERLAY_IMPORT=<file.pgn>   import a PGN at startup
  * - CHESS_OVERLAY_SNAPSHOT_DIR=<dir>  save PNGs of every window after a delay, then quit
- * - CHESS_OVERLAY_LOG_LIVE=1          log watch state changes and live moves
+ * - CHESS_OVERLAY_LOG_LIVE=1          also print the live log (always in userData/live.log) to the terminal
  * - CHESS_OVERLAY_NO_WATCH=1          don't start watching the screen at launch
  * - CHESS_OVERLAY_FAKE_SCREEN=<dir>   play the PNGs in <dir> (sorted) to the capture window instead of the screen
  * - CHESS_OVERLAY_NO_SHORTCUTS=1      don't register global shortcuts, so a test run never takes keys from other apps

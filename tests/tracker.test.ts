@@ -132,6 +132,27 @@ describe('GameTracker', () => {
     expect(t.ply).toBe(3)
   })
 
+  it('keeps following when one square is misread for the rest of the game', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4']))
+    // from here on the h8 rook reads as empty, as a stuck highlight might cause
+    const spoil = (p: string) => p.slice(0, 7) + '.' + p.slice(8)
+    const later = placements(['e4', 'c5', 'Nf3', 'd6', 'Nc3', 'Nf6', 'Bc4', 'e6']).slice(1).map(spoil)
+    const ev = feed(t, later, 3)
+    expect(moves(ev)).toEqual(['c5', 'Nf3', 'd6', 'Nc3', 'Nf6', 'Bc4', 'e6'])
+    expect(ev.some((e) => e.type === 'lost')).toBe(false)
+  })
+
+  it('does not accept a near reading whose moved piece is misread', () => {
+    const t = new GameTracker({ lostMs: 60_000 })
+    feed(t, [START_PLACEMENT])
+    // e2 empty and e4 empty: no move's own squares match, so nothing is guessed
+    const odd = START_PLACEMENT.slice(0, 52) + '.' + START_PLACEMENT.slice(53, 62) + '.' + START_PLACEMENT.slice(63)
+    expect(moves(feed(t, [odd], 6))).toEqual([])
+    expect(t.ply).toBe(0)
+  })
+
   it('loses track once an unexplained position stays for a while', () => {
     const t = new GameTracker()
     feed(t, [START_PLACEMENT])
