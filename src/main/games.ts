@@ -4,7 +4,7 @@ import { accuracies, reviewGame } from '../shared/review'
 import { openingOfGame } from '../shared/openings'
 import type { Repo } from './db/repo'
 import type { EngineManager } from './engine/manager'
-import type { GameResult } from '../shared/types'
+import type { GameResult, ReviewProgress } from '../shared/types'
 
 interface ReviewJob {
   gameId: number
@@ -18,6 +18,10 @@ export class GameService {
   private jobs: ReviewJob[] = []
   private running = false
   private stopped = false
+  private current: { job: ReviewJob; done: number; startedAt: number } | null = null
+  /** Measured ms per reviewed move at each depth, for estimates before a review starts. */
+  private msPerMove = new Map<number, number>()
+  private progressListener: (p: ReviewProgress[]) => void = () => undefined
 
   constructor(
     private repo: Repo,
@@ -101,6 +105,42 @@ export class GameService {
     return buildPgn(g, true)
   }
 
+  onProgress(listener: (p: ReviewProgress[]) => void): void {
+    this.progressListener = listener
+  }
+
+  /** The game under review and the games waiting, with time estimates. */
+  progress(): ReviewProgress[] {
+    const out: ReviewProgress[] = []
+    let eta = 0
+    if (this.current) {
+      const { job, done, startedAt } = this.current
+      const per = this.estimate(job.depth, done, Date.now() - startedAt)
+      eta = Math.max(0, job.ucis.length - done) * per
+      out.push({ gameId: job.gameId, done, total: job.ucis.length, etaMs: eta, ahead: 0 })
+    }
+    this.jobs.forEach((job, i) => {
+      eta += job.ucis.length * this.estimate(job.depth, 0, 0)
+      out.push({ gameId: job.gameId, done: 0, total: job.ucis.length, etaMs: eta, ahead: i + (this.current ? 1 : 0) })
+    })
+    return out
+  }
+
+  /**
+   * Ms per move: the pace of the review so far once a few moves are in, the
+   * pace of earlier reviews at this depth before that.
+   */
+  private estimate(depth: number, done: number, elapsed: number): number {
+    const known = this.msPerMove.get(depth) ?? 40 * depth
+    if (done < 3) return known
+    const pace = elapsed / done
+    return done < 10 ? (pace + known) / 2 : pace
+  }
+
+  private emitProgress(): void {
+    this.progressListener(this.progress())
+  }
+
   /** Stops after the current engine call; used on quit. */
   stop(): void {
     this.stopped = true
@@ -111,6 +151,7 @@ export class GameService {
     if (this.stopped) return
     this.jobs = this.jobs.filter((j) => j.gameId !== job.gameId)
     this.jobs.push(job)
+    this.emitProgress()
     void this.run()
   }
 
@@ -121,6 +162,8 @@ export class GameService {
       while (this.jobs.length) {
         const job = this.jobs.shift()!
         if (!this.repo.getGame(job.gameId)) continue
+        this.current = { job, done: 0, startedAt: Date.now() }
+        this.emitProgress()
         try {
           new Chess(job.initialFen)
           const moves = await reviewGame(
@@ -130,9 +173,16 @@ export class GameService {
             (move) => {
               if (this.stopped || !this.repo.getGame(job.gameId)) throw new Error('deleted')
               this.repo.putMove(job.gameId, move)
+              if (this.current) this.current.done++
               this.notify()
+              this.emitProgress()
             }
           )
+          if (moves.length && this.current) {
+            const pace = (Date.now() - this.current.startedAt) / moves.length
+            const old = this.msPerMove.get(job.depth)
+            this.msPerMove.set(job.depth, old === undefined ? pace : old * 0.5 + pace * 0.5)
+          }
           this.repo.replaceMoves(job.gameId, moves)
           this.finalize(job.gameId, job.depth)
           this.notify()
@@ -140,9 +190,12 @@ export class GameService {
           if (this.stopped) return
           if ((e as Error).message !== 'deleted') console.error('review failed', e)
         }
+        this.current = null
       }
     } finally {
       this.running = false
+      this.current = null
+      this.emitProgress()
     }
   }
 }

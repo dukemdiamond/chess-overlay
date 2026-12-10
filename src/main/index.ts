@@ -62,6 +62,7 @@ app.whenReady().then(() => {
     }, 150)
   }
   const games = new GameService(repo, engine, notifyGames, () => settings.get().refineDepth)
+  games.onProgress((p) => windows.sendTo('analyzer', 'games:review', p))
 
   const ask = new AskService({
     repo,
@@ -343,6 +344,7 @@ app.whenReady().then(() => {
   })
 
   handle('games:list', () => repo.listGames())
+  handle('games:progress', () => games.progress())
   handle('games:get', (id) => repo.getGame(id))
   handle('games:importPgn', (text) => games.importPgn(text))
   handle('games:delete', (id) => {

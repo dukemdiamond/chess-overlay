@@ -86,6 +86,18 @@ export interface GradedMove {
   depth: number
 }
 
+/** A game being reviewed by the engine, or waiting its turn. */
+export interface ReviewProgress {
+  gameId: number
+  /** Moves reviewed so far. */
+  done: number
+  total: number
+  /** Estimated time until this game's review is done, including games ahead of it. */
+  etaMs: number
+  /** Games still ahead of this one in the queue. */
+  ahead: number
+}
+
 export type GameResult = '1-0' | '0-1' | '1/2-1/2' | '*'
 
 export interface GameSummary {
