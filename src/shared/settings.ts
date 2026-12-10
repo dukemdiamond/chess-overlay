@@ -32,7 +32,7 @@ export function defaultSettings(cpuCount: number): Settings {
     engineThreads: Math.max(1, cpuCount - 1),
     engineHashMb: 256,
     liveMovetimeMs: 600,
-    refineDepth: 20,
+    refineDepth: 16,
     badgeGrades: [
       'brilliant',
       'great',
