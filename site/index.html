@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-theme-key="rooky-theme-v2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rooky: learn from the games you already play</title>
+    <meta name="description" content="Rooky sits next to your chess board on the Mac. After each move it shows how good the move was, what was better, and why. Free and open source." />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/site.css" />
+    <script>
+      // apply the saved theme before first paint
+      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme-v2') || 'light'
+    </script>
+  </head>
+  <body>
+    <div class="sheet">
+      <header class="nav-wrap">
+        <nav class="nav">
+          <a class="brand" href="#top" aria-label="Rooky home">
+            <svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
+            <span>rooky</span>
+          </a>
+          <a href="#how">How it helps</a>
+          <a href="#review">Review</a>
+          <a href="#questions">Questions</a>
+          <a href="https://github.com/dukemdiamond/chess-overlay">GitHub</a>
+          <span class="nav-gap"></span>
+          <a class="btn btn-quiet nav-cta" href="https://github.com/dukemdiamond/chess-overlay/releases/latest">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.2 1.5h1.6v7.1l2.5-2.5 1.1 1.1L8 11.6 3.6 7.2l1.1-1.1 2.5 2.5zM2.5 12.5h11V14h-11z" /></svg>
+            Get Rooky
+          </a>
+          <div class="theme" role="radiogroup" aria-label="Theme">
+            <button role="radio" data-set-theme="system" aria-label="Match system">
+              <svg viewBox="0 0 16 16"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.6v9.8a4.9 4.9 0 0 1 0-9.8z" /></svg>
+            </button>
+            <button role="radio" data-set-theme="light" aria-label="Light">
+              <svg viewBox="0 0 16 16"><path d="M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM7.3.8h1.4v2H7.3zm0 12.4h1.4v2H7.3zM.8 7.3h2v1.4h-2zm12.4 0h2v1.4h-2zM2.4 3.4l1-1 1.4 1.4-1 1zm8.8 8.8 1-1 1.4 1.4-1 1zM2.4 12.6l1.4-1.4 1 1-1.4 1.4zm8.8-8.8 1.4-1.4 1 1-1.4 1.4z" /></svg>
+            </button>
+            <button role="radio" data-set-theme="dark" aria-label="Dark">
+              <svg viewBox="0 0 16 16"><path d="M10.6 1.8A6.5 6.5 0 1 0 14.2 9a5.2 5.2 0 0 1-3.6-7.2z" /></svg>
+            </button>
+          </div>
+        </nav>
+      </header>
+
+      <main id="top">
+        <!-- hero -->
+        <section class="hero hero-board">
+<div class="hero-text">
+            <span class="pill">
+              <svg class="rook rook-sm" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
+              Free and open source, for Mac
+            </span>
+            <h1>Learn from the games you already play.</h1>
+            <p class="lede">Rooky sits next to your board on chess.com or lichess. After each move it shows how good the move was, what was better, and why.</p>
+            <div class="cta-pair">
+              <a class="cta-main" href="https://github.com/dukemdiamond/chess-overlay/releases/latest">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.2 1.5h1.6v7.1l2.5-2.5 1.1 1.1L8 11.6 3.6 7.2l1.1-1.1 2.5 2.5zM2.5 12.5h11V14h-11z" /></svg>
+                Download for Mac
+              </a>
+              <a class="cta-side" href="https://github.com/dukemdiamond/chess-overlay">Read the source</a>
+            </div>
+            <p class="fine">For Macs with Apple silicon.</p>
+          </div>
+
+          <figure class="demo" aria-label="Rooky reviewing the Opera Game, one move at a time">
+            <div class="demo-top">
+              <span class="mono">Morphy vs Duke of Brunswick, 1858</span>
+              <span class="demo-steps">
+                <button data-step="-1" aria-label="Previous move"><svg viewBox="0 0 16 16"><path d="M10.4 2.6 11.6 3.8 7.4 8l4.2 4.2-1.2 1.2L5 8z" /></svg></button>
+                <button data-step="1" aria-label="Next move"><svg viewBox="0 0 16 16"><path d="M5.6 2.6 4.4 3.8 8.6 8l-4.2 4.2 1.2 1.2L11 8z" /></svg></button>
+              </span>
+            </div>
+            <div class="review-board">
+              <div class="evalbar" aria-hidden="true"><div class="evalbar-fill"></div><span class="evalbar-num"></span></div>
+              <div class="board" role="img" aria-label="Chess board"></div>
+            </div>
+            <div class="demo-note" aria-live="polite">
+              <div class="ri-head"><span class="ri-san"></span><span class="ri-grade"></span><span class="ri-eval mono"></span></div>
+              <p class="ri-text"></p>
+              <p class="ri-better"></p>
+            </div>
+            <div class="demo-progress" aria-hidden="true"><i></i></div>
+          </figure>
+        </section>
+
+        <!-- follows the game -->
+        <section class="feature feature-shots" id="how">
+          <div class="feature-text">
+            <h2>Follows the game<br />on your screen.</h2>
+            <p>Start a new game and Rooky learns your board from the starting position. After that it reads every move, from either side.</p>
+            <ul class="feature-list">
+              <li><span>Eval bar</span>left of the board, from your side</li>
+              <li><span>Badge</span>on the square the move landed on</li>
+              <li><span>Panel</span>the better move, played out on a small board</li>
+            </ul>
+            <div class="chips-row">
+              <span class="chip-dark">chess.com</span>
+              <span class="chip-dark">lichess.org</span>
+              <span class="chip-dark">Any 2D board</span>
+            </div>
+          </div>
+          <div class="feature-shots-stack">
+            <img class="shot-panel" src="assets/shots/panel.png" width="340" height="709" alt="The Rooky panel: your move Bxb5+ graded Best, the line that follows on a small board, and a box to ask why." />
+          </div>
+        </section>
+
+        <!-- free -->
+        <section class="price">
+          <div class="price-head">
+            <h2>Free. <span class="muted-h">Your games stay on your Mac.</span></h2>
+            <div class="price-note">
+              <p class="price-big">No account, no subscription, no upload.</p>
+              <p>Stockfish runs on your Mac, so reviews work offline. When you ask a question, Rooky sends that position and your question to Claude with your own API key. Nothing else leaves your computer. <a href="#questions">More on privacy</a>.</p>
+            </div>
+          </div>
+          <div class="chips">
+            <span class="chip chip-go">Open source, MIT</span>
+            <span class="chip">No account</span>
+            <span class="chip">Works offline</span>
+            <span class="chip">Your own Claude key</span>
+          </div>
+          <div class="plans">
+            <article class="plan">
+              <h3><i class="dot dot-go"></i>Rooky</h3>
+              <p>Grades, eval bar, the better move, and full game review.</p>
+              <div class="plan-price"><span class="big go">$0</span><span class="per">no trial,<br />no limits</span></div>
+              <code class="plan-code">Stockfish 19 · on device</code>
+              <p class="plan-foot"><i class="g g-best">★</i> Every move graded, both sides</p>
+            </article>
+            <article class="plan plan-ask">
+              <h3><i class="dot dot-amber"></i>Ask <span class="tag">Claude</span></h3>
+              <p>Ask why a move works, in plain words.</p>
+              <div class="plan-price"><span class="big amber">Your key</span><span class="per">billed by<br />Anthropic</span></div>
+              <code class="plan-code">Checks its answers with Stockfish</code>
+              <p class="plan-foot"><i class="g g-great">!</i> Shows the lines it used</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- analyzer -->
+        <section class="analyzer" id="review">
+          <h2>Then go over the whole game. <span class="muted-h">In the Analyzer.</span></h2>
+          <figure class="analyzer-shot">
+            <img src="assets/shots/analyzer.png" width="1280" height="820" alt="The Rooky Analyzer at the final move, Rd8 mate: the eval graph, accuracy for both players, and a count of each grade." />
+          </figure>
+          <ul class="analyzer-points">
+            <li><b>Click a grade to jump to it.</b> The count of blunders, mistakes and so on works as a list of links.</li>
+            <li><b>Retry your mistakes.</b> Rooky puts you back in the position and tells you if your second try holds up.</li>
+            <li><b>Top three engine lines.</b> Click any move in a line to play it on the board.</li>
+            <li><b>Your chess.com games.</b> Pull in recent games by username and review them the same way.</li>
+          </ul>
+        </section>
+
+        <!-- grade scale -->
+        <section class="scale">
+          <h2>How a move gets its grade. <span class="muted-h">By the winning chance it gives up.</span></h2>
+          <div class="scale-card">
+            <div class="scale-row">
+              <span class="scale-label">Win chance lost</span>
+              <div class="scale-bar">
+                <span style="--w: 2; --c: #81b64c" title="Best or Excellent">Best</span>
+                <span style="--w: 3; --c: #95b776">Good</span>
+                <span style="--w: 5; --c: #f7c631">Inaccuracy</span>
+                <span style="--w: 10; --c: #e58f2a">Mistake</span>
+                <span style="--w: 10; --c: #ca3431">Blunder</span>
+              </div>
+            </div>
+            <div class="scale-legend"><span style="--c: #81b64c">Best 0–2</span><span style="--c: #95b776">Good 2–5</span><span style="--c: #f7c631">Inaccuracy 5–10</span><span style="--c: #e58f2a">Mistake 10–20</span><span style="--c: #ca3431">Blunder 20+</span></div>
+            <div class="scale-ticks mono"><span style="--at: 0">0%</span><span style="--at: 2">2</span><span style="--at: 5">5</span><span style="--at: 10">10</span><span style="--at: 20">20</span><span style="--at: 30">30+</span></div>
+            <ul class="scale-special">
+              <li><i class="g g-excellent">✓</i><b>Excellent</b> under 2%, but not the engine's move</li>
+              <li><i class="g g-brilliant">!!</i><b>Brilliant</b> a sacrifice that works</li>
+              <li><i class="g g-great">!</i><b>Great</b> the only good move</li>
+              <li><i class="g g-book">≡</i><b>Book</b> still in the opening book</li>
+              <li><i class="g g-miss">×</i><b>Miss</b> let a mistake go unpunished</li>
+            </ul>
+            <p class="scale-cap mono">Winning chance from the engine score, using the same curve as Lichess.</p>
+          </div>
+        </section>
+
+        <!-- questions -->
+        <section class="faq" id="questions">
+          <h2>Questions</h2>
+          <dl>
+            <div class="qa">
+              <dt>Which sites does it work on?</dt>
+              <dd>Any 2D board in a browser or app, including chess.com and lichess. Rooky learns how your pieces look from the starting position of a new game, then follows along.</dd>
+            </div>
+            <div class="qa">
+              <dt>What do I need?</dt>
+              <dd>A Mac with Apple silicon. Stockfish comes with the app. Ask needs a Claude API key, which you paste into Settings.</dd>
+            </div>
+            <div class="qa">
+              <dt>Where do my games go?</dt>
+              <dd>Into a database on your Mac. Rooky keeps every game it sees so you can review it later in the Analyzer. Nothing is uploaded unless you use Ask.</dd>
+            </div>
+            <div class="qa">
+              <dt>Can it import my chess.com games?</dt>
+              <dd>Yes. Type your chess.com username in Settings to see your ratings over time and your recent games, and send any of them to the Analyzer. It reads chess.com's public data, so there's no password.</dd>
+            </div>
+            <div class="qa">
+              <dt>Can I hide parts of it?</dt>
+              <dd>
+                Yes. Pick a mode in Settings:
+                <table class="modes">
+                  <thead><tr><th>Mode</th><th>Eval bar</th><th>Grades</th><th>Panel</th></tr></thead>
+                  <tbody>
+                    <tr><td>All</td><td>On</td><td>Both sides</td><td>On</td></tr>
+                    <tr><td>Learn</td><td>Off</td><td>Your moves</td><td>On</td></tr>
+                    <tr><td>Your own</td><td colspan="3">Any mix you like</td></tr>
+                  </tbody>
+                </table>
+              </dd>
+            </div>
+            <div class="qa">
+              <dt>Is it really free?</dt>
+              <dd>Yes. Rooky is open source under the MIT licence. The only cost is Claude, if you use Ask, and that goes straight to Anthropic on your own key.</dd>
+            </div>
+          </dl>
+        </section>
+      </main>
+    </div>
+
+    <footer class="end">
+      <section class="end-cta">
+        <h2>Good game.</h2>
+        <p>Free, open source, and on your Mac.</p>
+        <a class="cta-solo" href="https://github.com/dukemdiamond/chess-overlay/releases/latest">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.2 1.5h1.6v7.1l2.5-2.5 1.1 1.1L8 11.6 3.6 7.2l1.1-1.1 2.5 2.5zM2.5 12.5h11V14h-11z" /></svg>
+          Download for Mac
+        </a>
+      </section>
+      <div class="end-links">
+        <a class="brand" href="#top"><svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg><span>rooky</span></a>
+        <span class="end-by">Open source under MIT</span>
+        <span class="nav-gap"></span>
+        <a href="https://github.com/dukemdiamond/chess-overlay">GitHub</a>
+        <a href="https://github.com/dukemdiamond/chess-overlay/releases">Releases</a>
+        <a href="https://github.com/dukemdiamond/chess-overlay/issues">Report a bug</a>
+        <a href="https://github.com/dukemdiamond/chess-overlay/blob/main/LICENSE">Licence</a>
+      </div>
+      <div class="end-credits">
+        <span>Rooky 0.1</span>
+        <span class="nav-gap"></span>
+        <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Pieces: Cburnett, CC BY-SA ↗</a>
+      </div>
+    </footer>
+
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="rook" viewBox="0 0 103 144">
+          <path fill="currentColor" d="M12.5 0H21.5A5.5 5.5 0 0 1 27 5.5V14.5A4.5 4.5 0 0 0 31.5 19H37A4.5 4.5 0 0 0 41.5 14.5V5.5A5.5 5.5 0 0 1 47 0H56A5.5 5.5 0 0 1 61.5 5.5V14.5A4.5 4.5 0 0 0 66 19H71.5A4.5 4.5 0 0 0 76 14.5V5.5A5.5 5.5 0 0 1 81.5 0H90.5A5.5 5.5 0 0 1 96 5.5V33A5.5 5.5 0 0 1 90.5 38.5H12.5A5.5 5.5 0 0 1 7 33V5.5A5.5 5.5 0 0 1 12.5 0Z" />
+          <path fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round" d="M22.4 49.5H80.6L89.2 109.5H13.8Z" />
+          <rect fill="currentColor" x="0" y="120" width="103" height="24" rx="6" />
+          <circle fill="var(--rook-face)" cx="34.3" cy="74.9" r="4.2" />
+          <circle fill="var(--rook-face)" cx="68.8" cy="74.9" r="4.2" />
+          <path fill="none" stroke="var(--rook-face)" stroke-width="3" stroke-linecap="round" d="M44.3 83.3Q51.6 88.6 59 83.3" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <script type="module" src="js/site.js"></script>
+  </body>
+</html>
