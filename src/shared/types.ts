@@ -46,7 +46,9 @@ export interface Motif {
   by: Color
   /** Squares involved, attacker first. */
   squares: string[]
-  /** Moves in SAN that show the motif, starting from the position it was found in. */
+  /** Position the motif's line starts from. */
+  fen: string
+  /** Moves in SAN that show the motif, starting from `fen`. */
   line: string[]
   /** Extra numbers: mate distance, material swing in pawns. */
   value?: number
