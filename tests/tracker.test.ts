@@ -48,7 +48,7 @@ describe('GameTracker', () => {
 
   it('picks the right promotion piece', () => {
     const fen = '8/P7/8/8/8/8/8/k6K w - - 0 1'
-    const t = new GameTracker({ lostFrames: 2 })
+    const t = new GameTracker({ lostFrames: 2, lostMs: 0 })
     feed(t, [placementFromFen(fen)])
     const ev = feed(t, placements(['a8=N', 'Kb2'], fen))
     expect(moves(ev)).toEqual(['a8=N', 'Kb2'])
@@ -94,7 +94,7 @@ describe('GameTracker', () => {
   })
 
   it('joins a game in progress once a move shows whose turn it is', () => {
-    const t = new GameTracker({ lostFrames: 3 })
+    const t = new GameTracker({ lostFrames: 3, lostMs: 0 })
     const c = new Chess()
     for (const s of ['d4', 'd5', 'c4', 'e6', 'Nc3']) c.move(s)
     const mid = placementFromFen(c.fen())
@@ -107,7 +107,7 @@ describe('GameTracker', () => {
   })
 
   it('loses track after an unexplained jump and recovers', () => {
-    const t = new GameTracker({ lostFrames: 4 })
+    const t = new GameTracker({ lostFrames: 4, lostMs: 0 })
     feed(t, [START_PLACEMENT])
     feed(t, placements(['e4', 'e5']))
     const c = new Chess()
@@ -117,6 +117,29 @@ describe('GameTracker', () => {
     expect(t.started).toBe(false)
     c.move('Nc3')
     expect(moves(feed(t, [placementFromFen(c.fen())]))).toEqual(['Nc3'])
+  })
+  it('does not lose track while a dragged piece is held still', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4', 'e5']))
+    // knight lifted off g1 and held over f3's neighbour: not a legal position change
+    const held = placementFromFen('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 2')
+    const t0 = 1_000_000
+    for (let i = 0; i < 20; i++) expect(t.push(held, t0 + i * 100)).toEqual([])
+    expect(t.started).toBe(true)
+    // the piece lands: exactly one move, no takeback
+    expect(feed(t, placements(['e4', 'e5', 'Nf3']).slice(-1)).map((e) => e.type)).toEqual(['move'])
+    expect(t.ply).toBe(3)
+  })
+
+  it('loses track once an unexplained position stays for a while', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    const odd = placementFromFen('4k3/8/8/8/8/8/8/4K3 w - - 0 1')
+    const t0 = 1_000_000
+    expect(t.push(odd, t0)).toEqual([])
+    for (let i = 1; i < 10; i++) t.push(odd, t0 + i * 100)
+    expect(t.push(odd, t0 + 2600)).toEqual([{ type: 'lost' }])
   })
 })
 
