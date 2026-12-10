@@ -1,4 +1,4 @@
-import { app, ipcMain, globalShortcut } from 'electron'
+import { app, desktopCapturer, globalShortcut, ipcMain, screen, session, shell, systemPreferences, type Display } from 'electron'
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
 import { WindowManager } from './windows'
@@ -7,15 +7,20 @@ import { createTray } from './tray'
 import { Repo } from './db/repo'
 import { EngineManager, findEngine } from './engine/manager'
 import { GameService } from './games'
+import { LiveService } from './live'
 import { resourcesDir } from './paths'
-import { readDevImport, snapshotWindows } from './dev'
-import type { InvokeChannel, InvokeMap } from '../shared/ipc'
+import { fakeScreenFrames, readDevImport, snapshotWindows } from './dev'
+import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '../shared/ipc'
 
 function handle<C extends InvokeChannel>(
   channel: C,
   fn: (...args: InvokeMap[C]['args']) => InvokeMap[C]['result'] | Promise<InvokeMap[C]['result']>
 ): void {
   ipcMain.handle(channel, (_e, ...args) => fn(...(args as InvokeMap[C]['args'])))
+}
+
+function listen<C extends SendChannel>(channel: C, fn: (payload: SendMap[C]) => void): void {
+  ipcMain.on(channel, (_e, payload) => fn(payload as SendMap[C]))
 }
 
 if (process.env['CHESS_OVERLAY_USER_DATA']) app.setPath('userData', process.env['CHESS_OVERLAY_USER_DATA'])
@@ -45,16 +50,115 @@ app.whenReady().then(() => {
   }
   const games = new GameService(repo, engine, notifyGames, () => settings.get().refineDepth)
 
-  let watching = false
+  const logLive = Boolean(process.env['CHESS_OVERLAY_LOG_LIVE'])
+  let lastWatch = ''
+  let captureDisplay: Display = screen.getPrimaryDisplay()
+  const live = new LiveService({
+    repo,
+    engine,
+    games,
+    movetime: () => settings.get().liveMovetimeMs,
+    display: () => ({ id: captureDisplay.id, bounds: captureDisplay.bounds }),
+    emit: {
+      state: (s) => {
+        if (logLive && s.watch !== lastWatch) console.log('[live] watch', (lastWatch = s.watch))
+        windows.broadcast('live:state', s)
+      },
+      move: (gameId, move) => {
+        if (logLive) console.log('[live] move', gameId, move.ply, move.san, move.grade)
+        windows.broadcast('live:move', { gameId, move })
+      },
+      eval: (fen, score, depth) => windows.broadcast('live:eval', { fen, eval: score, depth }),
+      board: (b) => {
+        windows.setBoard(b)
+        sendMask()
+      },
+      gamesChanged: notifyGames
+    }
+  })
+
+  /** Tells the capture window where our own pill and panel are, so it ignores them. */
+  const sendMask = (): void => {
+    const d = captureDisplay.bounds
+    const rects = [windows.bar, windows.panel]
+      .filter((w) => w.isVisible())
+      .map((w) => w.getBounds())
+      .map((b) => ({ x: b.x - d.x, y: b.y - d.y, width: b.width, height: b.height }))
+    windows.sendTo('capture', 'capture:command', { type: 'mask', rects })
+  }
+
+  // getDisplayMedia in the capture window gets the display we chose, with no picker.
+  session.defaultSession.setDisplayMediaRequestHandler((_req, callback) => {
+    desktopCapturer
+      .getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      .then((sources) => {
+        const src = sources.find((x) => x.display_id === String(captureDisplay.id)) ?? sources[0]
+        callback(src ? { video: src } : {})
+      })
+      .catch(() => callback({}))
+  })
+
+  const captureReady = new Promise<void>((resolve) => windows.capture.webContents.once('did-finish-load', () => resolve()))
+
+  const startWatching = async (): Promise<void> => {
+    if (!(await engine.ensureStarted())) {
+      live.setWatch('engine-missing')
+      return
+    }
+    const fakeFrames = fakeScreenFrames()
+    if (!fakeFrames && process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') === 'denied') {
+      live.setWatch('needs-permission')
+      return
+    }
+    captureDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    live.setWatch('searching')
+    await captureReady
+    windows.sendTo('capture', 'capture:command', {
+      type: 'start',
+      templates: settings.getTemplates() ?? null,
+      fakeFrames,
+      display: { width: captureDisplay.bounds.width, height: captureDisplay.bounds.height }
+    })
+    sendMask()
+  }
+
+  const stopWatching = (): void => {
+    windows.sendTo('capture', 'capture:command', { type: 'stop' })
+    live.pause()
+  }
+
+  const toggleWatching = (): void => {
+    if (live.watching) stopWatching()
+    else void startWatching()
+    tray.refresh()
+  }
+
+  const relocate = (): void => {
+    live.relocate()
+    windows.sendTo('capture', 'capture:command', { type: 'relocate' })
+    if (!live.watching) void startWatching()
+  }
+
+  let lastPlacement: string | null = null
+  listen('capture:report', (r) => {
+    if (logLive && r.placement !== lastPlacement) {
+      lastPlacement = r.placement
+      console.log('[capture]', JSON.stringify(r.board), r.confidence.toFixed(2), r.bottom, r.placement)
+    }
+    live.onReport(r)
+  })
+  listen('capture:templates', (t) => settings.setTemplates(t))
+  listen('capture:error', (e) => {
+    console.warn('capture:', e)
+    windows.sendTo('capture', 'capture:command', { type: 'stop' })
+    live.setWatch('needs-permission')
+  })
 
   const handlers: ShortcutHandlers = {
     toggleVisibility: () => windows.toggleVisibility(),
     askWhy: () => windows.sendTo('panel', 'ask:trigger', { question: 'Why?' }),
-    toggleWatching: () => {
-      watching = !watching
-      tray.refresh()
-    },
-    relocate: () => undefined,
+    toggleWatching,
+    relocate,
     openAnalyzer: () => windows.openAnalyzer(),
     prevMove: () => undefined,
     nextMove: () => undefined,
@@ -82,7 +186,7 @@ app.whenReady().then(() => {
   })
 
   const tray = createTray({
-    isWatching: () => watching,
+    isWatching: () => live.watching,
     toggleWatching: handlers.toggleWatching,
     relocate: handlers.relocate,
     openAnalyzer: () => windows.openAnalyzer(),
@@ -94,6 +198,15 @@ app.whenReady().then(() => {
   handle('settings:get', () => settings.get())
   handle('settings:set', (patch) => settings.set(patch))
   handle('settings:setApiKey', (key) => settings.setApiKey(key))
+
+  handle('live:get', () => live.state())
+  handle('live:toggle', () => toggleWatching())
+  handle('live:relocate', () => relocate())
+  handle('live:openScreenSettings', () => {
+    if (process.platform === 'darwin') {
+      void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')
+    }
+  })
 
   handle('games:list', () => repo.listGames())
   handle('games:get', (id) => repo.getGame(id))
@@ -128,10 +241,22 @@ app.whenReady().then(() => {
   void snapshotWindows({ analyzer: windows.analyzer, bar: windows.bar, panel: windows.panel, overlay: windows.overlay }, snapDelay).then(
     (done) => done && app.quit()
   )
-  app.on('before-quit', () => {
-    games.stop()
-    engine.shutdown()
-    repo.close()
+  void startWatching()
+
+  // Save the game in progress before quitting.
+  let closing = false
+  app.on('before-quit', (e) => {
+    if (closing) return
+    e.preventDefault()
+    closing = true
+    windows.sendTo('capture', 'capture:command', { type: 'stop' })
+    const timeout = new Promise((r) => setTimeout(r, 3000))
+    void Promise.race([live.close(), timeout]).finally(() => {
+      games.stop()
+      engine.shutdown()
+      repo.close()
+      app.quit()
+    })
   })
 })
 
