@@ -7,6 +7,7 @@ import { MoveList } from '../ui/MoveList'
 import { MoveExplain } from '../ui/MoveExplain'
 import { GradeBadge } from '../ui/GradeBadge'
 import { SettingsView } from './SettingsView'
+import { ChessComView } from './ChessComView'
 import { ImportDialog } from './ImportDialog'
 import { AskBox } from '../ui/AskBox'
 import { GRADE_LABEL } from '@shared/grading'
@@ -36,7 +37,7 @@ export function AnalyzerApp() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [game, setGame] = useState<GameDetail | null>(null)
   const [ply, setPly] = useState(-1)
-  const [view, setView] = useState<'game' | 'settings'>('game')
+  const [view, setView] = useState<'game' | 'settings' | 'chesscom'>('game')
   const [importing, setImporting] = useState(false)
   const [explore, setExplore] = useState<{ fen: string; san: string[]; lastMove: { from: string; to: string } | null } | null>(null)
   const [exploreAnalysis, setExploreAnalysis] = useState<Analysis | null>(null)
@@ -50,7 +51,7 @@ export function AnalyzerApp() {
     refreshList()
     const offChanged = window.api.on('games:changed', () => refreshList())
     const offOpen = window.api.on('analyzer:open', (p) => {
-      if (p.view === 'settings') setView('settings')
+      if (p.view) setView(p.view)
       else if (p.gameId) {
         setView('game')
         setSelectedId(p.gameId)
@@ -225,6 +226,9 @@ export function AnalyzerApp() {
           ))}
         </div>
         <div className="az-side-foot">
+          <button className={`btn-ghost ${view === 'chesscom' ? 'active' : ''}`} onClick={() => setView('chesscom')}>
+            Chess.com
+          </button>
           <button className="btn-ghost" onClick={() => setView('settings')}>
             Settings
           </button>
@@ -232,7 +236,15 @@ export function AnalyzerApp() {
       </aside>
 
       <main className="az-main">
-        {!game ? (
+        {view === 'chesscom' ? (
+          <ChessComView
+            onOpenGame={(id) => {
+              setView('game')
+              setSelectedId(id)
+            }}
+            onOpenSettings={() => setView('settings')}
+          />
+        ) : !game ? (
           <div className="az-placeholder drag">Select a game.</div>
         ) : (
           <>
@@ -348,7 +360,7 @@ export function AnalyzerApp() {
                 />
                 {current && !explore ? (
                   <div className="az-explain">
-                    <MoveExplain move={current} orientation={orientation} idPrefix="az" player={game.source === 'screen' ? game.playerColor : null} />
+                    <MoveExplain move={current} orientation={orientation} idPrefix="az" player={game.source === 'pgn-import' ? null : game.playerColor} />
                     <AskBox gameId={game.id} move={current} />
                   </div>
                 ) : null}

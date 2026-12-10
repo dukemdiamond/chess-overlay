@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { acceleratorKeys, SHORTCUT_LABELS, DEFAULT_SHORTCUTS } from '@shared/settings'
 import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
+import { ConnectChessCom } from './ChessComView'
 import type { Settings, ShortcutAction } from '@shared/types'
 
-type Section = 'general' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'about'
+type Section = 'general' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'about'
 
 const ICON: Record<string, ReactNode> = {
   gear: (
@@ -29,6 +30,7 @@ const ICON: Record<string, ReactNode> = {
   cpu: <path d="M5 1.5h1.3v1.8h1.1V1.5h1.2v1.8h1.1V1.5H11v1.8h.5a1.2 1.2 0 0 1 1.2 1.2V5h1.8v1.3h-1.8v1.1h1.8v1.2h-1.8v1.1h1.8V11h-1.8v.5a1.2 1.2 0 0 1-1.2 1.2H11v1.8H9.7v-1.8H8.6v1.8H7.4v-1.8H6.3v1.8H5v-1.8h-.5a1.2 1.2 0 0 1-1.2-1.2V11H1.5V9.7h1.8V8.6H1.5V7.4h1.8V6.3H1.5V5h1.8v-.5a1.2 1.2 0 0 1 1.2-1.2H5zm.8 4.3v4.4h4.4V5.8z" />,
   clock: <path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm-.8 3v4.1l3.2 2 .8-1.3-2.4-1.5V4.5z" />,
   key: <path d="M10.5 1.5a4 4 0 1 1-1.4 7.8L8 10.4H6.5V12H5v1.5H1.5v-2.6l5.2-5.2a4 4 0 0 1 3.8-4.2zm.7 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z" />,
+  pawn: <path d="M8 1.8a2.3 2.3 0 0 1 1.4 4.1c.9.4 1.4 1 1.4 1.6H5.2c0-.6.5-1.2 1.4-1.6A2.3 2.3 0 0 1 8 1.8zM6.4 8.6h3.2c0 1.6.6 2.8 1.6 3.6H4.8c1-.8 1.6-2 1.6-3.6zM3.5 13.2h9v1.6h-9z" />,
   dial: <path d="M8 3a6.5 6.5 0 0 1 6.5 6.5c0 1.2-.3 2.3-.9 3.3H2.4a6.5 6.5 0 0 1 5.6-9.8zm2.8 2.8L7.4 9.1a.9.9 0 1 0 1.3 1.3z" />
 }
 
@@ -38,6 +40,7 @@ const NAV: { id: Section; label: string; icon: string; tint: string; blurb: stri
   { id: 'engine', label: 'Engine', icon: 'bolt', tint: '#3f9b4f', blurb: 'Stockfish, which grades every move.' },
   { id: 'keybinds', label: 'Keyboard Shortcuts', icon: 'keyboard', tint: '#6e5bd8', blurb: 'Global shortcuts work while any app is in front. Click one, then press the new keys.' },
   { id: 'ai', label: 'AI', icon: 'sparkle', tint: '#d9772b', blurb: 'Claude answers questions about moves and can run Stockfish to check its claims.' },
+  { id: 'chesscom', label: 'Chess.com', icon: 'pawn', tint: '#81b64c', blurb: 'Link your account to follow your ratings and review your online games.' },
   { id: 'about', label: 'About', icon: 'info', tint: '#8e8e93', blurb: 'Open source under the MIT licence.' }
 ]
 
@@ -340,6 +343,28 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                   <option value="medium">Thorough</option>
                 </select>
               </Row>
+            </Group>
+          ) : null}
+
+          {section === 'chesscom' ? (
+            <Group>
+              <Row
+                icon="pawn"
+                tint="#81b64c"
+                title={s.chesscomUsername ? `Connected as ${s.chesscomUsername}` : 'Not connected'}
+                sub="Only your public profile, ratings and games are read, from chess.com's public API."
+              >
+                {s.chesscomUsername ? (
+                  <button className="btn" onClick={() => void save({ chesscomUsername: '' })}>
+                    Disconnect
+                  </button>
+                ) : null}
+              </Row>
+              {!s.chesscomUsername ? (
+                <div className="st-row">
+                  <ConnectChessCom />
+                </div>
+              ) : null}
             </Group>
           ) : null}
 

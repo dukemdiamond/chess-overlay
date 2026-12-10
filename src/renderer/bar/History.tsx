@@ -9,7 +9,7 @@ function outcome(g: GameSummary): { text: string; tone: 'win' | 'loss' | 'draw' 
   if (g.result === '1/2-1/2') return { text: 'Draw', tone: 'draw' }
   if (g.result === '*') return { text: 'Unfinished', tone: 'none' }
   const whiteWon = g.result === '1-0'
-  if (g.source !== 'screen') return { text: whiteWon ? 'White won' : 'Black won', tone: 'none' }
+  if (g.source === 'pgn-import') return { text: whiteWon ? 'White won' : 'Black won', tone: 'none' }
   return (g.playerColor === 'w') === whiteWon ? { text: 'Won', tone: 'win' } : { text: 'Lost', tone: 'loss' }
 }
 

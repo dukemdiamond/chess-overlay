@@ -60,6 +60,7 @@ export function defaultSettings(cpuCount: number): Settings {
     showPanel: true,
     launchAtLogin: false,
     askEffort: 'low',
+    chesscomUsername: '',
     shortcuts: { ...DEFAULT_SHORTCUTS },
     hasApiKey: false
   }

@@ -1,6 +1,8 @@
 import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, powerSaveBlocker, screen, session, shell, systemPreferences, type Display } from 'electron'
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
+import { ChessComClient } from './chesscom'
+import type { ChessComGame } from '../shared/chesscom'
 import { WindowManager } from './windows'
 import { registerShortcuts, type ShortcutHandlers } from './shortcuts'
 import { createTray } from './tray'
@@ -300,6 +302,29 @@ app.whenReady().then(() => {
   handle('settings:set', (patch) => settings.set(patch))
   handle('settings:setApiKey', (key) => settings.setApiKey(key))
   handle('app:info', () => ({ version: app.getVersion() }))
+
+  const chesscom = new ChessComClient()
+  // games from the last history call, so imports don't refetch archives
+  let chesscomGames = new Map<string, ChessComGame>()
+  handle('chesscom:overview', (username) => chesscom.overview(username))
+  handle('chesscom:history', async (username, months) => {
+    const h = await chesscom.history(username, months)
+    const local = repo.gamesByExternalId(h.games.map((g) => g.id))
+    for (const g of h.games) g.gameId = local.get(g.id) ?? null
+    chesscomGames = new Map(h.games.map((g) => [g.id, g]))
+    return h
+  })
+  handle('chesscom:import', (username, ids) =>
+    ids.flatMap((id) => {
+      const g = chesscomGames.get(id)
+      if (!g) return []
+      return games.importPgn(g.pgn, { source: 'chesscom', player: username, externalId: g.id, startedAt: g.endTime })
+    })
+  )
+  handle('window:openUrl', (url) => {
+    // only chess.com pages, opened in the browser
+    if (/^https:\/\/(www\.)?chess\.com\//.test(url)) void shell.openExternal(url)
+  })
 
   handle('live:get', () => live.state())
   handle('live:toggle', () => toggleWatching())
