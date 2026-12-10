@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="system">
+<html lang="en" data-theme="light" data-theme-key="rooky-theme-v2">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="css/site.css" />
     <script>
       // apply the saved theme before first paint
-      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme') || 'system'
+      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme-v2') || 'light'
     </script>
   </head>
   <body>
@@ -47,8 +47,8 @@
 
       <main id="top">
         <!-- hero -->
-        <section class="hero painting" style="--art: url(../assets/paintings/anguissola.jpg); --focus: 50% 40%">
-          <div class="hero-text">
+        <section class="hero hero-board">
+<div class="hero-text">
             <span class="pill">
               <svg class="rook rook-sm" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
               Free and open source
@@ -65,18 +65,24 @@
             <p class="fine">For Macs with Apple silicon.</p>
           </div>
 
-          <figure class="diff" aria-label="Rooky's note on a mistake from the Opera Game">
-            <figcaption>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3zm6.3 1.4V5.2h2.3z" /></svg>
-              Morphy vs Duke of Brunswick, 1858
-            </figcaption>
-            <div class="diff-body">
-              <div class="d-line"><span class="d-n">5.</span>Qxf3 <span class="d-dim">dxe5</span></div>
-              <div class="d-line"><span class="d-n">6.</span>Bc4</div>
-              <div class="d-line del"><span class="d-sign">−</span><span class="d-n"></span><s>Nf6</s> <i class="g g-mistake">?</i> <span class="d-why">Loses a pawn.</span></div>
-              <div class="d-line add"><span class="d-sign">+</span><span class="d-n"></span>Qf6 <i class="g g-best">★</i> <span class="d-why">Better</span></div>
-              <div class="d-line"><span class="d-n">7.</span>Qb3 <span class="d-dim">Qe7</span></div>
+          <figure class="demo" aria-label="Rooky reviewing the Opera Game, one move at a time">
+            <div class="demo-top">
+              <span class="mono">Morphy vs Duke of Brunswick, 1858</span>
+              <span class="demo-steps">
+                <button data-step="-1" aria-label="Previous move"><svg viewBox="0 0 16 16"><path d="M10.4 2.6 11.6 3.8 7.4 8l4.2 4.2-1.2 1.2L5 8z" /></svg></button>
+                <button data-step="1" aria-label="Next move"><svg viewBox="0 0 16 16"><path d="M5.6 2.6 4.4 3.8 8.6 8l-4.2 4.2 1.2 1.2L11 8z" /></svg></button>
+              </span>
             </div>
+            <div class="review-board">
+              <div class="evalbar" aria-hidden="true"><div class="evalbar-fill"></div><span class="evalbar-num"></span></div>
+              <div class="board" role="img" aria-label="Chess board"></div>
+            </div>
+            <div class="demo-note" aria-live="polite">
+              <div class="ri-head"><span class="ri-san"></span><span class="ri-grade"></span><span class="ri-eval mono"></span></div>
+              <p class="ri-text"></p>
+              <p class="ri-better"></p>
+            </div>
+            <div class="demo-progress" aria-hidden="true"><i></i></div>
           </figure>
         </section>
 
@@ -109,26 +115,24 @@
         </section>
 
         <!-- follows the game -->
-        <section class="feature painting" style="--art: url(../assets/paintings/eakins.jpg); --focus: 50% 55%">
-          <h2>Follows the game<br />on your screen.</h2>
-          <div class="chips-row">
-            <span class="chip-dark">chess.com</span>
-            <span class="chip-dark">lichess.org</span>
-            <span class="chip-dark">Any 2D board</span>
-            <span class="chip-dark">Either side</span>
-          </div>
-          <figure class="float-card">
-            <div class="float-head">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.4 11.2 3 7.8l1.1-1.1 2.3 2.3 5.5-5.5L13 4.6z" /></svg>
-              <strong>No setup.</strong> Start a new game and Rooky learns your board.
-            </div>
-            <img src="assets/shots/bar.png" width="620" height="96" alt="The Rooky bar: watching, your last move Bxb5+ graded Best, and buttons for the panel, eval bar and grade badges." />
-            <ul class="float-list">
+        <section class="feature feature-shots">
+          <div class="feature-text">
+            <h2>Follows the game<br />on your screen.</h2>
+            <p>Start a new game and Rooky learns your board from the starting position. After that it reads every move, from either side.</p>
+            <ul class="feature-list">
               <li><span>Eval bar</span>left of the board, from your side</li>
               <li><span>Badge</span>on the square the move landed on</li>
               <li><span>Panel</span>the better move, played out on a small board</li>
             </ul>
-          </figure>
+            <div class="chips-row">
+              <span class="chip-dark">chess.com</span>
+              <span class="chip-dark">lichess.org</span>
+              <span class="chip-dark">Any 2D board</span>
+            </div>
+          </div>
+          <div class="feature-shots-stack">
+            <img class="shot-panel" src="assets/shots/panel.png" width="340" height="709" alt="The Rooky panel: your move Bxb5+ graded Best, the line that follows on a small board, and a box to ask why." />
+          </div>
         </section>
 
         <!-- free -->
@@ -147,14 +151,14 @@
             <span class="chip">Your own Claude key</span>
           </div>
           <div class="plans">
-            <article class="plan" style="--art: url(../assets/paintings/leyden.jpg)">
+            <article class="plan">
               <h3><i class="dot dot-go"></i>Rooky</h3>
               <p>Grades, eval bar, the better move, and full game review.</p>
               <div class="plan-price"><span class="big go">$0</span><span class="per">no trial,<br />no limits</span></div>
               <code class="plan-code">Stockfish 19 · on device</code>
               <p class="plan-foot"><i class="g g-best">★</i> Every move graded, both sides</p>
             </article>
-            <article class="plan plan-ask" style="--art: url(../assets/paintings/anguissola.jpg)">
+            <article class="plan plan-ask">
               <h3><i class="dot dot-amber"></i>Ask <span class="tag">Claude</span></h3>
               <p>Ask why a move works, in plain words.</p>
               <div class="plan-price"><span class="big amber">Your key</span><span class="per">billed by<br />Anthropic</span></div>
@@ -164,44 +168,18 @@
           </div>
         </section>
 
-        <!-- interactive review -->
-        <section class="review" id="review">
-          <h2>Step through a real review.</h2>
-          <div class="review-card">
-            <div class="review-top">
-              <span class="seg" role="tablist" aria-label="Side">
-                <button role="tab" aria-selected="true" data-side="all">Both</button>
-                <button role="tab" aria-selected="false" data-side="w">White</button>
-                <button role="tab" aria-selected="false" data-side="b">Black</button>
-              </span>
-              <span class="mono muted">Morphy · Duke of Brunswick &amp; Count Isouard · 1858</span>
-              <span class="mono muted right">Depth 18</span>
-            </div>
-            <div class="review-body">
-              <div class="review-board">
-                <div class="evalbar" aria-hidden="true"><div class="evalbar-fill"></div><span class="evalbar-num"></span></div>
-                <div class="board" role="img" aria-label="Chess board"></div>
-              </div>
-              <div class="review-info">
-                <div class="ri-head"><span class="ri-side"></span><span class="ri-san"></span><span class="ri-eval mono"></span></div>
-                <div class="ri-grade"></div>
-                <p class="ri-better"></p>
-                <p class="ri-text"></p>
-                <div class="ri-acc">
-                  <div><span class="big-num">98.9</span><small>White accuracy</small></div>
-                  <div><span class="big-num">79.5</span><small>Black accuracy</small></div>
-                </div>
-              </div>
-            </div>
-            <div class="scrub">
-              <span class="mono muted">Move</span>
-              <input type="range" min="0" max="32" value="11" aria-label="Move" />
-              <span class="mono scrub-num"></span>
-            </div>
-            <svg class="graph" viewBox="0 0 600 90" preserveAspectRatio="none" aria-label="Who was winning, move by move"></svg>
-            <p class="graph-cap mono">Click the graph or drag the slider · ← → keys work too</p>
-          </div>
-          <p class="foot-note">Every grade, eval and sentence above is what Rooky printed for this game. Nothing was edited.</p>
+        <!-- analyzer -->
+        <section class="analyzer" id="review">
+          <h2>Then go over the whole game. <span class="muted-h">In the Analyzer.</span></h2>
+          <figure class="analyzer-shot">
+            <img src="assets/shots/analyzer.png" width="1280" height="820" alt="The Rooky Analyzer at the final move, Rd8 mate: the eval graph, accuracy for both players, and a count of each grade." />
+          </figure>
+          <ul class="analyzer-points">
+            <li><b>Click a grade to jump to it.</b> The count of blunders, mistakes and so on works as a list of links.</li>
+            <li><b>Retry your mistakes.</b> Rooky puts you back in the position and tells you if your second try holds up.</li>
+            <li><b>Top three engine lines.</b> Click any move in a line to play it on the board.</li>
+            <li><b>Your chess.com games.</b> Pull in recent games by username and review them the same way.</li>
+          </ul>
         </section>
 
         <!-- grade scale -->
@@ -295,9 +273,6 @@
       <div class="end-credits">
         <span>Rooky 0.1</span>
         <span class="nav-gap"></span>
-        <a href="https://commons.wikimedia.org/wiki/File:The_Chess_Game_(Sofonisba_Anguissola)_1555_(4096x3236px).jpg">Painting: Anguissola, 1555 ↗</a>
-        <a href="https://commons.wikimedia.org/wiki/File:The_Chess_Players_MET_DT1506.jpg">Eakins, 1876 ↗</a>
-        <a href="https://commons.wikimedia.org/wiki/File:Lucas_van_Leyden_-_The_Game_of_Chess_-_WGA12919.jpg">van Leyden, 1508 ↗</a>
         <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Pieces: Cburnett, CC BY-SA ↗</a>
       </div>
     </footer>

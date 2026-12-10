@@ -5,9 +5,10 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)]
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /* ---- theme ---- */
+const themeKey = document.documentElement.dataset.themeKey || 'rooky-theme'
 function setTheme(t) {
   document.documentElement.dataset.theme = t
-  localStorage.setItem('rooky-theme', t)
+  localStorage.setItem(themeKey, t)
   for (const b of $$('[data-set-theme]')) b.setAttribute('aria-checked', String(b.dataset.setTheme === t))
 }
 for (const b of $$('[data-set-theme]')) b.addEventListener('click', () => setTheme(b.dataset.setTheme))
