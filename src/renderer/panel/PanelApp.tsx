@@ -22,12 +22,12 @@ export function PanelApp() {
     []
   )
   // ⌘↵ may arrive while collapsed, before the Ask box exists; hold it until the box mounts
-  const [pendingAsk, setPendingAsk] = useState(false)
+  const [pendingAsk, setPendingAsk] = useState<{ question?: string } | null>(null)
   useEffect(
     () =>
-      window.api.on('ask:trigger', () => {
+      window.api.on('ask:trigger', (req) => {
         setExpanded(true)
-        setPendingAsk(true)
+        setPendingAsk(req)
       }),
     []
   )
@@ -45,7 +45,8 @@ export function PanelApp() {
           ‹
         </button>
         <span className="panel-title">
-          {move ? (
+          {/* collapsed, the header is all that shows, so it names the move; open, the card below does */}
+          {move && !expanded ? (
             <>
               <SideTag color={move.color} player={live.playerColor} />
               <span>
@@ -64,7 +65,7 @@ export function PanelApp() {
         >
           ›
         </button>
-        <span className="pill-spacer" />
+        <span className="bar-spacer" />
         {move && ply < moves.length - 1 ? (
           <button className="back-chip" onClick={() => select(moves.length - 1)} title="Back to the latest move">
             {moves.length - 1 - ply} back
@@ -93,7 +94,7 @@ export function PanelApp() {
                 gameId={live.gameId}
                 move={move}
                 autoAsk={pendingAsk}
-                onAutoAsked={() => setPendingAsk(false)}
+                onAutoAsked={() => setPendingAsk(null)}
                 askKeys={keysFor(settings, 'askWhy')}
               />
             ) : null}
