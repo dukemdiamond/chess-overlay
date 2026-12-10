@@ -52,7 +52,7 @@ The overlay follows Cluely's conventions: an ask bar at the top of the screen, d
 
 | Surface | Window | What it shows | Mouse |
 |---|---|---|---|
-| Bar | `bar` | Ask input, bishop logo, status, last move with side and grade, mode button, Why, toggles (panel, eval bar, badges, pause, hide) with hover labels, History with this game's moves and past games | Interactive; drag anywhere to move |
+| Bar | `bar` | Ask input, rook logo, status, last move with side and grade, mode button, Why, toggles (panel, eval bar, badges, pause, hide) with hover labels, History with this game's moves and past games | Interactive; drag anywhere to move |
 | Overlay | `overlay` | Eval bar to the left of the board, grade badge on the last move's square | Click-through |
 | Panel | `panel` | Explanation of the selected move, best move now, animated line, quick actions, Ask input, chat | Interactive; drag the header to move |
 | Analyzer | `analyzer` | Game library, full review, settings | Normal window |

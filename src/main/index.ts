@@ -40,6 +40,8 @@ app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 app.whenReady().then(() => {
+  // the built app gets its icon from electron-builder; without this, development shows Electron's
+  if (!app.isPackaged) app.dock?.setIcon(join(resourcesDir(), 'icons', 'icon.png'))
   const settings = new SettingsStore()
   const repo = new Repo(join(app.getPath('userData'), 'chess.db'))
   const windows = new WindowManager(settings)
