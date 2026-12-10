@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeLayout, frameRectToScreen, PANEL_WIDTH, PANEL_WIDTHS } from '@shared/layout'
+import { barOffBoard, computeLayout, frameRectToScreen, PANEL_WIDTH, PANEL_WIDTHS } from '@shared/layout'
 
 const wa = { x: 0, y: 25, width: 1512, height: 920 }
 
@@ -53,5 +53,31 @@ describe('frameRectToScreen', () => {
       { x: 0, y: 0, width: 1512, height: 982 }
     )
     expect(r).toEqual({ x: 300, y: 120, width: 640, height: 640 })
+  })
+})
+
+describe('barOffBoard', () => {
+  const work = { x: 0, y: 37, width: 1440, height: 895 }
+  const board = { x: 237, y: 183, width: 785, height: 785 }
+
+  it('leaves a bar that is clear of the board where it is', () => {
+    expect(barOffBoard({ x: 563, y: 40, width: 660, height: 96 }, board, work)).toBeNull()
+  })
+
+  it('moves a bar lying over the top rank to just above the board', () => {
+    // the bar from the bug report: y 107-203 over a board starting at 183
+    expect(barOffBoard({ x: 563, y: 107, width: 660, height: 96 }, board, work)).toEqual({ x: 563, y: 79 })
+  })
+
+  it('goes below or beside the board when there is no room above', () => {
+    const tall = { x: 300, y: 40, width: 700, height: 700 }
+    const p = barOffBoard({ x: 400, y: 60, width: 660, height: 96 }, tall, work)!
+    expect(p).not.toBeNull()
+    expect(p.y).toBe(40 + 700 + 8)
+  })
+
+  it('gives up when the board leaves no room anywhere', () => {
+    const huge = { x: 0, y: 37, width: 1440, height: 895 }
+    expect(barOffBoard({ x: 400, y: 60, width: 660, height: 96 }, huge, work)).toBeNull()
   })
 })

@@ -438,6 +438,7 @@
 
 /* ---- panel ---- */
 .panel {
+  position: relative;
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -446,6 +447,50 @@
   border: 1px solid var(--border);
   overflow: hidden;
   animation: fade-in 200ms var(--ease) both;
+}
+
+.panel-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  z-index: 5;
+  cursor: ew-resize;
+  -webkit-app-region: no-drag;
+}
+
+.panel-edge.left {
+  left: 0;
+}
+
+.panel-edge.right {
+  right: 0;
+}
+
+.panel-edge::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 2px;
+  background: var(--border);
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+}
+
+.panel-edge.left::after {
+  left: 2px;
+}
+
+.panel-edge.right::after {
+  right: 2px;
+}
+
+.panel-edge:hover::after,
+.panel-edge:active::after {
+  opacity: 1;
 }
 
 .panel.collapsed {

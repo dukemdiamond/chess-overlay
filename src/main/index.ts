@@ -168,7 +168,10 @@ app.whenReady().then(() => {
     }
   })
 
-  /** Tells the capture window where our own bar and panel are, so it ignores them. */
+  /** The grade badge the overlay draws on the board, in overlay-window DIPs. */
+  let badge: { x: number; y: number; size: number } | null = null
+
+  /** Tells the capture window where our own bar, panel and badge are, so it ignores them. */
   const sendMask = (): void => {
     const d = captureDisplay.bounds
     // The Analyzer shows boards too. Mask it only while it's focused: a visible
@@ -178,6 +181,12 @@ app.whenReady().then(() => {
       .filter((w): w is NonNullable<typeof w> => !!w && !w.isDestroyed() && w.isVisible() && !w.isMinimized())
       .map((w) => w.getBounds())
       .map((b) => ({ x: b.x - d.x, y: b.y - d.y, width: b.width, height: b.height }))
+    const o = windows.overlay
+    if (badge && o && !o.isDestroyed() && o.isVisible()) {
+      const b = o.getBounds()
+      // a pixel of margin for the badge's shadow
+      rects.push({ x: b.x - d.x + badge.x - 2, y: b.y - d.y + badge.y - 2, width: badge.size + 4, height: badge.size + 4 })
+    }
     windows.sendTo('capture', 'capture:command', { type: 'mask', rects })
   }
 
@@ -263,6 +272,10 @@ app.whenReady().then(() => {
     live.onReport(r)
   })
   listen('capture:templates', (t) => settings.setTemplates(t))
+  listen('overlay:badge', (b) => {
+    badge = b
+    sendMask()
+  })
   listen('capture:error', (e) => {
     console.warn('capture:', e)
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
@@ -399,6 +412,7 @@ app.whenReady().then(() => {
   })
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
   handle('window:resetPanel', () => windows.resetPanel())
+  handle('window:resizePanel', (r) => windows.resizePanel(r?.width, r?.edge === 'left' ? 'left' : 'right', Boolean(r?.done)))
   handle('window:setBarHeight', (h) => windows.setBarHeight(h))
   handle('ask:question', (q) => askWhy(q))
 

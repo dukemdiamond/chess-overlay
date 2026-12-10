@@ -317,8 +317,14 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
           {section === 'overlay' ? (
             <>
               <Group title="Panel">
-                <Row icon="panel" tint="#2c66aa" title="Panel size" sub="Also from the button in the panel.">
-                  <select value={s.panelSize} onChange={(e) => void save({ panelSize: e.target.value as Settings['panelSize'] })}>
+                <Row icon="panel" tint="#2c66aa" title="Panel size" sub="Or drag either side edge of the panel to any width.">
+                  <select
+                    value={s.panelWidth > 0 ? 'custom' : s.panelSize}
+                    onChange={(e) => {
+                      if (e.target.value !== 'custom') void save({ panelSize: e.target.value as Settings['panelSize'], panelWidth: 0 })
+                    }}
+                  >
+                    {s.panelWidth > 0 ? <option value="custom">Dragged ({s.panelWidth} pt)</option> : null}
                     <option value="small">Small</option>
                     <option value="medium">Medium</option>
                     <option value="large">Large</option>

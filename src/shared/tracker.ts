@@ -41,12 +41,25 @@ function legal(fen: string): Move[] {
   return new Chess(fen).moves({ verbose: true })
 }
 
-/** One move from `fen` that produces `placement`. */
+/** Unknown squares in a reading: one of our own windows covers them. */
+const UNKNOWN = '?'
+
+/** True if a position's placement agrees with a reading, which may have unknown squares. */
+function fits(placement: string, reading: string): boolean {
+  if (!reading.includes(UNKNOWN)) return placement === reading
+  for (let i = 0; i < 64; i++) if (reading[i] !== UNKNOWN && reading[i] !== placement[i]) return false
+  return true
+}
+
+/** The one move from `fen` that produces `placement`, or null if none or several do. */
 function oneMove(fen: string, placement: string): Move | null {
+  let found: Move | null = null
   for (const m of legal(fen)) {
-    if (placementFromFen(after(fen, m)) === placement) return m
+    if (!fits(placementFromFen(after(fen, m)), placement)) continue
+    if (found) return null
+    found = m
   }
-  return null
+  return found
 }
 
 /** Two moves from `fen` that produce `placement`. Only tries first moves that touch a changed square. */
@@ -54,7 +67,7 @@ function twoMoves(fen: string, placement: string): [Move, Move] | null {
   const before = placementFromFen(fen)
   const changed = new Set<string>()
   for (let i = 0; i < 64; i++) {
-    if (before[i] !== placement[i]) changed.add('abcdefgh'[i % 8] + (8 - Math.floor(i / 8)))
+    if (placement[i] !== UNKNOWN && before[i] !== placement[i]) changed.add('abcdefgh'[i % 8] + (8 - Math.floor(i / 8)))
   }
   for (const m1 of legal(fen)) {
     if (!changed.has(m1.from) && !changed.has(m1.to)) continue
@@ -71,7 +84,7 @@ function squareIndex(sq: string): number {
 
 function distance(a: string, b: string): number {
   let d = 0
-  for (let i = 0; i < 64; i++) if (a[i] !== b[i]) d++
+  for (let i = 0; i < 64; i++) if (a[i] !== b[i] && a[i] !== UNKNOWN && b[i] !== UNKNOWN) d++
   return d
 }
 
@@ -116,7 +129,14 @@ function castlingFrom(placement: string): string {
   return s || '-'
 }
 
+function unknownCount(placement: string): number {
+  let n = 0
+  for (const ch of placement) if (ch === UNKNOWN) n++
+  return n
+}
+
 export function fenFromPlacement(placement: string, turn: Color): string | null {
+  if (placement.includes(UNKNOWN)) return null
   const rows: string[] = []
   for (let r = 0; r < 8; r++) {
     let row = ''
@@ -224,11 +244,13 @@ export class GameTracker {
   }
 
   private apply(placement: string): TrackerEvent[] | null {
-    if (placement === START_PLACEMENT && (!this.started || this.ply >= 3 || this.floating.length)) {
+    if (fits(START_PLACEMENT, placement) && unknownCount(placement) <= 8 && (!this.started || this.ply >= 3 || this.floating.length)) {
       return this.startAt(START_FEN, false)
     }
     if (this.floating.length) return this.resolveFloating(placement)
     if (!this.started) return null
+    // nothing changed where we can see: the same position, partly hidden
+    if (placement.includes(UNKNOWN) && fits(placementFromFen(this.fen!), placement)) return []
 
     const fen = this.fen!
     const m = oneMove(fen, placement)
@@ -236,7 +258,7 @@ export class GameTracker {
 
     const minPly = Math.max(0, this.ply - this.takebackDepth)
     for (let k = this.ply - 1; k >= minPly; k--) {
-      if (placementFromFen(this.fens[k]) === placement) return [this.takeback(k)]
+      if (fits(placementFromFen(this.fens[k]), placement)) return [this.takeback(k)]
     }
 
     const two = twoMoves(fen, placement)

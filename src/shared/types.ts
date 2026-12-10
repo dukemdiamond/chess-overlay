@@ -188,6 +188,8 @@ export interface Settings {
   modeId: string
   customModes: Mode[]
   panelSize: 'small' | 'medium' | 'large'
+  /** Width the user dragged the panel to, in points; 0 means use panelSize. */
+  panelWidth: number
   launchAtLogin: boolean
   /** Open the finished game in the Analyzer when it ends in checkmate. */
   openReviewAfterMate: boolean
