@@ -67,6 +67,8 @@ export interface InvokeMap {
   'engine:status': { args: []; result: { available: boolean; name: string; path: string | null } }
   /** Same as the Ask shortcut: open the panel and ask "Why?" about the selected move. */
   'ask:why': { args: []; result: void }
+  /** Opens the panel and asks this question about the selected move. */
+  'ask:question': { args: [string]; result: void }
   'ask:send': { args: [AskRequest]; result: void }
   'ask:history': { args: [AskKey]; result: ChatMessage[] }
   'ask:clear': { args: [AskKey]; result: void }
@@ -74,11 +76,13 @@ export interface InvokeMap {
   'window:toggleVisibility': { args: []; result: void }
   'window:setPanelExpanded': { args: [boolean]; result: void }
   'window:resetPanel': { args: []; result: void }
+  'window:setBarExpanded': { args: [boolean]; result: void }
 }
 
 /** Events main pushes to renderers: window.api.on(channel, handler). */
 export interface EventMap {
   'live:state': LiveState
+  'settings:changed': Settings
   'live:move': { gameId: number | null; move: GradedMove }
   'live:eval': { fen: string; eval: Score; depth: number }
   'live:select': { ply: number }
@@ -88,8 +92,11 @@ export interface EventMap {
   'ask:done': AskKey & { message: ChatMessage }
   'ask:error': AskKey & { error: string }
   'ask:cleared': AskKey
-  'ask:trigger': { question: string }
-  /** Short message the pill shows for a few seconds. */
+  /** Ask about the selected move; no question means the default "why" question. */
+  'ask:trigger': { question?: string }
+  /** Toggle the history list in the bar. */
+  'bar:history': void
+  /** Short message the bar shows for a few seconds. */
   'bar:notice': { text: string }
   'panel:scroll': { direction: 'up' | 'down' }
   'analyzer:open': { gameId?: number; view?: 'settings' }
@@ -133,17 +140,20 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'engine:analyse',
   'engine:status',
   'ask:why',
+  'ask:question',
   'ask:send',
   'ask:history',
   'ask:clear',
   'window:openAnalyzer',
   'window:toggleVisibility',
   'window:setPanelExpanded',
-  'window:resetPanel'
+  'window:resetPanel',
+  'window:setBarExpanded'
 ]
 
 export const EVENT_CHANNELS: EventChannel[] = [
   'live:state',
+  'settings:changed',
   'live:move',
   'live:eval',
   'live:select',
@@ -154,6 +164,7 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'ask:error',
   'ask:cleared',
   'ask:trigger',
+  'bar:history',
   'bar:notice',
   'panel:scroll',
   'analyzer:open',

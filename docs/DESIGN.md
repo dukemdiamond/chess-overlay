@@ -24,32 +24,37 @@ Status: accepted · Owner: Duke Diamond · Last updated: 2026-12-09
 
 ### 3.1 Surfaces
 
-The overlay follows Cluely's conventions: a small dark pill at the top of the screen, dark translucent panels, white 13 pt text, one blue accent, keyboard hint chips, and global shortcuts for everything. Unlike Cluely, the panels are placed relative to the chess board instead of under the pill.
+The overlay follows Cluely's conventions: an ask bar at the top of the screen, dark translucent panels, white 13 pt text, one blue accent, keyboard hint chips, and global shortcuts for everything. Unlike Cluely, the panel is placed next to the chess board instead of under the bar. The user can drag it elsewhere, and double-clicking its header puts it back.
 
 ```
-            ┌──────────────── Pill (top center of the display) ───────────────┐
-            │ ●  Watching   23. Nf3 ??   [ ✦ Ask ⌘↵ ]  [ Hide ⌘\ ]   ■        │
-            └─────────────────────────────────────────────────────────────────┘
+        ┌──────────────────── Bar (620 pt, top center, draggable) ───────────────────┐
+        │ Ask about Nf3, or anything about this position                       (↵)   │
+        │ ♜ (● Watching)  You Nf3 ??          [Why ⌘↵]  ▯ ▮ ✓ ❚❚ ⊘   History ⌄       │
+        ├────────────────────────────────────────────────────────────────────────────┤
+        │ This game | Past games                                    Open Analyzer    │
+        │ (open only while History is open)                                          │
+        └────────────────────────────────────────────────────────────────────────────┘
 
   ┌──┐ ┌───────────────────────────────────┐   ┌──────── Panel (340 pt) ────────┐
-  │  │ │                                   │   │ 23. Nf3   ?? Blunder           │
-  │▓▓│ │                                ?? │   │ +1.2 → −3.4 · Best was Qd2     │
+  │  │ │                                   │   │ [You] Nf3  move 23   ?? Blunder│
+  │▓▓│ │                                ?? │   │ +1.2 to −3.4. Best was Qd2     │
   │▓▓│ │          chess.com board          │   │ ┌────────────────────────────┐ │
   │▓▓│ │      (Overlay: badges only)       │   │ │   mini board playing the   │ │
   │░░│ │                                   │   │ │   refutation line, looped  │ │
   │░░│ │                                   │   │ └────────────────────────────┘ │
   │░░│ │                                   │   │ Leaves the knight on f3        │
-  └──┘ └───────────────────────────────────┘   │ undefended. ...Bxf3 wins it.   │
-  Eval                                         │ Why? • Best move • Plan • Recap│
-  bar                                          │ [ Ask about this move…   ⌘↵ ]  │
+  └──┘ └───────────────────────────────────┘   │ undefended. Bxf3 wins it.      │
+  Eval                                         │ Their best reply: Bxf3 (−3.4)  │
+  bar                                          │ [Why] [Best move] [Plan] [Recap]│
+                                               │ [ Ask about this move    ⌘↵ ]  │
                                                └────────────────────────────────┘
 ```
 
 | Surface | Window | What it shows | Mouse |
 |---|---|---|---|
-| Pill | `bar` | Status dot, status word, last move and grade, Ask, Hide, pause/resume | Interactive; drag anywhere to move |
+| Bar | `bar` | Ask input, rook logo, status, last move with side and grade, Why, toggles (panel, eval bar, badges, pause, hide), History with this game's moves and past games | Interactive; drag anywhere to move |
 | Overlay | `overlay` | Eval bar to the left of the board, grade badge on the last move's square | Click-through |
-| Panel | `panel` | Explanation of the selected move, animated line, quick actions, Ask input, chat | Interactive |
+| Panel | `panel` | Explanation of the selected move, best move now, animated line, quick actions, Ask input, chat | Interactive; drag the header to move |
 | Analyzer | `analyzer` | Game library, full review, settings | Normal window |
 | Capture | `capture` | Nothing (hidden): screen capture and board reading | — |
 
@@ -59,7 +64,7 @@ Taken from Cluely's overlay, measured from its help-centre screenshots.
 
 | Token | Value |
 |---|---|
-| Overlay surface | `rgba(33, 33, 40, 0.82)`, no native blur. macOS vibrancy fills the whole window rectangle and can't follow the pill's rounded ends, so the surface is more opaque than Cluely's to stay readable over any page |
+| Overlay surface | `rgba(33, 33, 40, 0.82)`, no native blur. macOS vibrancy fills the whole window rectangle and can't follow the bar's rounded corners, so the surface is more opaque than Cluely's to stay readable over any page |
 | Inner control | `#3b3d42`, 1 px border `rgba(255,255,255,0.08)` |
 | Border | 1 px `rgba(255,255,255,0.10)` |
 | Radius | Pill fully rounded; panel 16 pt; inner cards 10 pt; chips 6 pt |
@@ -107,6 +112,10 @@ These follow Cluely's defaults, except where those would take over keys the brow
 | ⌘⇧← / ⌘⇧→ | Select the previous or next move in the panel |
 | ⌘⇧↑ / ⌘⇧↓ | Scroll the panel |
 | ⌘⇧K | Clear the chat for the selected move |
+| ⌘⌥P | Show or hide the move panel |
+| ⌘⌥E | Show or hide the eval bar |
+| ⌘⌥G | Show or hide grade badges |
+| ⌘⌥Y | Open or close history |
 
 ### 3.5 States
 
@@ -119,17 +128,18 @@ These follow Cluely's defaults, except where those would take over keys the brow
 | Watching | `Watching` with a pulsing green dot | live | live |
 | Paused | `Paused` with a grey dot | hidden | stays open |
 
-The app can only learn a board theme from a starting position, so a new theme needs a new game. The pill says so in plain words.
+The app can only learn a board theme from a starting position, so a new theme needs a new game. The bar says so in plain words.
 
 ### 3.6 Panel content
 
-1. A header with the move, grade chip and eval change.
+1. A header with a You/Opponent chip (White/Black for imported games), the move, its move number, grade chip and eval change. Move numbers only go before White's moves and Black's moves never get a `...` prefix.
 2. `Best was Qd2 (+1.1)`, shown when the move wasn't the best.
-3. A mini board (220 px) that plays the line on a loop at 700 ms per ply with arrows. It pauses on hover, and clicking the board pauses or plays it.
+3. A mini board (220 px) that plays the line on a loop at 1.2 s per ply with arrows and a progress bar. It pauses on hover, and clicking the board pauses or plays it.
 4. One to three sentences from the motif templates.
-5. Quick actions, separated by `•`: **Why?**, **Best move**, **Plan**, **Recap**. Each sends a fixed prompt to Ask.
-6. A chat log for the selected move, if there is one.
-7. An input with the placeholder `Ask about this move, or ⌘↵ for Why`, and a blue round send button.
+5. The best move in the position now ("Your best move now" or "Their best reply") with a short line.
+6. Quick action chips: **Why**, **Best move**, **Plan**, **Recap**. Each sends a fixed prompt to Ask.
+7. A chat log for the selected move, if there is one.
+8. An input with the placeholder `Ask about this move, or ⌘↵ for Why`, and a blue round send button.
 
 ### 3.7 Analyzer
 
@@ -152,7 +162,7 @@ A normal window with an inset title bar that follows the system light or dark se
             ┌──────────────────────────────────────────┤
             ▼                                          ▼
      GameTracker (chess.js)                     WindowManager
-            │ moves                               (pill, overlay, panel, analyzer)
+            │ moves                               (bar, overlay, panel, analyzer)
             ▼                                          ▲
      LivePipeline ──► EngineManager ──► Stockfish      │ IPC events
             │                (UCI child process)       │
@@ -267,6 +277,6 @@ Each step is one branch and one pull request, merged into `main` after CI passes
 6. Analyzer: import, library, review, eval bar, graph, explanations
 7. Vision: capture, board detection, piece reading
 8. Tracker and live pipeline
-9. Overlay surfaces: pill, overlay with eval bar and badges, panel
+9. Overlay surfaces: bar, overlay with eval bar and badges, panel
 10. Ask: Claude with the engine tool
 11. Packaging and README

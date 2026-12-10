@@ -15,14 +15,15 @@ const ACTIONS: [Action, string][] = [
 export function AskBox({
   gameId,
   move,
-  autoAsk = false,
+  autoAsk = null,
   onAutoAsked,
   askKeys
 }: {
   gameId: number | null
   move: GradedMove
   /** Panel only: ask "Why?" as soon as possible (the ⌘↵ shortcut). */
-  autoAsk?: boolean
+  /** Set to ask right away: the question, or none for the default "why". */
+  autoAsk?: { question?: string } | null
   onAutoAsked?: () => void
   askKeys?: string[]
 }) {
@@ -94,7 +95,7 @@ export function AskBox({
   useEffect(() => {
     if (!autoAsk) return
     onAutoAsked?.()
-    if (!busy) sendRef.current(quickQuestion('why', move))
+    if (!busy) sendRef.current(autoAsk.question ?? quickQuestion('why', move))
   }, [autoAsk, busy, move, onAutoAsked])
 
   useEffect(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), [messages.length, streaming])

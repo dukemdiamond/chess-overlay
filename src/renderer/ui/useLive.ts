@@ -24,7 +24,13 @@ export function useLive(): LiveState | null {
 export function useSettings(): Settings | null {
   const [settings, setSettings] = useState<Settings | null>(null)
   useEffect(() => {
-    void window.api.invoke('settings:get').then(setSettings)
+    let alive = true
+    void window.api.invoke('settings:get').then((s) => alive && setSettings(s))
+    const off = window.api.on('settings:changed', setSettings)
+    return () => {
+      alive = false
+      off()
+    }
   }, [])
   return settings
 }

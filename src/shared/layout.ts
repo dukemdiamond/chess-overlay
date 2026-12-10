@@ -5,7 +5,10 @@ export const EVAL_BAR_GAP = 6
 export const PANEL_WIDTH = 340
 export const PANEL_GAP = 12
 export const PANEL_MIN_HEIGHT = 520
-export const BAR_SIZE = { width: 440, height: 44 }
+/** The ask bar: an input row over a controls row. */
+export const BAR_SIZE = { width: 620, height: 96 }
+/** Extra height while the history list is open. */
+export const BAR_HISTORY_HEIGHT = 340
 export const BAR_TOP_OFFSET = 54
 
 export interface OverlayLayout {
@@ -68,7 +71,7 @@ export function computeLayout(
   }
 }
 
-/** Default pill position: top centre of the display. */
+/** Default bar position: top centre of the display. */
 export function defaultBarPosition(displayBounds: Rect): { x: number; y: number } {
   return {
     x: Math.round(displayBounds.x + (displayBounds.width - BAR_SIZE.width) / 2),

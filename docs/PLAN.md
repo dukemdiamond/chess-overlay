@@ -319,7 +319,7 @@ The database lives in `app.getPath('userData')` and is opened with `node:sqlite`
 
 ## 11. UI
 
-Small and quiet. The board stays readable. The visual language follows Cluely's overlay (dark translucent surfaces, a top-centre pill, keyboard hint chips); `docs/DESIGN.md` §3 has the exact tokens and layout rules.
+Small and quiet. The board stays readable. The visual language follows Cluely's overlay (dark translucent surfaces, a top-centre ask bar, keyboard hint chips); `docs/DESIGN.md` §3 has the exact tokens and layout rules.
 
 - **Eval bar.** 22 pt wide, 6 pt to the left of the board, full board height. Your side is at the bottom. It animates to each new eval and shows the score (`+1.2`, `M3`) at the end of the side that is ahead.
 

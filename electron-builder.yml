@@ -13,12 +13,15 @@ extraResources:
       - "**/*"
       - "!README.md"
 mac:
+  icon: resources/icons/icon.png
   category: public.app-category.board-games
   target:
     - dmg
     - zip
 win:
+  icon: resources/icons/icon.png
   target: nsis
 linux:
+  icon: resources/icons/icon.png
   target: AppImage
 publish: null

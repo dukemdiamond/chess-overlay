@@ -1,4 +1,4 @@
-import { app, desktopCapturer, globalShortcut, ipcMain, screen, session, shell, systemPreferences, type Display } from 'electron'
+import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, powerSaveBlocker, screen, session, shell, systemPreferences, type Display } from 'electron'
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
 import { WindowManager } from './windows'
@@ -13,11 +13,14 @@ import { resourcesDir } from './paths'
 import { fakeScreenFrames, readDevImport, snapshotWindows } from './dev'
 import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '../shared/ipc'
 
+/** Set once quitting has closed the database; late requests from renderers get nothing back. */
+let shutDown = false
+
 function handle<C extends InvokeChannel>(
   channel: C,
   fn: (...args: InvokeMap[C]['args']) => InvokeMap[C]['result'] | Promise<InvokeMap[C]['result']>
 ): void {
-  ipcMain.handle(channel, (_e, ...args) => fn(...(args as InvokeMap[C]['args'])))
+  ipcMain.handle(channel, (_e, ...args) => (shutDown ? undefined : fn(...(args as InvokeMap[C]['args']))))
 }
 
 function listen<C extends SendChannel>(channel: C, fn: (payload: SendMap[C]) => void): void {
@@ -26,6 +29,12 @@ function listen<C extends SendChannel>(channel: C, fn: (payload: SendMap[C]) => 
 
 if (process.env['CHESS_OVERLAY_USER_DATA']) app.setPath('userData', process.env['CHESS_OVERLAY_USER_DATA'])
 if (!app.requestSingleInstanceLock()) app.quit()
+
+// The capture window is hidden and the app is usually in the background behind the browser.
+// Without these, Chromium slows its timers and the board reading stalls.
+app.commandLine.appendSwitch('disable-renderer-backgrounding')
+app.commandLine.appendSwitch('disable-background-timer-throttling')
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 app.whenReady().then(() => {
   const settings = new SettingsStore()
@@ -77,7 +86,8 @@ app.whenReady().then(() => {
     if (!n) return
     select((selected ?? n - 1) + delta)
   }
-  const askWhy = (): void => {
+  /** Opens the panel and asks about the selected move; no question means "why". */
+  const askWhy = (question?: string): void => {
     const s = live.state()
     if (!s.moves.length) {
       const why: Partial<Record<typeof s.watch, string>> = {
@@ -90,8 +100,12 @@ app.whenReady().then(() => {
       windows.sendTo('bar', 'bar:notice', { text: why[s.watch] ?? 'No moves to ask about yet' })
       return
     }
+    if (!settings.get().showPanel) settings.set({ showPanel: true })
     windows.setPanelExpanded(true)
-    windows.sendTo('panel', 'ask:trigger', { question: 'Why?' })
+    windows.sendTo('panel', 'ask:trigger', question ? { question } : {})
+  }
+  const toggleSetting = (key: 'showPanel' | 'showEvalBar' | 'showBadges'): void => {
+    settings.set({ [key]: !settings.get()[key] })
   }
 
   const logLive = Boolean(process.env['CHESS_OVERLAY_LOG_LIVE'])
@@ -125,7 +139,7 @@ app.whenReady().then(() => {
     }
   })
 
-  /** Tells the capture window where our own pill and panel are, so it ignores them. */
+  /** Tells the capture window where our own bar and panel are, so it ignores them. */
   const sendMask = (): void => {
     const d = captureDisplay.bounds
     // The Analyzer shows boards too. Mask it only while it's focused: a visible
@@ -151,6 +165,16 @@ app.whenReady().then(() => {
 
   const captureReady = new Promise<void>((resolve) => windows.capture.webContents.once('did-finish-load', () => resolve()))
 
+  // Keeps macOS App Nap from suspending us while a board is being watched.
+  let awakeId: number | null = null
+  const keepAwake = (on: boolean): void => {
+    if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension')
+    else if (!on && awakeId !== null) {
+      powerSaveBlocker.stop(awakeId)
+      awakeId = null
+    }
+  }
+
   const startWatching = async (): Promise<void> => {
     if (!(await engine.ensureStarted())) {
       live.setWatch('engine-missing')
@@ -162,6 +186,7 @@ app.whenReady().then(() => {
       return
     }
     captureDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    keepAwake(true)
     live.setWatch('searching')
     await captureReady
     windows.sendTo('capture', 'capture:command', {
@@ -176,6 +201,7 @@ app.whenReady().then(() => {
   const stopWatching = (): void => {
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
     live.pause()
+    keepAwake(false)
     windows.hidePanel()
   }
 
@@ -216,7 +242,7 @@ app.whenReady().then(() => {
 
   const handlers: ShortcutHandlers = {
     toggleVisibility: () => windows.toggleVisibility(),
-    askWhy,
+    askWhy: () => askWhy(),
     toggleWatching,
     relocate,
     openAnalyzer: () => windows.openAnalyzer(),
@@ -230,10 +256,18 @@ app.whenReady().then(() => {
       const key = { gameId: s.gameId, ply: selected ?? s.moves.length - 1 }
       ask.clear(key)
       windows.broadcast('ask:cleared', key)
+    },
+    togglePanel: () => toggleSetting('showPanel'),
+    toggleEvalBar: () => toggleSetting('showEvalBar'),
+    toggleBadges: () => toggleSetting('showBadges'),
+    toggleHistory: () => {
+      windows.showAll()
+      windows.sendTo('bar', 'bar:history', undefined)
     }
   }
 
   const applyShortcuts = (): void => {
+    if (process.env['CHESS_OVERLAY_NO_SHORTCUTS']) return
     const failed = registerShortcuts(settings.get().shortcuts, handlers)
     if (failed.length) console.warn('could not register shortcuts:', failed.join(', '))
   }
@@ -241,8 +275,9 @@ app.whenReady().then(() => {
 
   let lastEngineKey = ''
   settings.onChange((s) => {
+    windows.broadcast('settings:changed', s)
     applyShortcuts()
-    app.setLoginItemSettings({ openAtLogin: s.launchAtLogin })
+    if (s.launchAtLogin !== app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin })
     const key = `${s.enginePath}|${s.engineThreads}|${s.engineHashMb}`
     if (key !== lastEngineKey) {
       lastEngineKey = key
@@ -307,9 +342,11 @@ app.whenReady().then(() => {
   })
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
   handle('window:resetPanel', () => windows.resetPanel())
+  handle('window:setBarExpanded', (open) => windows.setBarExpanded(open))
+  handle('ask:question', (q) => askWhy(q))
 
   app.on('activate', () => windows.openAnalyzer())
-  // Launch shows only the pill; the Analyzer opens from ⌘⇧A, the tray or the dock.
+  // Launch shows only the bar; the Analyzer opens from ⌘⇧A, the tray or the dock.
   // It used to open at launch and sat over the browser, in the way of the board.
   if (process.env['CHESS_OVERLAY_IMPORT'] || process.env['CHESS_OVERLAY_SNAPSHOT_DIR']) windows.openAnalyzer()
 
@@ -331,7 +368,12 @@ app.whenReady().then(() => {
     closing = true
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
     void live.close().finally(() => {
-      for (const step of [() => games.stop(), () => engine.shutdown(), () => repo.close()]) {
+      // Close the windows first so no renderer can reach the database after it closes.
+      const closeWindows = (): void => {
+        shutDown = true
+        BrowserWindow.getAllWindows().forEach((w) => w.destroy())
+      }
+      for (const step of [closeWindows, () => games.stop(), () => engine.shutdown(), () => repo.close()]) {
         try {
           step()
         } catch (err) {

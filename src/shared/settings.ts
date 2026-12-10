@@ -10,7 +10,12 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
   nextMove: 'CommandOrControl+Shift+Right',
   scrollUp: 'CommandOrControl+Shift+Up',
   scrollDown: 'CommandOrControl+Shift+Down',
-  clearChat: 'CommandOrControl+Shift+K'
+  clearChat: 'CommandOrControl+Shift+K',
+  // ⌘⌥ rather than ⌘⇧: ⌘⇧P, ⌘⇧E and ⌘⇧G belong to editors and Finder, and these are global
+  togglePanel: 'CommandOrControl+Alt+P',
+  toggleEvalBar: 'CommandOrControl+Alt+E',
+  toggleBadges: 'CommandOrControl+Alt+G',
+  toggleHistory: 'CommandOrControl+Alt+Y'
 }
 
 export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
@@ -23,7 +28,11 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   nextMove: 'Next move',
   scrollUp: 'Scroll panel up',
   scrollDown: 'Scroll panel down',
-  clearChat: 'Clear chat'
+  clearChat: 'Clear chat',
+  togglePanel: 'Show or hide the move panel',
+  toggleEvalBar: 'Show or hide the eval bar',
+  toggleBadges: 'Show or hide grade badges',
+  toggleHistory: 'Open or close history'
 }
 
 export function defaultSettings(cpuCount: number): Settings {
@@ -47,6 +56,8 @@ export function defaultSettings(cpuCount: number): Settings {
     ],
     panelSide: 'auto',
     showEvalBar: true,
+    showBadges: true,
+    showPanel: true,
     launchAtLogin: false,
     askEffort: 'low',
     shortcuts: { ...DEFAULT_SHORTCUTS },

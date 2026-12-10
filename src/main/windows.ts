@@ -1,6 +1,6 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'electron'
 import { preloadPath, rendererUrl } from './paths'
-import { BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, computeLayout, defaultBarPosition } from '../shared/layout'
+import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, computeLayout, defaultBarPosition } from '../shared/layout'
 import type { EventChannel, EventMap } from '../shared/ipc'
 import type { BoardLocation, Settings } from '../shared/types'
 import type { SettingsStore } from './settings-store'
@@ -80,7 +80,8 @@ export class WindowManager {
     load(this.capture, 'capture')
 
     const display = screen.getPrimaryDisplay()
-    const barPos = this.settings.getBarPosition() ?? defaultBarPosition(display.bounds)
+    const saved = this.settings.getBarPosition()
+    const barPos = saved ? clampToDisplays(saved, BAR_SIZE.width, BAR_SIZE.height) : defaultBarPosition(display.bounds)
     this.bar = new BrowserWindow({
       ...floating,
       ...BAR_SIZE,
@@ -163,6 +164,17 @@ export class WindowManager {
     this.place()
   }
 
+  /** Grows the bar downwards for the history list, or shrinks it back. */
+  setBarExpanded(open: boolean): void {
+    const [x, y] = this.bar.getPosition()
+    this.bar.setBounds({ x, y, width: BAR_SIZE.width, height: BAR_SIZE.height + (open ? BAR_HISTORY_HEIGHT : 0) })
+  }
+
+  /** Brings everything back if the overlay was hidden. */
+  showAll(): void {
+    if (this.hidden) this.toggleVisibility()
+  }
+
   setPanelExpanded(expanded: boolean): void {
     this.panelExpanded = expanded
     this.place()
@@ -221,7 +233,7 @@ export class WindowManager {
       this.overlay.hide()
     }
 
-    if (!this.panelShown) {
+    if (!this.panelShown || !s.showPanel) {
       this.panel.hide()
       return
     }

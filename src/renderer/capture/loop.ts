@@ -63,7 +63,7 @@ async function fakeStream(fake: NonNullable<CaptureCommand['fakeFrames']>): Prom
       draw()
       if (i >= images.length) clearInterval(timer)
     }, fake.intervalMs)
-  }, 2000)
+  }, 5000)
   // keep repainting so the stream keeps producing frames
   window.setInterval(draw, 50)
   return c.captureStream(20)
@@ -234,7 +234,7 @@ export class CaptureLoop {
     const h = Math.round(fh / f)
     const small = canvas(w, h)
     small.ctx.drawImage(this.video, 0, 0, w, h)
-    // blank out our own pill and panel so the panel's mini board is never picked
+    // blank out our own bar and panel so the panel's mini board is never picked
     small.ctx.fillStyle = '#808080'
     const sx = w / this.display.width
     const sy = h / this.display.height
