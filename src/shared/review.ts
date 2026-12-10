@@ -73,6 +73,7 @@ export function reviewMove(input: ReviewInput): GradedMove {
     isSacrifice: false,
     isRecapture: recapture,
     legalMoveCount,
+    deliversMate: chess.isCheckmate(),
     prevOpponentLoss: input.prev?.loss,
     winBeforeOpponentMove: input.prev?.winBeforeForNextMover
   }
