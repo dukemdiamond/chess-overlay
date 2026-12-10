@@ -142,7 +142,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
           <>
             <h3>Stockfish</h3>
             <p className={engine?.available ? 'ok' : 'error'}>
-              {engine?.available ? `${engine.name} · ${engine.path}` : 'Stockfish not found. Install it (brew install stockfish) or set the path below.'}
+              {engine?.available ? `${engine.name}, ${engine.path}` : 'Stockfish not found. Install it (brew install stockfish) or set the path below.'}
             </p>
             <label className="row">
               <span>Path to the binary</span>
@@ -180,7 +180,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               <div key={a} className="row">
                 <span>{SHORTCUT_LABELS[a]}</span>
                 <button className={`key-btn ${recording === a ? 'recording' : ''}`} onClick={() => setRecording(a)}>
-                  {recording === a ? 'Press keys…' : <Keys accel={s.shortcuts[a]} />}
+                  {recording === a ? 'Press keys' : <Keys accel={s.shortcuts[a]} />}
                 </button>
               </div>
             ))}
@@ -199,7 +199,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             <div className="row">
               <span>{s.hasApiKey ? 'API key saved' : 'No API key'}</span>
               <span className="key-entry">
-                <input type="password" placeholder="sk-ant-…" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} />
+                <input type="password" placeholder="sk-ant-" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} />
                 <button
                   className="btn primary"
                   disabled={!keyInput.trim()}

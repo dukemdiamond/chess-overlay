@@ -33,7 +33,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
         {error ? <p className="error">{error}</p> : null}
         <div className="modal-actions">
           <label className="btn">
-            Open file…
+            Open file
             <input
               type="file"
               accept=".pgn,text/plain"
@@ -49,7 +49,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
             Cancel
           </button>
           <button className="btn primary" disabled={!text.trim() || busy} onClick={() => void submit()}>
-            {busy ? 'Importing…' : 'Import'}
+            {busy ? 'Importing' : 'Import'}
           </button>
         </div>
       </div>
