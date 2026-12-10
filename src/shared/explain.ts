@@ -116,6 +116,7 @@ export interface ExplainInput {
 /** One to three plain sentences explaining a graded move. No LLM. */
 export function explainMove(input: ExplainInput): string {
   const { grade, motifs, best } = input
+  if (input.san.endsWith('#')) return 'Checkmate.'
   const top = lead(motifs)
   const bestText = best ? `${best.san[0]} (${formatScore(best.score)})` : null
 

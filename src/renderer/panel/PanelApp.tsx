@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { MoveExplain } from '../ui/MoveExplain'
-import { useLive, useSelectedPly } from '../ui/useLive'
+import { keysFor, useLive, useSelectedPly, useSettings } from '../ui/useLive'
 import { numberedSan } from '@shared/board'
-import { PanelAsk } from './PanelAsk'
+import { AskBox } from '../ui/AskBox'
 
 /** Explanation panel next to the board. */
 export function PanelApp() {
   const live = useLive()
+  const settings = useSettings()
   const ply = useSelectedPly(live)
   const [expanded, setExpanded] = useState(true)
   const scroller = useRef<HTMLDivElement>(null)
@@ -61,7 +62,9 @@ export function PanelApp() {
                   : 'Moves show up here as they are played.'}
               </p>
             )}
-            {move ? <PanelAsk gameId={live.gameId} ply={move.ply} /> : null}
+            {move ? (
+              <AskBox gameId={live.gameId} move={move} listenForTrigger askKeys={keysFor(settings, 'askWhy')} />
+            ) : null}
           </div>
         </>
       ) : null}

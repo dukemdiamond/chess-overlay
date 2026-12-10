@@ -20,7 +20,7 @@ export function MoveExplain({ move, orientation, idPrefix }: { move: GradedMove;
         <span className="mx-san">{numberedSan(move.fenBefore, move.san)}</span>
         <GradeChip grade={move.grade} />
         <span className="mx-eval">
-          {formatScore(move.evalBefore)} → {formatScore(move.evalAfter)}
+          {formatScore(move.evalBefore)} → {move.san.endsWith('#') ? '#' : formatScore(move.evalAfter)}
         </span>
       </div>
       {showBest ? (

@@ -8,7 +8,7 @@ import { MoveExplain } from '../ui/MoveExplain'
 import { GradeBadge } from '../ui/GradeBadge'
 import { SettingsView } from './SettingsView'
 import { ImportDialog } from './ImportDialog'
-import { AskSlot } from './slots'
+import { AskBox } from '../ui/AskBox'
 import { GRADE_LABEL } from '@shared/grading'
 import { formatLine, uciLineToSan, uciToMove } from '@shared/board'
 import { formatScore } from '@shared/winprob'
@@ -349,7 +349,7 @@ export function AnalyzerApp() {
                 {current && !explore ? (
                   <div className="az-explain">
                     <MoveExplain move={current} orientation={orientation} idPrefix="az" />
-                    <AskSlot gameId={game.id} ply={current.ply} />
+                    <AskBox gameId={game.id} move={current} />
                   </div>
                 ) : null}
               </section>

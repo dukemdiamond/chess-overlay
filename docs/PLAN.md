@@ -209,7 +209,7 @@ Good: "Nf3 drops the e5 pawn. After ...Nxe5 Nxe5 Qxe5, Black is up a pawn with a
 
 ## 8. Ask why (LLM)
 
-- **Model:** `claude-opus-5-5` with `output_config: { effort: "low" }` so answers come back quickly. A "think harder" button re-asks at `medium`. Responses stream into the panel.
+- **Model:** `claude-opus-5-5` with `output_config: { effort: "low" }` so answers come back quickly. Settings can raise it to `medium`. Responses stream into the panel.
 - **Context sent with each question:**
   - FEN before and after the move, the move played (SAN), and its grade
   - Eval before and after, and the engine's top 3 lines before the move (SAN with evals)
@@ -217,7 +217,7 @@ Good: "Nf3 drops the e5 pawn. After ...Nxe5 Nxe5 Qxe5, Black is up a pawn with a
   - The last 6 moves of the game, and which color you play
 - **Tool:** `engine_analyse({ fen, moves?, depth? })` returns the top lines for a position. It lets the model check hypotheticals ("what if I take on e5 instead?") rather than guess. Defined with `betaZodTool` and run through `client.beta.messages.toolRunner`, capped at 4 tool calls per answer. Tool inputs are validated with the Zod schema before Stockfish runs.
 - **System prompt:** fixed text covering the role, the writing rules from 7.2, and a rule to state only lines and evals that come from the provided engine output or the tool. It never changes between requests, so it is cached with `cache_control` to make follow-up questions cheaper and faster.
-- **Refusals:** server-side fallbacks are on (`betas: ["server-side-fallback-2026-07-01"]`, `fallbacks: "default"`), so a declined request is retried on a fallback model inside the same call. If a request still fails, the panel shows a one-line error.
+- **Refusals and errors:** no fallback models. Questions about chess moves don't get declined in practice, and a refusal or API error shows a one-line message in the panel.
 - **History:** each move's Q&A is stored in `chats`. Opening that move in the Analyzer shows the earlier answers.
 - **Showing the evidence:** under each answer, show the engine lines the model used (collapsed by default) so you can check it.
 - **Credentials:** you paste an API key in Settings and it is stored with Electron `safeStorage`. In development, `ant auth login` works with no key set. Once accounts exist, requests go through a small backend so no key lives on the client.

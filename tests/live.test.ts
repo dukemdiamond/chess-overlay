@@ -86,6 +86,7 @@ withEngine('LiveService', () => {
     expect(['mistake', 'blunder']).toContain(nf6.grade)
     expect(nf6.bestSan).not.toBe('Nf6')
     expect(moves[6].grade).toBe('best')
+    expect(moves[6].explanation).toBe('Checkmate.')
 
     const g = repo.getGame(id)!
     expect(g.result).toBe('1-0')
@@ -93,6 +94,9 @@ withEngine('LiveService', () => {
     expect(g.moves.length).toBe(7)
     expect(g.accuracyWhite).not.toBeNull()
     expect(g.source).toBe('screen')
+    // the finished game stays on screen until the next one starts
+    expect(live.state().gameId).toBe(id)
+    expect(live.state().moves).toHaveLength(7)
   })
 
   it('drops taken-back moves and deletes games with no moves', async () => {
