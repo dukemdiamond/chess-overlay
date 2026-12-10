@@ -1,5 +1,90 @@
 # chess-overlay
 
-A desktop overlay that grades chess moves as they are played on screen, explains them, and keeps a record of every game.
+A desktop overlay that grades chess moves as they are played on screen, explains them, and keeps every game for review.
 
-Work in progress.
+It watches a 2D board in any browser or app, follows the game, and runs Stockfish on each position. Every move gets a grade (Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder), an eval bar sits to the left of the board, and a panel to the right shows why: the engine's line on a small looping board, a short explanation, and a box to ask Claude follow-up questions.
+
+![Analyzer](docs/images/analyzer.png)
+
+<p>
+  <img src="docs/images/pill.png" width="440" alt="Pill" />
+</p>
+<p>
+  <img src="docs/images/panel.png" width="340" alt="Panel" />
+</p>
+
+## What it does
+
+- **Live grading.** Each position is analysed as soon as it appears, so most moves are graded within a second of being played.
+- **Eval bar** to the left of the board, from your side.
+- **Why panel.** The best move, the line that punishes a mistake (played on a mini board), and a plain-language explanation built from detected tactics: forks, pins, skewers, discovered attacks, hanging pieces and mates.
+- **Ask.** Ask Claude why a move is good or bad, or use the quick actions (Why? • Best move • Plan • Recap). Claude can run Stockfish on what-if lines, and the lines it used are shown under the answer.
+- **Analyzer.** Every game the overlay sees is saved. Review it later with the move list, eval graph, accuracy, grade counts and a free-exploration board. PGN import and export.
+
+## Requirements
+
+- macOS (Apple Silicon or Intel). Windows and Linux builds are configured but untested.
+- Stockfish 19. `npm run fetch:stockfish` downloads the official binary into `resources/stockfish/`. A Homebrew install (`brew install stockfish`) or a binary on `PATH` also works.
+- Screen Recording permission (macOS asks the first time).
+- For Ask: an Anthropic API key, pasted in Settings → AI. It is stored with the OS keychain via Electron `safeStorage`.
+
+## Run from source
+
+```sh
+npm install
+npm run fetch:stockfish
+npm run dev
+```
+
+The pill appears at the top of the screen. Open a chess board and start a new game: the overlay learns how the pieces look from the starting position, then follows the game. After that it can join games already in progress on the same board theme.
+
+## Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| ⌘\ | Show or hide the overlay |
+| ⌘↵ | Ask why about the selected move |
+| ⌘⇧\ | Start or pause watching |
+| ⌘⇧L | Find the board again |
+| ⌘⇧A | Open the Analyzer |
+| ⌘⇧← / ⌘⇧→ | Previous or next move |
+| ⌘⇧↑ / ⌘⇧↓ | Scroll the panel |
+| ⌘⇧K | Clear the chat for the selected move |
+
+On Windows and Linux, ⌘ is Ctrl. All shortcuts can be changed in Settings.
+
+## Build
+
+```sh
+npm run dist
+```
+
+Builds a `.dmg` and `.zip` in `dist/`, with Stockfish from `resources/stockfish/` bundled. Builds are unsigned unless signing is set up for electron-builder.
+
+## Development
+
+```sh
+npm test          # unit tests; engine tests run when Stockfish is installed
+npm run typecheck
+```
+
+Environment variables for development:
+
+| Variable | Effect |
+|---|---|
+| `CHESS_OVERLAY_USER_DATA=<dir>` | Use a separate data folder |
+| `CHESS_OVERLAY_IMPORT=<file.pgn>` | Import a PGN at launch |
+| `CHESS_OVERLAY_FAKE_SCREEN=<dir>` | Feed the PNGs in `<dir>` to the capture window instead of the screen |
+| `CHESS_OVERLAY_NO_WATCH=1` | Don't start watching at launch |
+| `CHESS_OVERLAY_LOG_LIVE=1` | Log watch states and graded moves |
+| `CHESS_OVERLAY_SNAPSHOT_DIR=<dir>` | Save PNGs of every window after a delay, then quit |
+
+Design and plan: [docs/DESIGN.md](docs/DESIGN.md), [docs/PLAN.md](docs/PLAN.md).
+
+## How it works
+
+Electron app. A hidden window captures the screen and finds the board from its grid lines, then reads each square against piece templates learned from the starting position. The main process turns readings into moves with chess.js, runs Stockfish 19 over UCI, grades moves with lichess-style win percentages, and stores games in SQLite (`node:sqlite`). Ask uses `claude-opus-5-5` with a Stockfish tool.
+
+## License
+
+MIT. Stockfish is a separate GPL-3.0 program; when bundled, its licence ships next to it in `resources/stockfish/`.
