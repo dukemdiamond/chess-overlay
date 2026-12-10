@@ -19,7 +19,16 @@ export function PanelApp() {
       ),
     []
   )
-  useEffect(() => window.api.on('ask:trigger', () => setExpanded(true)), [])
+  // ⌘↵ may arrive while collapsed, before the Ask box exists; hold it until the box mounts
+  const [pendingAsk, setPendingAsk] = useState(false)
+  useEffect(
+    () =>
+      window.api.on('ask:trigger', () => {
+        setExpanded(true)
+        setPendingAsk(true)
+      }),
+    []
+  )
   useEffect(() => void window.api.invoke('window:setPanelExpanded', expanded), [expanded])
 
   if (!live) return null
@@ -63,7 +72,13 @@ export function PanelApp() {
               </p>
             )}
             {move ? (
-              <AskBox gameId={live.gameId} move={move} listenForTrigger askKeys={keysFor(settings, 'askWhy')} />
+              <AskBox
+                gameId={live.gameId}
+                move={move}
+                autoAsk={pendingAsk}
+                onAutoAsked={() => setPendingAsk(false)}
+                askKeys={keysFor(settings, 'askWhy')}
+              />
             ) : null}
           </div>
         </>

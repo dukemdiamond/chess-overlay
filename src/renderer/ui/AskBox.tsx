@@ -15,13 +15,15 @@ const ACTIONS: [Action, string][] = [
 export function AskBox({
   gameId,
   move,
-  listenForTrigger = false,
+  autoAsk = false,
+  onAutoAsked,
   askKeys
 }: {
   gameId: number | null
   move: GradedMove
-  /** Panel only: answer the ⌘↵ shortcut. */
-  listenForTrigger?: boolean
+  /** Panel only: ask "Why?" as soon as possible (the ⌘↵ shortcut). */
+  autoAsk?: boolean
+  onAutoAsked?: () => void
   askKeys?: string[]
 }) {
   const ply = move.ply
@@ -41,7 +43,8 @@ export function AskBox({
     setError('')
     setBusy(false)
     let alive = true
-    void window.api.invoke('ask:history', { gameId, ply }).then((h) => alive && setMessages(h))
+    // merge: a question may already have been sent while the history was loading
+    void window.api.invoke('ask:history', { gameId, ply }).then((h) => alive && setMessages((m) => [...h, ...m]))
     const offs = [
       window.api.on('ask:chunk', (e) => {
         if (!mine(e)) return
@@ -89,9 +92,10 @@ export function AskBox({
   const sendRef = useRef(send)
   sendRef.current = send
   useEffect(() => {
-    if (!listenForTrigger) return
-    return window.api.on('ask:trigger', () => sendRef.current(quickQuestion('why', move)))
-  }, [listenForTrigger, move])
+    if (!autoAsk) return
+    onAutoAsked?.()
+    if (!busy) sendRef.current(quickQuestion('why', move))
+  }, [autoAsk, busy, move, onAutoAsked])
 
   useEffect(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), [messages.length, streaming])
 
