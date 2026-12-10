@@ -22,7 +22,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2>Import PGN</h2>
-        <p className="muted small">Paste one or more games. Each one is reviewed by Stockfish in the background.</p>
+        <p className="muted small">Paste one or more games.</p>
         <textarea
           autoFocus
           value={text}

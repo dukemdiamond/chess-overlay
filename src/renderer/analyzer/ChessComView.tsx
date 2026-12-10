@@ -123,7 +123,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
         <div className="cc-empty drag">
           <h2>Connect your chess.com account</h2>
           <p className="muted">
-            See your ratings over time and your recent games, and send any game to the Analyzer for a full review. Only your public profile and games are read.
+            See your rating over time and review your games. No login needed.
           </p>
           <div className="no-drag">
             <ConnectChessCom />
