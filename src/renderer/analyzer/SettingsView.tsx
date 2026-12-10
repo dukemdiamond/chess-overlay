@@ -450,7 +450,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
 
           {section === 'about' ? (
             <Group>
-              <Row title="chess-overlay" sub={version ? `Version ${version}` : undefined} />
+              <Row title="Rooky" sub={version ? `Version ${version}` : undefined} />
               <Row title="Source" sub="github.com/dukemdiamond/chess-overlay" />
               <Row
                 title="Credits"

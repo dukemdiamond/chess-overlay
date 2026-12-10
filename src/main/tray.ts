@@ -22,7 +22,7 @@ export interface TrayActions {
 
 export function createTray(actions: TrayActions): { tray: Tray; refresh: () => void } {
   const tray = new Tray(trayIcon())
-  tray.setToolTip('chess-overlay')
+  tray.setToolTip('Rooky')
   const refresh = (): void => {
     tray.setContextMenu(
       Menu.buildFromTemplate([

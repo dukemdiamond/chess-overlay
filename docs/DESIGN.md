@@ -1,4 +1,4 @@
-# Design: chess-overlay
+# Design: Rooky
 
 Status: accepted · Owner: Duke Diamond · Last updated: 2026-12-09
 
