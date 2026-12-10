@@ -14,8 +14,13 @@ export type TrackerEvent =
 export interface TrackerOptions {
   /** Identical readings needed before a position counts. */
   stableFrames?: number
-  /** Identical readings needed before an unexplained position starts a new game. */
+  /** Identical readings needed before an unexplained position counts as losing track. */
   lostFrames?: number
+  /**
+   * How long an unexplained position must stay before losing track. Holding a dragged
+   * piece still produces one, so this is generous.
+   */
+  lostMs?: number
   /** How many plies back a takeback may go. */
   takebackDepth?: number
 }
@@ -112,16 +117,19 @@ export class GameTracker {
   ucis: string[] = []
   private pending: string | null = null
   private pendingCount = 0
+  private pendingSince = 0
   private current: string | null = null
   /** Positions we could be in when the side to move is unknown. */
   private floating: string[] = []
   private readonly stableFrames: number
   private readonly lostFrames: number
+  private readonly lostMs: number
   private readonly takebackDepth: number
 
   constructor(opts: TrackerOptions = {}) {
     this.stableFrames = opts.stableFrames ?? 2
     this.lostFrames = opts.lostFrames ?? 6
+    this.lostMs = opts.lostMs ?? 2500
     this.takebackDepth = opts.takebackDepth ?? 8
   }
 
@@ -146,11 +154,12 @@ export class GameTracker {
     this.floating = []
   }
 
-  push(placement: string): TrackerEvent[] {
+  push(placement: string, now = Date.now()): TrackerEvent[] {
     if (placement === this.pending) this.pendingCount++
     else {
       this.pending = placement
       this.pendingCount = 1
+      this.pendingSince = now
     }
     if (placement === this.current) return []
     if (this.pendingCount < this.stableFrames) return []
@@ -160,7 +169,7 @@ export class GameTracker {
       this.current = placement
       return events
     }
-    if (this.pendingCount >= this.lostFrames) {
+    if (this.pendingCount >= this.lostFrames && now - this.pendingSince >= this.lostMs) {
       this.current = placement
       return this.lose(placement)
     }

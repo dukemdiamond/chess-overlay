@@ -78,6 +78,18 @@ app.whenReady().then(() => {
     select((selected ?? n - 1) + delta)
   }
   const askWhy = (): void => {
+    const s = live.state()
+    if (!s.moves.length) {
+      const why: Partial<Record<typeof s.watch, string>> = {
+        paused: 'Watching is paused',
+        searching: 'No board found yet',
+        'waiting-for-start': 'Start a new game first',
+        'needs-permission': 'Allow screen access first',
+        'engine-missing': 'Stockfish not found'
+      }
+      windows.sendTo('bar', 'bar:notice', { text: why[s.watch] ?? 'No moves to ask about yet' })
+      return
+    }
     windows.setPanelExpanded(true)
     windows.sendTo('panel', 'ask:trigger', { question: 'Why?' })
   }
@@ -116,8 +128,10 @@ app.whenReady().then(() => {
   /** Tells the capture window where our own pill and panel are, so it ignores them. */
   const sendMask = (): void => {
     const d = captureDisplay.bounds
-    // the Analyzer shows boards too; never track our own windows
-    const rects = [windows.bar, windows.panel, windows.analyzer]
+    // The Analyzer shows boards too. Mask it only while it's focused: a visible
+    // window can still sit behind the browser, and masking it then would hide the real board.
+    const analyzer = windows.analyzer && !windows.analyzer.isDestroyed() && windows.analyzer.isFocused() ? windows.analyzer : null
+    const rects = [windows.bar, windows.panel, analyzer]
       .filter((w): w is NonNullable<typeof w> => !!w && !w.isDestroyed() && w.isVisible() && !w.isMinimized())
       .map((w) => w.getBounds())
       .map((b) => ({ x: b.x - d.x, y: b.y - d.y, width: b.width, height: b.height }))
@@ -170,10 +184,17 @@ app.whenReady().then(() => {
     tray.refresh()
   }
 
+  /** Search again, on the display under the cursor. */
   const relocate = (): void => {
-    live.relocate()
-    windows.sendTo('capture', 'capture:command', { type: 'relocate' })
-    if (!live.watching) void startWatching()
+    const target = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    if (live.watching && target.id === captureDisplay.id) {
+      live.relocate()
+      windows.sendTo('capture', 'capture:command', { type: 'relocate' })
+      return
+    }
+    windows.sendTo('capture', 'capture:command', { type: 'stop' })
+    live.pause()
+    void startWatching()
   }
 
   let lastPlacement: string | null = null
@@ -286,7 +307,9 @@ app.whenReady().then(() => {
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
 
   app.on('activate', () => windows.openAnalyzer())
-  if (!app.getLoginItemSettings().wasOpenedAtLogin) windows.openAnalyzer()
+  // Launch shows only the pill; the Analyzer opens from ⌘⇧A, the tray or the dock.
+  // It used to open at launch and sat over the browser, in the way of the board.
+  if (process.env['CHESS_OVERLAY_IMPORT'] || process.env['CHESS_OVERLAY_SNAPSHOT_DIR']) windows.openAnalyzer()
 
   const devPgn = readDevImport()
   if (devPgn) games.importPgn(devPgn)
@@ -305,12 +328,17 @@ app.whenReady().then(() => {
     e.preventDefault()
     closing = true
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
-    const timeout = new Promise((r) => setTimeout(r, 3000))
-    void Promise.race([live.close(), timeout]).finally(() => {
-      games.stop()
-      engine.shutdown()
-      repo.close()
-      app.quit()
+    void live.close().finally(() => {
+      for (const step of [() => games.stop(), () => engine.shutdown(), () => repo.close()]) {
+        try {
+          step()
+        } catch (err) {
+          console.error('cleanup on quit failed', err)
+        }
+      }
+      // Everything is saved and closed. app.quit() here is ignored after a SIGTERM, so exit directly.
+      globalShortcut.unregisterAll()
+      app.exit(0)
     })
   })
 })

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { GradeBadge } from '../ui/GradeBadge'
 import { keysFor, useLive, useSettings } from '../ui/useLive'
 import { numberedSan } from '@shared/board'
@@ -31,6 +32,19 @@ export function BarApp() {
   const watch = live?.watch ?? 'paused'
   const last = live?.moves.at(-1)
   const paused = watch === 'paused'
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    let timer: number | undefined
+    const off = window.api.on('bar:notice', ({ text }) => {
+      setNotice(text)
+      clearTimeout(timer)
+      timer = window.setTimeout(() => setNotice(''), 3000)
+    })
+    return () => {
+      off()
+      clearTimeout(timer)
+    }
+  }, [])
 
   const onStatus = () => {
     if (watch === 'needs-permission') void window.api.invoke('live:openScreenSettings')
@@ -43,7 +57,7 @@ export function BarApp() {
     <div className="pill">
       <button className={`pill-status ${clickable ? 'link' : ''}`} onClick={onStatus} disabled={!clickable}>
         <span className={`dot dot-${watch}`} />
-        <span>{STATUS[watch]}</span>
+        <span>{notice || STATUS[watch]}</span>
       </button>
       {last ? (
         <span className="pill-move" key={last.ply}>

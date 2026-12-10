@@ -88,6 +88,8 @@ export interface EventMap {
   'ask:error': AskKey & { error: string }
   'ask:cleared': AskKey
   'ask:trigger': { question: string }
+  /** Short message the pill shows for a few seconds. */
+  'bar:notice': { text: string }
   'panel:scroll': { direction: 'up' | 'down' }
   'analyzer:open': { gameId?: number; view?: 'settings' }
   'capture:command': CaptureCommand
@@ -150,6 +152,7 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'ask:error',
   'ask:cleared',
   'ask:trigger',
+  'bar:notice',
   'panel:scroll',
   'analyzer:open',
   'capture:command'
