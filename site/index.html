@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Rooky: learn from the games you already play</title>
-    <meta name="description" content="Rooky sits next to your chess board on the Mac. After each move it shows how good the move was, what was better, and why. Free and open source." />
+    <title>Rooky: live analysis for every game you play</title>
+    <meta name="description" content="Live chess analysis for the Mac. Rooky sits beside your board on chess.com or lichess and grades each move as you play, with the stronger move and the reason. Free and open source." />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="assets/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="css/site.css" />
@@ -15,6 +15,7 @@
   </head>
   <body>
     <div class="sheet">
+      <div class="sand" aria-hidden="true"></div>
       <header class="nav-wrap">
         <nav class="nav">
           <a class="brand" href="#top" aria-label="Rooky home">
@@ -51,8 +52,8 @@
         <section class="hero5">
           <div class="hero5-text">
             <span class="pill"><svg class="rook rook-sm" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>Free and open source, for Mac</span>
-            <h1>Learn from the games you already play.</h1>
-            <p class="lede">Rooky sits next to your board on chess.com or lichess. After each move it shows how good the move was, what was better, and why.</p>
+            <h1>Live analysis for every game you play.</h1>
+            <p class="lede">Rooky sits beside your board on chess.com or lichess. About a second after each move, you see its grade, the stronger move, and the reason it was stronger.</p>
             <div class="cta-pair">
               <a class="cta-main" href="https://github.com/dukemdiamond/chess-overlay/releases/latest"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.2 1.5h1.6v7.1l2.5-2.5 1.1 1.1L8 11.6 3.6 7.2l1.1-1.1 2.5 2.5zM2.5 12.5h11V14h-11z" /></svg>Download for Mac</a>
               <a class="cta-side" href="https://github.com/dukemdiamond/chess-overlay">Read the source</a>
@@ -120,6 +121,24 @@
               </div>
             </div>
           </figure>
+        </section>
+
+        <!-- why it's worth having -->
+        <section class="values" aria-label="Why Rooky">
+          <div class="values-grid">
+            <article class="value reveal">
+              <span class="value-big">$0</span>
+              <p><b>Game review without a membership.</b> Chess.com's Diamond plan costs about $120 a year. Rooky reviews every game you play for free, with Stockfish running on your own Mac.</p>
+            </article>
+            <article class="value reveal">
+              <span class="value-big">All</span>
+              <p><b>Your chess.com history, reviewed.</b> Add your username and import your past games. Each one gets accuracy for both sides, a grade on every move, and an eval graph that shows where the game turned.</p>
+            </article>
+            <article class="value reveal">
+              <span class="value-big">Why</span>
+              <p><b>Reasons, not just arrows.</b> Rooky names what happened: a fork, a pin, a piece left hanging. Still unsure? Ask, and Claude explains it from Stockfish's lines.</p>
+            </article>
+          </div>
         </section>
 
         <!-- how it helps during a game -->

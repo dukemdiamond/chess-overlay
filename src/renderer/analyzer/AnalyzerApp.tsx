@@ -304,6 +304,16 @@ export function AnalyzerApp() {
       />
       <aside className="az-side">
         <nav className="az-nav drag">
+          <button
+            className="az-back no-drag"
+            onClick={() => void window.api.invoke('window:closeAnalyzer')}
+            title="Close the Analyzer and bring back the bar and panel"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M9.8 3.2 5 8l4.8 4.8-1.1 1.1L2.8 8l5.9-5.9z" />
+            </svg>
+            Back to live game
+          </button>
           <button className={`az-nav-item no-drag ${view === 'game' ? 'active' : ''}`} onClick={() => setView('game')}>
             <Tile icon="board" tint="#2c66aa" size={26} />
             <span>Games</span>

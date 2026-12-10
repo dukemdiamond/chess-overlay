@@ -6,6 +6,7 @@ import { CappedEngine } from './engine/capped'
 import { ChessComClient } from './chesscom'
 import { activeMode, eloCapOf, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
+import { readTactic } from '../shared/tactic'
 import { WindowManager } from './windows'
 import { registerShortcuts, type ShortcutHandlers } from './shortcuts'
 import { createTray } from './tray'
@@ -398,6 +399,12 @@ app.whenReady().then(() => {
   })
 
   handle('ask:why', () => askWhy())
+  handle('tactic:find', async () => {
+    const fen = live.state().fen
+    if (!fen) return null
+    const a = await engine.analyse(fen, { movetime: 1500, multipv: 1, priority: 'interactive' })
+    return readTactic(fen, a)
+  })
   handle('ask:send', (req) => {
     void ask.send(req)
   })
@@ -412,6 +419,7 @@ app.whenReady().then(() => {
   })
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
   handle('window:resetPanel', () => windows.resetPanel())
+  handle('window:closeAnalyzer', () => windows.closeAnalyzer())
   handle('window:resizePanel', (r) => windows.resizePanel(r?.width, r?.edge === 'left' ? 'left' : 'right', Boolean(r?.done)))
   handle('window:setBarHeight', (h) => windows.setBarHeight(h))
   handle('ask:question', (q) => askWhy(q))
