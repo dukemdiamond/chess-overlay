@@ -107,12 +107,16 @@ function placement(fen) {
   return out
 }
 
-const board = $('.board')
-if (board) {
+/**
+ * Mounts the review widget inside `root`: a board, eval bar, move details and,
+ * if present, a slider, eval graph and side picker. Returns `go(ply)`.
+ */
+function mountReview(root, { keys = false } = {}) {
+  const board = $('.board', root)
   const moves = OPERA.moves
-  const range = $('.scrub input')
-  const graph = $('.graph')
-  let ply = +range.value
+  const range = $('.scrub input', root)
+  const graph = $('.graph', root)
+  let ply = range ? +range.value : 0
   let side = 'all'
 
   const squares = []
@@ -134,16 +138,28 @@ if (board) {
   const H = 90
   const step = W / (pts.length - 1)
   const y = (w) => H - (w / 100) * H
-  const line = pts.map((w, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${y(w).toFixed(1)}`).join(' ')
-  const dotsSvg = moves
-    .map((m, i) => (BAD.has(m.grade) || m.grade === 'great' ? `<line x1="${(i + 1) * step}" x2="${(i + 1) * step}" y1="${y(pts[i + 1])}" y2="${y(pts[i + 1])}" stroke="${COLOR[m.grade]}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke" />` : ''))
-    .join('')
-  graph.innerHTML = `
-    <path d="${line} L${W},${H} L0,${H} Z" fill="#f0f0f0" />
-    <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="rgba(128,128,128,0.5)" stroke-width="1" vector-effect="non-scaling-stroke" />
-    <line class="cursor" y1="0" y2="${H}" stroke="#5b8fd6" stroke-width="2" vector-effect="non-scaling-stroke" />
-    ${dotsSvg}`
-  const cursor = $('.cursor', graph)
+  let cursor = null
+  if (graph) {
+    const line = pts.map((w, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${y(w).toFixed(1)}`).join(' ')
+    const dotsSvg = moves
+      .map((m, i) =>
+        BAD.has(m.grade) || m.grade === 'great'
+          ? `<line x1="${(i + 1) * step}" x2="${(i + 1) * step}" y1="${y(pts[i + 1])}" y2="${y(pts[i + 1])}" stroke="${COLOR[m.grade]}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke" />`
+          : ''
+      )
+      .join('')
+    graph.innerHTML = `
+      <path d="${line} L${W},${H} L0,${H} Z" fill="#f0f0f0" />
+      <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="rgba(128,128,128,0.5)" stroke-width="1" vector-effect="non-scaling-stroke" />
+      <line class="cursor" y1="0" y2="${H}" stroke="#5b8fd6" stroke-width="2" vector-effect="non-scaling-stroke" />
+      ${dotsSvg}`
+    cursor = $('.cursor', graph)
+  }
+
+  const set = (sel, fn) => {
+    const el = $(sel, root)
+    if (el) fn(el)
+  }
 
   function draw() {
     const m = moves[ply]
@@ -167,24 +183,26 @@ if (board) {
     squares[to].classList.add('hi')
     squares[to].insertAdjacentHTML('beforeend', `<i class="g g-${m.grade}">${LABEL[m.grade].s}</i>`)
 
-    const w = winWhite(m.eval)
-    $('.evalbar-fill').style.height = `${w}%`
-    $('.evalbar-num').textContent = fmt(m.eval)
-
-    const sideEl = $('.ri-side')
-    sideEl.textContent = m.color === 'w' ? 'White' : 'Black'
-    sideEl.className = `ri-side ${m.color}`
+    set('.evalbar-fill', (el) => (el.style.height = `${winWhite(m.eval)}%`))
+    set('.evalbar-num', (el) => (el.textContent = fmt(m.eval)))
+    set('.ri-side', (el) => {
+      el.textContent = m.color === 'w' ? 'White' : 'Black'
+      el.className = `ri-side ${m.color}`
+    })
     const num = Math.floor(ply / 2) + 1
-    $('.ri-san').textContent = `${num}${m.color === 'w' ? '.' : '...'}${m.san}`
+    set('.ri-san', (el) => (el.textContent = `${num}${m.color === 'w' ? '.' : '...'}${m.san}`))
     const before = ply ? moves[ply - 1].eval : OPERA.start
-    $('.ri-eval').textContent = `${fmt(before)} → ${fmt(m.eval)}`
-    $('.ri-grade').innerHTML = `<i class="g g-${m.grade}">${LABEL[m.grade].s}</i><span style="color:${COLOR[m.grade]}">${LABEL[m.grade].l}</span>`
-    $('.ri-better').innerHTML = SHOW_BETTER.has(m.grade) && m.best && m.best !== m.san ? `Better: <b>${m.best}</b>` : ''
-    $('.ri-text').textContent = m.text
-    $('.scrub-num').textContent = `${ply + 1} / ${moves.length}`
-    range.value = String(ply)
-    cursor.setAttribute('x1', String((ply + 1) * step))
-    cursor.setAttribute('x2', String((ply + 1) * step))
+    set('.ri-eval', (el) => (el.textContent = `${fmt(before)} → ${fmt(m.eval)}`))
+    set('.ri-grade', (el) => (el.innerHTML = `<i class="g g-${m.grade}">${LABEL[m.grade].s}</i><span style="color:${COLOR[m.grade]}">${LABEL[m.grade].l}</span>`))
+    set('.ri-better', (el) => (el.innerHTML = SHOW_BETTER.has(m.grade) && m.best && m.best !== m.san ? `Better: <b>${m.best}</b>` : ''))
+    set('.ri-text', (el) => (el.textContent = m.text))
+    set('.scrub-num', (el) => (el.textContent = `${ply + 1} / ${moves.length}`))
+    set('.demo-progress i', (el) => (el.style.width = `${((ply + 1) / moves.length) * 100}%`))
+    if (range) range.value = String(ply)
+    if (cursor) {
+      cursor.setAttribute('x1', String((ply + 1) * step))
+      cursor.setAttribute('x2', String((ply + 1) * step))
+    }
   }
 
   const allowed = (i) => side === 'all' || moves[i].color === side
@@ -197,31 +215,49 @@ if (board) {
     draw()
   }
 
-  range.addEventListener('input', () => go(+range.value))
-  graph.addEventListener('click', (e) => {
+  range?.addEventListener('input', () => go(+range.value))
+  graph?.addEventListener('click', (e) => {
     const r = graph.getBoundingClientRect()
     go(Math.round(((e.clientX - r.left) / r.width) * (pts.length - 1)) - 1)
   })
-  for (const b of $$('.seg button')) {
+  for (const b of $$('.seg button', root)) {
     b.addEventListener('click', () => {
       side = b.dataset.side
-      for (const x of $$('.seg button')) x.setAttribute('aria-selected', String(x === b))
+      for (const x of $$('.seg button', root)) x.setAttribute('aria-selected', String(x === b))
       go(ply)
     })
   }
-  const card = $('.review-card')
-  card.tabIndex = -1
-  document.addEventListener('keydown', (e) => {
-    const r = card.getBoundingClientRect()
-    const onScreen = r.top < innerHeight * 0.7 && r.bottom > innerHeight * 0.3
-    if (!onScreen || e.target.closest('input:not([type=range]), textarea')) return
-    if (e.key === 'ArrowRight') {
-      e.preventDefault()
-      go(ply + 1, 1)
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault()
-      go(ply - 1, -1)
-    }
-  })
+  if (keys) {
+    document.addEventListener('keydown', (e) => {
+      const r = root.getBoundingClientRect()
+      const onScreen = r.top < innerHeight * 0.7 && r.bottom > innerHeight * 0.3
+      if (!onScreen || e.target.closest('input:not([type=range]), textarea')) return
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        go(ply + 1, 1)
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        go(ply - 1, -1)
+      }
+    })
+  }
   draw()
+  return { go, get ply() { return ply }, count: moves.length }
+}
+
+const reviewCard = $('.review-card')
+if (reviewCard) mountReview(reviewCard, { keys: true })
+
+/* the hero demo plays the game by itself, and pauses while you point at it */
+const demo = $('.demo')
+if (demo) {
+  const r = mountReview(demo)
+  let paused = reduceMotion
+  demo.addEventListener('mouseenter', () => (paused = true))
+  demo.addEventListener('mouseleave', () => (paused = reduceMotion))
+  setInterval(() => {
+    if (paused || document.hidden) return
+    r.go(r.ply + 1 >= r.count ? 0 : r.ply + 1)
+  }, 1700)
+  for (const b of $$('[data-step]', demo)) b.addEventListener('click', () => r.go(r.ply + +b.dataset.step, +b.dataset.step))
 }
