@@ -241,7 +241,7 @@
 }
 
 .mini-line {
-  width: 220px;
+  width: var(--mini, 220px);
   align-self: center;
   border-radius: 8px;
   overflow: hidden;
