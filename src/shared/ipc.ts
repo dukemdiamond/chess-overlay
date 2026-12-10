@@ -1,0 +1,144 @@
+import type {
+  Analysis,
+  ChatMessage,
+  GameDetail,
+  GameSummary,
+  GradedMove,
+  LiveState,
+  Score,
+  Settings
+} from './types'
+
+export interface AskRequest {
+  gameId: number | null
+  ply: number
+  question: string
+}
+
+export interface AskKey {
+  gameId: number | null
+  ply: number
+}
+
+/** Messages the capture window sends to main after reading a frame. */
+export interface CaptureReport {
+  /** Board rectangle in captured-frame pixels, or null if no board was found. */
+  board: { x: number; y: number; size: number } | null
+  frameWidth: number
+  frameHeight: number
+  /** 64 chars, a8..h1 order, FEN piece letters or '.', already oriented to the standard view. */
+  placement: string | null
+  /** Lowest per-square confidence in the placement, 0-1. */
+  confidence: number
+  /** Colour at the bottom of the board, once known. */
+  bottom: 'w' | 'b' | null
+  /** True when the app has piece templates for this board. */
+  hasTemplates: boolean
+}
+
+export interface CaptureCommand {
+  type: 'start' | 'stop' | 'relocate' | 'manual-rect'
+  sourceId?: string
+  /** Manual board rectangle in frame pixels. */
+  rect?: { x: number; y: number; size: number }
+}
+
+/** Request/response channels: renderer calls window.api.invoke(channel, ...args). */
+export interface InvokeMap {
+  'settings:get': { args: []; result: Settings }
+  'settings:set': { args: [Partial<Settings>]; result: Settings }
+  'settings:setApiKey': { args: [string | null]; result: Settings }
+  'live:get': { args: []; result: LiveState }
+  'live:toggle': { args: []; result: void }
+  'live:relocate': { args: []; result: void }
+  'live:openScreenSettings': { args: []; result: void }
+  'games:list': { args: []; result: GameSummary[] }
+  'games:get': { args: [number]; result: GameDetail | null }
+  'games:importPgn': { args: [string]; result: number[] }
+  'games:delete': { args: [number]; result: void }
+  'games:setResult': { args: [number, GameDetail['result']]; result: void }
+  'games:exportPgn': { args: [number]; result: string }
+  'engine:analyse': { args: [string, { depth?: number; multipv?: number }]; result: Analysis }
+  'ask:send': { args: [AskRequest]; result: void }
+  'ask:history': { args: [AskKey]; result: ChatMessage[] }
+  'ask:clear': { args: [AskKey]; result: void }
+  'window:openAnalyzer': { args: [{ gameId?: number; view?: 'settings' }?]; result: void }
+  'window:toggleVisibility': { args: []; result: void }
+  'window:setPanelExpanded': { args: [boolean]; result: void }
+}
+
+/** Events main pushes to renderers: window.api.on(channel, handler). */
+export interface EventMap {
+  'live:state': LiveState
+  'live:move': { gameId: number | null; move: GradedMove }
+  'live:eval': { fen: string; eval: Score; depth: number }
+  'live:select': { ply: number }
+  'games:changed': void
+  'ask:chunk': AskKey & { text: string }
+  'ask:status': AskKey & { status: string }
+  'ask:done': AskKey & { message: ChatMessage }
+  'ask:error': AskKey & { error: string }
+  'ask:trigger': { question: string }
+  'panel:scroll': { direction: 'up' | 'down' }
+  'analyzer:open': { gameId?: number; view?: 'settings' }
+  'capture:command': CaptureCommand
+}
+
+/** One-way messages from renderers to main. */
+export interface SendMap {
+  'capture:report': CaptureReport
+  'capture:error': string
+  'panel:select': { ply: number }
+}
+
+export type InvokeChannel = keyof InvokeMap
+export type EventChannel = keyof EventMap
+export type SendChannel = keyof SendMap
+
+export interface Api {
+  invoke<C extends InvokeChannel>(channel: C, ...args: InvokeMap[C]['args']): Promise<InvokeMap[C]['result']>
+  on<C extends EventChannel>(channel: C, handler: (payload: EventMap[C]) => void): () => void
+  send<C extends SendChannel>(channel: C, payload: SendMap[C]): void
+  platform: NodeJS.Platform
+}
+
+export const INVOKE_CHANNELS: InvokeChannel[] = [
+  'settings:get',
+  'settings:set',
+  'settings:setApiKey',
+  'live:get',
+  'live:toggle',
+  'live:relocate',
+  'live:openScreenSettings',
+  'games:list',
+  'games:get',
+  'games:importPgn',
+  'games:delete',
+  'games:setResult',
+  'games:exportPgn',
+  'engine:analyse',
+  'ask:send',
+  'ask:history',
+  'ask:clear',
+  'window:openAnalyzer',
+  'window:toggleVisibility',
+  'window:setPanelExpanded'
+]
+
+export const EVENT_CHANNELS: EventChannel[] = [
+  'live:state',
+  'live:move',
+  'live:eval',
+  'live:select',
+  'games:changed',
+  'ask:chunk',
+  'ask:status',
+  'ask:done',
+  'ask:error',
+  'ask:trigger',
+  'panel:scroll',
+  'analyzer:open',
+  'capture:command'
+]
+
+export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'panel:select']
