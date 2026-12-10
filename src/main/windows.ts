@@ -1,4 +1,4 @@
-import { BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'electron'
+import { BrowserWindow, powerMonitor, screen, type BrowserWindowConstructorOptions } from 'electron'
 import { preloadPath, rendererUrl } from './paths'
 import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, PANEL_WIDTHS, computeLayout, defaultBarPosition } from '../shared/layout'
 import { activeMode } from '../shared/modes'
@@ -38,9 +38,47 @@ function webPreferences(extra: BrowserWindowConstructorOptions['webPreferences']
   }
 }
 
+/** The bar follows you to every desktop. */
 function pinOnTop(win: BrowserWindow): void {
   win.setAlwaysOnTop(true, 'screen-saver')
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+}
+
+/**
+ * The eval bar and panel stay on the desktop where the board was found, so
+ * switching desktops leaves them behind. They can still sit over a full-screen
+ * browser.
+ */
+function pinToBoard(win: BrowserWindow): void {
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: true })
+}
+
+/**
+ * Reloads a window whose page crashed or hung. A crashed transparent window
+ * draws nothing and lets clicks through, so it looks like it vanished.
+ */
+function recoverOnCrash(win: BrowserWindow, page: Page): void {
+  let lastReload = 0
+  const reload = (why: string) => {
+    if (win.isDestroyed() || Date.now() - lastReload < 3000) return
+    lastReload = Date.now()
+    console.warn(`[windows] reloading ${page}: ${why}`)
+    load(win, page)
+  }
+  win.webContents.on('render-process-gone', (_e, d) => reload(d.reason))
+  win.on('unresponsive', () => reload('unresponsive'))
+  win.webContents.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) setTimeout(() => reload(desc), 1000)
+  })
+}
+
+/** Makes a transparent window draw again; macOS sometimes leaves it blank after sleep or a display change. */
+function repaint(win: BrowserWindow): void {
+  if (win.isDestroyed() || !win.isVisible()) return
+  const b = win.getBounds()
+  win.setBounds({ ...b, height: b.height + 1 })
+  win.setBounds(b)
 }
 
 /** Moves a rect so at least its top 44 px stay on some display. */
@@ -68,6 +106,7 @@ export class WindowManager {
   /** Last position we gave the panel, to tell our own moves from the user's. */
   private lastPanelPos: { x: number; y: number } | null = null
   private panelHeight = PANEL_MIN_HEIGHT
+  private analyzerFocused = false
 
   constructor(private settings: SettingsStore) {}
 
@@ -93,6 +132,7 @@ export class WindowManager {
     })
     pinOnTop(this.bar)
     load(this.bar, 'bar')
+    recoverOnCrash(this.bar, 'bar')
     this.bar.once('ready-to-show', () => this.bar.showInactive())
     this.bar.on('moved', () => {
       const [x, y] = this.bar.getPosition()
@@ -107,8 +147,9 @@ export class WindowManager {
       webPreferences: webPreferences()
     })
     this.overlay.setIgnoreMouseEvents(true)
-    pinOnTop(this.overlay)
+    pinToBoard(this.overlay)
     load(this.overlay, 'overlay')
+    recoverOnCrash(this.overlay, 'overlay')
 
     this.panel = new BrowserWindow({
       ...floating,
@@ -118,8 +159,9 @@ export class WindowManager {
       height: 520,
       webPreferences: webPreferences()
     })
-    pinOnTop(this.panel)
+    pinToBoard(this.panel)
     load(this.panel, 'panel')
+    recoverOnCrash(this.panel, 'panel')
     // Dragging the header moves the panel; remember where the user put it.
     this.panel.on('will-move', () => (this.draggingPanel = true))
     this.panel.on('moved', () => {
@@ -130,8 +172,17 @@ export class WindowManager {
       this.settings.setPanelPosition({ x, y })
     })
 
-    screen.on('display-metrics-changed', () => this.place())
-    screen.on('display-removed', () => this.place())
+    recoverOnCrash(this.capture, 'capture')
+
+    const redraw = () => {
+      for (const w of [this.bar, this.overlay, this.panel]) repaint(w)
+      this.place()
+    }
+    screen.on('display-metrics-changed', redraw)
+    screen.on('display-removed', redraw)
+    screen.on('display-added', redraw)
+    powerMonitor.on('resume', () => setTimeout(redraw, 500))
+    powerMonitor.on('unlock-screen', () => setTimeout(redraw, 500))
   }
 
   openAnalyzer(payload: EventMap['analyzer:open'] = {}): void {
@@ -157,11 +208,27 @@ export class WindowManager {
       this.analyzer?.show()
       this.analyzer?.webContents.send('analyzer:open', payload)
     })
-    this.analyzer.on('closed', () => (this.analyzer = null))
+    // The overlay steps aside while you work in the Analyzer, and comes back when you leave it.
+    this.analyzer.on('focus', () => {
+      this.analyzerFocused = true
+      this.place()
+    })
+    this.analyzer.on('blur', () => {
+      this.analyzerFocused = false
+      this.place()
+    })
+    this.analyzer.on('closed', () => {
+      this.analyzer = null
+      this.analyzerFocused = false
+      this.place()
+    })
   }
 
   setBoard(board: BoardLocation | null): void {
+    const found = !this.board && board
     this.board = board
+    // A board found again may be on another desktop: show the panel there, not where it was.
+    if (found && this.panel.isVisible()) this.panel.hide()
     this.place()
   }
 
@@ -219,6 +286,11 @@ export class WindowManager {
    */
   place(): void {
     if (this.hidden) return
+    if (this.analyzerFocused) {
+      this.overlay.hide()
+      this.panel.hide()
+      return
+    }
     const s: Settings = this.settings.get()
     let auto: { x: number; y: number } | null = null
     let display = screen.getDisplayNearestPoint(this.bar.getBounds())

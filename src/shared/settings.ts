@@ -59,6 +59,7 @@ export function defaultSettings(cpuCount: number): Settings {
     customModes: [],
     panelSize: 'medium',
     launchAtLogin: false,
+    openReviewAfterMate: true,
     askEffort: 'low',
     chesscomUsername: '',
     shortcuts: { ...DEFAULT_SHORTCUTS },

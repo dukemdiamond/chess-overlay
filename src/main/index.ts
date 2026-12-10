@@ -135,6 +135,10 @@ app.whenReady().then(() => {
         windows.broadcast('live:move', { gameId, move })
       },
       eval: (fen, score, depth) => windows.broadcast('live:eval', { fen, eval: score, depth }),
+      mate: (gameId) => {
+        if (logLive) console.log('[live] mate', gameId)
+        if (settings.get().openReviewAfterMate) windows.openAnalyzer({ gameId })
+      },
       board: (b) => {
         windows.setBoard(b)
         sendMask()

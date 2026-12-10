@@ -172,6 +172,8 @@ export interface Settings {
   customModes: Mode[]
   panelSize: 'small' | 'medium' | 'large'
   launchAtLogin: boolean
+  /** Open the finished game in the Analyzer when it ends in checkmate. */
+  openReviewAfterMate: boolean
   askEffort: 'low' | 'medium'
   /** Linked chess.com account, or empty. */
   chesscomUsername: string
