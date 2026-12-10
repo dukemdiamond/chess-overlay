@@ -121,4 +121,18 @@ withEngine('LiveService', () => {
     expect(repo.getGame(second)).toBeNull()
     expect(live.state().watch).toBe('paused')
   })
+
+  it('finishes the game on quit even while grading is behind', async () => {
+    const { repo, games, live, moves, feed, play } = setup()
+    live.setWatch('searching')
+    feed(START_PLACEMENT)
+    const id = live.state().gameId!
+    play(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7'])
+    while (!moves.length) await new Promise((r) => setTimeout(r, 10))
+    await live.close(1)
+    games.stop()
+    const g = repo.getGame(id)!
+    expect(g.endedAt).not.toBeNull()
+    expect(g.moves.length).toBeLessThanOrEqual(10)
+  })
 })

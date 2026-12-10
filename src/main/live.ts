@@ -48,6 +48,10 @@ export class LiveService {
   private run: Run | null = null
   /** The game that just ended, still shown until the next one starts. */
   private lastRun: Run | null = null
+  /** Ended games not yet finished, with their result if known. */
+  private unfinished = new Map<number, GameResult | undefined>()
+  /** Moves played but not graded yet. */
+  private backlog = 0
   private chain: Promise<void> = Promise.resolve()
   private watch: WatchState = 'paused'
   private board: BoardLocation | null = null
@@ -125,9 +129,11 @@ export class LiveService {
   }
 
   /** Closes the current game; used on quit. Resolves once pending grading is saved. */
-  async close(): Promise<void> {
+  async close(timeoutMs = 2500): Promise<void> {
     this.endRun()
-    await this.chain
+    await Promise.race([this.chain, new Promise((r) => setTimeout(r, timeoutMs))])
+    // Grading still queued is dropped; finish games with the moves saved so far.
+    for (const id of [...this.unfinished.keys()]) this.finish(id, false)
   }
 
   private setBoard(b: BoardLocation | null): void {
@@ -181,19 +187,27 @@ export class LiveService {
     run.finished = true
     this.run = null
     this.lastRun = run
-    this.chain = this.chain.then(() => {
-      const { repo, games } = this.deps
-      if (repo.deleteEmptyGame(run.id)) {
-        if (this.lastRun === run) this.lastRun = null
-        this.deps.emit.gamesChanged()
-        this.push()
-        return
-      }
-      repo.updateGame(run.id, { endedAt: Date.now(), ...(result ? { result } : {}) })
-      games.finalize(run.id, 0)
-      games.refine(run.id)
+    this.unfinished.set(run.id, result)
+    // finish after the moves still being graded are saved
+    this.chain = this.chain.then(() => this.finish(run.id, true))
+  }
+
+  /** Marks a game ended and fills in accuracy, opening and PGN. Runs once per game. */
+  private finish(id: number, refine: boolean): void {
+    if (!this.unfinished.has(id)) return
+    const result = this.unfinished.get(id)
+    this.unfinished.delete(id)
+    const { repo, games } = this.deps
+    if (repo.deleteEmptyGame(id)) {
+      if (this.lastRun?.id === id) this.lastRun = null
       this.deps.emit.gamesChanged()
-    })
+      this.push()
+      return
+    }
+    repo.updateGame(id, { endedAt: Date.now(), ...(result ? { result } : {}) })
+    games.finalize(id, 0)
+    if (refine) games.refine(id)
+    this.deps.emit.gamesChanged()
   }
 
   private onMove(ev: Extract<TrackerEvent, { type: 'move' }>): void {
@@ -206,7 +220,12 @@ export class LiveService {
     const terminal = terminalResult(new Chess(ev.fenAfter))
     if (!terminal) this.analyseCurrent(ev.fenAfter)
     this.push()
-    this.chain = this.chain.then(() => this.grade(run, ev).catch((e) => console.error('live grading failed', e)))
+    this.backlog++
+    this.chain = this.chain.then(() =>
+      this.grade(run, ev)
+        .catch((e) => console.error('live grading failed', e))
+        .finally(() => this.backlog--)
+    )
     if (terminal) this.endRun(terminal)
   }
 
@@ -223,7 +242,9 @@ export class LiveService {
   }
 
   private opts(onInfo?: AnalyseOptions['onInfo']): AnalyseOptions {
-    return { movetime: this.deps.movetime(), multipv: 3, priority: 'live', onInfo }
+    // When moves come faster than the engine searches, search shorter to catch up.
+    const movetime = this.backlog > 1 ? Math.min(this.deps.movetime(), 200) : this.deps.movetime()
+    return { movetime, multipv: 3, priority: 'live', onInfo }
   }
 
   /** Starts the search-ahead for the position now on the board and streams its eval. */
