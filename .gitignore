@@ -1,0 +1,14 @@
+node_modules/
+out/
+dist/
+release/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+resources/stockfish/*/
+!resources/stockfish/README.md
+tools/train-pieces/.venv/
+tools/train-pieces/data/
+.claude/
