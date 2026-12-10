@@ -1,6 +1,7 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'electron'
 import { preloadPath, rendererUrl } from './paths'
-import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, computeLayout, defaultBarPosition } from '../shared/layout'
+import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, PANEL_WIDTHS, computeLayout, defaultBarPosition } from '../shared/layout'
+import { activeMode } from '../shared/modes'
 import type { EventChannel, EventMap } from '../shared/ipc'
 import type { BoardLocation, Settings } from '../shared/types'
 import type { SettingsStore } from './settings-store'
@@ -164,10 +165,11 @@ export class WindowManager {
     this.place()
   }
 
-  /** Grows the bar downwards for the history list, or shrinks it back. */
-  setBarExpanded(open: boolean): void {
+  /** Grows the bar downwards (history list, hover labels) or shrinks it back. */
+  setBarHeight(height: number): void {
+    const h = Math.round(Math.min(Math.max(Number(height) || 0, BAR_SIZE.height), BAR_SIZE.height + BAR_HISTORY_HEIGHT + 40))
     const [x, y] = this.bar.getPosition()
-    this.bar.setBounds({ x, y, width: BAR_SIZE.width, height: BAR_SIZE.height + (open ? BAR_HISTORY_HEIGHT : 0) })
+    this.bar.setBounds({ x, y, width: BAR_SIZE.width, height: h })
   }
 
   /** Brings everything back if the overlay was hidden. */
@@ -223,7 +225,7 @@ export class WindowManager {
     if (this.board) {
       display =
         screen.getAllDisplays().find((d) => d.id === this.board?.displayId) ?? screen.getDisplayMatching(this.board.rect)
-      const layout = computeLayout(this.board.rect, display.workArea, s.panelSide)
+      const layout = computeLayout(this.board.rect, display.workArea, s.panelSide, PANEL_WIDTHS[s.panelSize] ?? PANEL_WIDTH)
       this.overlay.setBounds(layout.overlay)
       this.overlay.showInactive()
       auto = { x: layout.panel.x, y: layout.panel.y }
@@ -233,17 +235,18 @@ export class WindowManager {
       this.overlay.hide()
     }
 
-    if (!this.panelShown || !s.showPanel) {
+    if (!this.panelShown || !activeMode(s).view.panel) {
       this.panel.hide()
       return
     }
     if (this.draggingPanel) return
     const saved = this.settings.getPanelPosition()
     const height = this.panelExpanded ? this.panelHeight : 44
-    let pos = saved ?? auto ?? this.lastPanelPos ?? { x: display.workArea.x + display.workArea.width - PANEL_WIDTH - 16, y: display.workArea.y + 80 }
-    pos = clampToDisplays(pos, PANEL_WIDTH, height)
+    const width = PANEL_WIDTHS[s.panelSize] ?? PANEL_WIDTH
+    let pos = saved ?? auto ?? this.lastPanelPos ?? { x: display.workArea.x + display.workArea.width - width - 16, y: display.workArea.y + 80 }
+    pos = clampToDisplays(pos, width, height)
     this.lastPanelPos = pos
-    this.panel.setBounds({ x: Math.round(pos.x), y: Math.round(pos.y), width: PANEL_WIDTH, height: Math.round(height) })
+    this.panel.setBounds({ x: Math.round(pos.x), y: Math.round(pos.y), width, height: Math.round(height) })
     if (!this.panel.isVisible()) this.panel.showInactive()
   }
 

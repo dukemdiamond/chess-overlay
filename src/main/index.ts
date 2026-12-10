@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
 import { ChessComClient } from './chesscom'
+import { activeMode, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
 import { WindowManager } from './windows'
 import { registerShortcuts, type ShortcutHandlers } from './shortcuts'
@@ -102,12 +103,13 @@ app.whenReady().then(() => {
       windows.sendTo('bar', 'bar:notice', { text: why[s.watch] ?? 'No moves to ask about yet' })
       return
     }
-    if (!settings.get().showPanel) settings.set({ showPanel: true })
+    if (!activeMode(settings.get()).view.panel) settings.set(setViewOption(settings.get(), 'panel', true))
     windows.setPanelExpanded(true)
     windows.sendTo('panel', 'ask:trigger', question ? { question } : {})
   }
-  const toggleSetting = (key: 'showPanel' | 'showEvalBar' | 'showBadges'): void => {
-    settings.set({ [key]: !settings.get()[key] })
+  const toggleView = (key: 'panel' | 'evalBar' | 'badges'): void => {
+    const s = settings.get()
+    settings.set(setViewOption(s, key, !activeMode(s).view[key]))
   }
 
   const logLive = Boolean(process.env['CHESS_OVERLAY_LOG_LIVE'])
@@ -259,9 +261,9 @@ app.whenReady().then(() => {
       ask.clear(key)
       windows.broadcast('ask:cleared', key)
     },
-    togglePanel: () => toggleSetting('showPanel'),
-    toggleEvalBar: () => toggleSetting('showEvalBar'),
-    toggleBadges: () => toggleSetting('showBadges'),
+    togglePanel: () => toggleView('panel'),
+    toggleEvalBar: () => toggleView('evalBar'),
+    toggleBadges: () => toggleView('badges'),
     toggleHistory: () => {
       windows.showAll()
       windows.sendTo('bar', 'bar:history', undefined)
@@ -369,7 +371,7 @@ app.whenReady().then(() => {
   })
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
   handle('window:resetPanel', () => windows.resetPanel())
-  handle('window:setBarExpanded', (open) => windows.setBarExpanded(open))
+  handle('window:setBarHeight', (h) => windows.setBarHeight(h))
   handle('ask:question', (q) => askWhy(q))
 
   app.on('activate', () => windows.openAnalyzer())

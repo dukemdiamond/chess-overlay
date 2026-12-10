@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeLayout, frameRectToScreen, PANEL_WIDTH } from '@shared/layout'
+import { computeLayout, frameRectToScreen, PANEL_WIDTH, PANEL_WIDTHS } from '@shared/layout'
 
 const wa = { x: 0, y: 25, width: 1512, height: 920 }
 
@@ -11,6 +11,12 @@ describe('computeLayout', () => {
     expect(l.panel.x).toBe(952)
     expect(l.panel.width).toBe(PANEL_WIDTH)
     expect(l.panel.height).toBe(640)
+  })
+
+  it('uses the chosen panel width', () => {
+    const l = computeLayout({ x: 300, y: 120, width: 640, height: 640 }, wa, 'auto', PANEL_WIDTHS.large)
+    expect(l.panel.width).toBe(400)
+    expect(l.panelSide).toBe('right')
   })
 
   it('moves the panel left when the right side is full', () => {

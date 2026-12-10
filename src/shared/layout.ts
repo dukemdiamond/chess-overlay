@@ -3,6 +3,7 @@ import type { Rect } from './types'
 export const EVAL_BAR_WIDTH = 22
 export const EVAL_BAR_GAP = 6
 export const PANEL_WIDTH = 340
+export const PANEL_WIDTHS = { small: 300, medium: 340, large: 400 } as const
 export const PANEL_GAP = 12
 export const PANEL_MIN_HEIGHT = 520
 /** The ask bar: an input row over a controls row. */
@@ -24,8 +25,10 @@ export interface OverlayLayout {
 export function computeLayout(
   board: Rect,
   workArea: Rect,
-  side: 'auto' | 'left' | 'right' = 'auto'
+  side: 'auto' | 'left' | 'right' = 'auto',
+  panelWidth: number = PANEL_WIDTH
 ): OverlayLayout {
+  const PANEL_WIDTH = panelWidth
   const overlay: Rect = {
     x: Math.round(board.x - EVAL_BAR_GAP - EVAL_BAR_WIDTH),
     y: Math.round(board.y),

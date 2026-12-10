@@ -85,7 +85,8 @@ export interface InvokeMap {
   'window:toggleVisibility': { args: []; result: void }
   'window:setPanelExpanded': { args: [boolean]; result: void }
   'window:resetPanel': { args: []; result: void }
-  'window:setBarExpanded': { args: [boolean]; result: void }
+  /** Height of the bar window: the card plus room for history or hover labels. */
+  'window:setBarHeight': { args: [number]; result: void }
 }
 
 /** Events main pushes to renderers: window.api.on(channel, handler). */
@@ -163,7 +164,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'window:toggleVisibility',
   'window:setPanelExpanded',
   'window:resetPanel',
-  'window:setBarExpanded'
+  'window:setBarHeight'
 ]
 
 export const EVENT_CHANNELS: EventChannel[] = [
