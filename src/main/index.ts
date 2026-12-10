@@ -116,8 +116,9 @@ app.whenReady().then(() => {
   /** Tells the capture window where our own pill and panel are, so it ignores them. */
   const sendMask = (): void => {
     const d = captureDisplay.bounds
-    const rects = [windows.bar, windows.panel]
-      .filter((w) => w.isVisible())
+    // the Analyzer shows boards too; never track our own windows
+    const rects = [windows.bar, windows.panel, windows.analyzer]
+      .filter((w): w is NonNullable<typeof w> => !!w && !w.isDestroyed() && w.isVisible() && !w.isMinimized())
       .map((w) => w.getBounds())
       .map((b) => ({ x: b.x - d.x, y: b.y - d.y, width: b.width, height: b.height }))
     windows.sendTo('capture', 'capture:command', { type: 'mask', rects })
@@ -293,7 +294,9 @@ app.whenReady().then(() => {
   void snapshotWindows({ analyzer: windows.analyzer, bar: windows.bar, panel: windows.panel, overlay: windows.overlay }, snapDelay).then(
     (done) => done && app.quit()
   )
-  void startWatching()
+  if (!process.env['CHESS_OVERLAY_NO_WATCH']) void startWatching()
+  // keep the capture mask current as the Analyzer opens, moves and closes
+  setInterval(() => live.watching && sendMask(), 1000)
 
   // Save the game in progress before quitting.
   let closing = false
