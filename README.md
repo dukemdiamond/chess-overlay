@@ -36,7 +36,7 @@ npm run fetch:stockfish
 npm run dev
 ```
 
-The pill appears at the top of the screen. Open a chess board and start a new game: the overlay learns how the pieces look from the starting position, then follows the game. After that it can join games already in progress on the same board theme.
+Only the pill appears, at the top of the screen. Open the Analyzer with ⌘⇧A or from the menu bar icon. Open a chess board and start a new game: the overlay learns how the pieces look from the starting position, then follows the game. After that it can join games already in progress on the same board theme.
 
 ## Shortcuts
 
