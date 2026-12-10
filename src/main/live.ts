@@ -1,0 +1,272 @@
+import { Chess } from 'chess.js'
+import { GameTracker, type TrackerEvent } from '../shared/tracker'
+import { frameRectToScreen } from '../shared/layout'
+import { prevInfo, reviewMove, terminalResult } from '../shared/review'
+import { START_FEN } from '../shared/board'
+import type { CaptureReport } from '../shared/ipc'
+import type { BoardLocation, Color, GameResult, GradedMove, LiveState, Rect, Score, WatchState } from '../shared/types'
+import type { Repo } from './db/repo'
+import type { AnalyseOptions, EngineManager } from './engine/manager'
+import type { GameService } from './games'
+
+/** A game being recorded. `fens`/`ucis` mirror the tracker until the game is finished. */
+interface Run {
+  id: number
+  fens: string[]
+  ucis: string[]
+  moves: GradedMove[]
+  finished: boolean
+}
+
+export interface LiveDeps {
+  repo: Repo
+  engine: EngineManager
+  games: GameService
+  movetime: () => number
+  /** Display the capture runs on. */
+  display: () => { id: number; bounds: Rect }
+  emit: {
+    state: (s: LiveState) => void
+    move: (gameId: number, move: GradedMove) => void
+    eval: (fen: string, score: Score, depth: number) => void
+    board: (b: BoardLocation | null) => void
+    gamesChanged: () => void
+  }
+}
+
+const MIN_CONFIDENCE = 0.2
+/** How long the board may be missing before the overlay hides. */
+const BOARD_GRACE_MS = 1500
+
+/**
+ * Turns capture reports into recorded, graded games. Grading searches ahead: the
+ * position on the board is analysed as soon as it appears, so when a move is
+ * played its "before" analysis is usually done already.
+ */
+export class LiveService {
+  private tracker = new GameTracker()
+  private run: Run | null = null
+  private chain: Promise<void> = Promise.resolve()
+  private watch: WatchState = 'paused'
+  private board: BoardLocation | null = null
+  private boardSeenAt = 0
+  private bottom: Color = 'w'
+  private eval: Score | null = null
+  private lastEvalAt = 0
+
+  constructor(private deps: LiveDeps) {}
+
+  get watching(): boolean {
+    return this.watch !== 'paused'
+  }
+
+  state(): LiveState {
+    return {
+      watch: this.watch,
+      board: this.board,
+      gameId: this.run?.id ?? null,
+      playerColor: this.bottom,
+      fen: this.tracker.fen ?? START_FEN,
+      eval: this.eval,
+      moves: this.run?.moves ?? []
+    }
+  }
+
+  setWatch(w: WatchState): void {
+    if (w === this.watch) return
+    this.watch = w
+    if (w === 'paused' || w === 'needs-permission' || w === 'engine-missing') this.setBoard(null)
+    this.push()
+  }
+
+  /** Stops watching and closes the current game. */
+  pause(): void {
+    this.endRun()
+    this.tracker.reset()
+    this.setWatch('paused')
+  }
+
+  /** Forget the board so the next frame searches again. */
+  relocate(): void {
+    this.setBoard(null)
+    if (this.watching) this.setWatch('searching')
+  }
+
+  onReport(r: CaptureReport): void {
+    if (!this.watching || this.watch === 'needs-permission' || this.watch === 'engine-missing') return
+    const now = Date.now()
+    if (!r.board) {
+      if (this.board && now - this.boardSeenAt > BOARD_GRACE_MS) this.setBoard(null)
+      if (!this.board) this.setWatch('searching')
+      return
+    }
+    this.boardSeenAt = now
+    const display = this.deps.display()
+    const rect = frameRectToScreen(r.board, { width: r.frameWidth, height: r.frameHeight }, display.bounds)
+    if (r.bottom) this.bottom = r.bottom
+    const prev = this.board?.rect
+    const moved =
+      !prev || Math.abs(prev.x - rect.x) > 2 || Math.abs(prev.y - rect.y) > 2 || Math.abs(prev.width - rect.width) > 2
+    if (moved || this.board?.bottom !== this.bottom) {
+      this.setBoard({ rect, displayId: display.id, bottom: this.bottom })
+    }
+
+    if (!r.hasTemplates) {
+      this.setWatch('waiting-for-start')
+      return
+    }
+    this.setWatch('watching')
+    if (!r.placement || r.confidence < MIN_CONFIDENCE) return
+    for (const ev of this.tracker.push(r.placement)) this.handle(ev)
+  }
+
+  /** Closes the current game; used on quit. Resolves once pending grading is saved. */
+  async close(): Promise<void> {
+    this.endRun()
+    await this.chain
+  }
+
+  private setBoard(b: BoardLocation | null): void {
+    this.board = b
+    this.deps.emit.board(b)
+    this.push()
+  }
+
+  private push(): void {
+    this.deps.emit.state(this.state())
+  }
+
+  private handle(ev: TrackerEvent): void {
+    switch (ev.type) {
+      case 'new-game':
+        this.startRun(ev.fen, ev.gap)
+        break
+      case 'move':
+        this.onMove(ev)
+        break
+      case 'takeback':
+        this.onTakeback(ev.toPly)
+        break
+      case 'lost':
+        this.endRun()
+        this.push()
+        break
+    }
+  }
+
+  private startRun(fen: string, gap: boolean): void {
+    this.endRun()
+    const id = this.deps.repo.createGame({
+      startedAt: Date.now(),
+      source: 'screen',
+      playerColor: this.bottom,
+      initialFen: fen
+    })
+    if (gap) this.deps.repo.updateGame(id, { hasGaps: true })
+    this.run = { id, fens: [fen], ucis: [], moves: [], finished: false }
+    this.eval = null
+    this.analyseCurrent(fen)
+    this.deps.emit.gamesChanged()
+    this.push()
+  }
+
+  private endRun(result?: GameResult): void {
+    const run = this.run
+    if (!run || run.finished) return
+    run.finished = true
+    this.run = null
+    this.chain = this.chain.then(() => {
+      const { repo, games } = this.deps
+      if (repo.deleteEmptyGame(run.id)) {
+        this.deps.emit.gamesChanged()
+        return
+      }
+      repo.updateGame(run.id, { endedAt: Date.now(), ...(result ? { result } : {}) })
+      games.finalize(run.id, 0)
+      games.refine(run.id)
+      this.deps.emit.gamesChanged()
+    })
+  }
+
+  private onMove(ev: Extract<TrackerEvent, { type: 'move' }>): void {
+    const run = this.run
+    if (!run) return
+    run.fens.length = ev.ply + 1
+    run.ucis.length = ev.ply
+    run.fens.push(ev.fenAfter)
+    run.ucis.push(ev.uci)
+    const terminal = terminalResult(new Chess(ev.fenAfter))
+    if (!terminal) this.analyseCurrent(ev.fenAfter)
+    this.push()
+    this.chain = this.chain.then(() => this.grade(run, ev).catch((e) => console.error('live grading failed', e)))
+    if (terminal) this.endRun(terminal)
+  }
+
+  private onTakeback(toPly: number): void {
+    const run = this.run
+    if (!run) return
+    run.fens.length = toPly + 1
+    run.ucis.length = toPly
+    run.moves.length = Math.min(run.moves.length, toPly)
+    this.deps.repo.truncateMoves(run.id, toPly)
+    this.analyseCurrent(run.fens[toPly])
+    this.deps.emit.gamesChanged()
+    this.push()
+  }
+
+  private opts(onInfo?: AnalyseOptions['onInfo']): AnalyseOptions {
+    return { movetime: this.deps.movetime(), multipv: 3, priority: 'live', onInfo }
+  }
+
+  /** Starts the search-ahead for the position now on the board and streams its eval. */
+  private analyseCurrent(fen: string): void {
+    const onInfo: AnalyseOptions['onInfo'] = (a) => {
+      if (fen !== this.tracker.fen || !a.lines[0]) return
+      const now = Date.now()
+      if (now - this.lastEvalAt < 200) return
+      this.lastEvalAt = now
+      this.eval = a.lines[0].score
+      this.deps.emit.eval(fen, a.lines[0].score, a.depth)
+    }
+    this.deps.engine
+      .analyse(fen, this.opts(onInfo))
+      .then((a) => {
+        if (fen !== this.tracker.fen || !a.lines[0]) return
+        this.eval = a.lines[0].score
+        this.deps.emit.eval(fen, a.lines[0].score, a.depth)
+      })
+      .catch(() => undefined)
+  }
+
+  /** True while `ev` is still part of the run (not taken back). */
+  private current(run: Run, ev: { ply: number; uci: string; fenBefore: string }): boolean {
+    return run.ucis[ev.ply] === ev.uci && run.fens[ev.ply] === ev.fenBefore
+  }
+
+  private async grade(run: Run, ev: Extract<TrackerEvent, { type: 'move' }>): Promise<void> {
+    if (!this.current(run, ev)) return
+    const { engine, repo } = this.deps
+    const before = await engine.analyse(ev.fenBefore, this.opts())
+    if (!this.current(run, ev)) return
+    const terminal = terminalResult(new Chess(ev.fenAfter))
+    // The played move's own line is good enough when it is one of the top lines.
+    const known = before.lines.some((l) => l.pv[0] === ev.uci)
+    const after = terminal || known ? null : await engine.analyse(ev.fenAfter, this.opts())
+    if (!this.current(run, ev)) return
+    const prev = run.moves[ev.ply - 1]
+    const move = reviewMove({
+      ply: ev.ply,
+      fenBefore: ev.fenBefore,
+      uci: ev.uci,
+      before,
+      after,
+      prev: prev ? prevInfo(prev) : undefined
+    })
+    if (!repo.getGame(run.id)) return
+    run.moves[ev.ply] = move
+    repo.putMove(run.id, move)
+    this.deps.emit.move(run.id, move)
+    if (run === this.run) this.push()
+    this.deps.emit.gamesChanged()
+  }
+}

@@ -291,3 +291,20 @@ export function deserializeTemplates(raw: unknown): Templates | null {
     return null
   }
 }
+
+/**
+ * Guesses the bottom colour from a read board when the start position wasn't seen:
+ * kings first, then which half holds more of each side's pawns.
+ */
+export function guessBottom(screen: string): 'w' | 'b' {
+  const half = (i: number) => (i >= 32 ? 1 : -1)
+  const wk = screen.indexOf('K')
+  const bk = screen.indexOf('k')
+  if (wk >= 0 && bk >= 0 && half(wk) !== half(bk)) return half(wk) > 0 ? 'w' : 'b'
+  let score = 0
+  for (let i = 0; i < 64; i++) {
+    if (screen[i] === 'P') score += half(i)
+    else if (screen[i] === 'p') score -= half(i)
+  }
+  return score >= 0 ? 'w' : 'b'
+}

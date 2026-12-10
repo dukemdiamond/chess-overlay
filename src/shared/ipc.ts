@@ -37,10 +37,15 @@ export interface CaptureReport {
 }
 
 export interface CaptureCommand {
-  type: 'start' | 'stop' | 'relocate' | 'manual-rect'
-  sourceId?: string
-  /** Manual board rectangle in frame pixels. */
-  rect?: { x: number; y: number; size: number }
+  type: 'start' | 'stop' | 'relocate' | 'mask'
+  /** Saved piece templates (start). */
+  templates?: unknown
+  /** Size of the captured display in DIPs (start). */
+  display?: { width: number; height: number }
+  /** Dev only: play these image data URLs instead of capturing the screen (start). */
+  fakeFrames?: { urls: string[]; intervalMs: number }
+  /** Our own windows, display-relative DIPs, blanked out while searching for a board (mask). */
+  rects?: { x: number; y: number; width: number; height: number }[]
 }
 
 /** Request/response channels: renderer calls window.api.invoke(channel, ...args). */
@@ -89,6 +94,8 @@ export interface EventMap {
 export interface SendMap {
   'capture:report': CaptureReport
   'capture:error': string
+  /** Piece templates learned from a starting position, to be saved. */
+  'capture:templates': unknown
   'panel:select': { ply: number }
 }
 
@@ -143,4 +150,4 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'capture:command'
 ]
 
-export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'panel:select']
+export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'capture:templates', 'panel:select']

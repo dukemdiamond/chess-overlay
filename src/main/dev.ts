@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserWindow } from 'electron'
 
@@ -6,6 +6,8 @@ import type { BrowserWindow } from 'electron'
  * Development hooks, all off unless the environment variable is set:
  * - CHESS_OVERLAY_IMPORT=<file.pgn>   import a PGN at startup
  * - CHESS_OVERLAY_SNAPSHOT_DIR=<dir>  save PNGs of every window after a delay, then quit
+ * - CHESS_OVERLAY_LOG_LIVE=1          log watch state changes and live moves
+ * - CHESS_OVERLAY_FAKE_SCREEN=<dir>   play the PNGs in <dir> (sorted) to the capture window instead of the screen
  */
 export function devImportPath(): string | null {
   return process.env['CHESS_OVERLAY_IMPORT'] ?? null
@@ -27,4 +29,12 @@ export async function snapshotWindows(windows: Record<string, BrowserWindow | nu
     writeFileSync(join(dir, `${name}.png`), img.toPNG())
   }
   return true
+}
+
+export function fakeScreenFrames(): { urls: string[]; intervalMs: number } | undefined {
+  const dir = process.env['CHESS_OVERLAY_FAKE_SCREEN']
+  if (!dir) return undefined
+  const files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort()
+  const urls = files.map((f) => `data:image/png;base64,${readFileSync(join(dir, f)).toString('base64')}`)
+  return { urls, intervalMs: Number(process.env['CHESS_OVERLAY_FAKE_INTERVAL'] ?? 500) }
 }
