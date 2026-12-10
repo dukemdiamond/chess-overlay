@@ -1,3 +1,69 @@
+import { useEffect, useState } from 'react'
+import { EvalBar } from '../ui/EvalBar'
+import { GradeBadge } from '../ui/GradeBadge'
+import { useLive, useSettings } from '../ui/useLive'
+import { EVAL_BAR_GAP, EVAL_BAR_WIDTH } from '@shared/layout'
+import type { Color } from '@shared/types'
+
+function useWindowSize(): { w: number; h: number } {
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
+  useEffect(() => {
+    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return size
+}
+
+/** Top-left of a square inside the board, in board pixels. */
+function squareOrigin(sq: string, bottom: Color, size: number): { x: number; y: number } {
+  const file = sq.charCodeAt(0) - 97
+  const rank = Number(sq[1]) - 1
+  const col = bottom === 'w' ? file : 7 - file
+  const row = bottom === 'w' ? 7 - rank : rank
+  return { x: (col * size) / 8, y: (row * size) / 8 }
+}
+
+/** Click-through layer over the board: eval bar to the left, badge on the last move. */
 export function OverlayApp() {
-  return <div>overlay</div>
+  const live = useLive()
+  const settings = useSettings()
+  const { h } = useWindowSize()
+  if (!live) return null
+
+  const bottom = live.playerColor
+  const last = live.moves.at(-1)
+  const showBadge = last && last.fenAfter === live.fen && (settings?.badgeGrades ?? []).includes(last.grade)
+  const sq = h / 8
+  const badge = Math.max(16, Math.min(28, Math.round(sq * 0.28)))
+  const dim = live.watch !== 'watching'
+
+  return (
+    <div className="overlay-root">
+      {settings?.showEvalBar !== false ? (
+        <div className={`overlay-eval ${dim ? 'dim' : ''}`} style={{ width: EVAL_BAR_WIDTH, height: h }}>
+          <EvalBar score={live.eval} bottom={bottom} />
+        </div>
+      ) : null}
+      <div className="overlay-board" style={{ left: EVAL_BAR_WIDTH + EVAL_BAR_GAP, width: h, height: h }}>
+        {showBadge ? (() => {
+          const o = squareOrigin(last.uci.slice(2, 4), bottom, h)
+          const inset = badge * 0.15
+          return (
+            <span
+              key={`${live.gameId}-${last.ply}`}
+              className="overlay-badge"
+              // the window ends at the board edge, so keep the badge inside it
+              style={{
+                left: Math.min(o.x + sq - badge / 2 - inset, h - badge),
+                top: Math.max(o.y - badge / 2 + inset, 0)
+              }}
+            >
+              <GradeBadge grade={last.grade} size={badge} />
+            </span>
+          )
+        })() : null}
+      </div>
+    </div>
+  )
 }

@@ -5,7 +5,7 @@ export const EVAL_BAR_GAP = 6
 export const PANEL_WIDTH = 340
 export const PANEL_GAP = 12
 export const PANEL_MIN_HEIGHT = 520
-export const BAR_SIZE = { width: 380, height: 44 }
+export const BAR_SIZE = { width: 440, height: 44 }
 export const BAR_TOP_OFFSET = 54
 
 export interface OverlayLayout {

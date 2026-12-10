@@ -65,6 +65,8 @@ export interface InvokeMap {
   'games:exportPgn': { args: [number]; result: string }
   'engine:analyse': { args: [string, { depth?: number; multipv?: number }]; result: Analysis }
   'engine:status': { args: []; result: { available: boolean; name: string; path: string | null } }
+  /** Same as the Ask shortcut: open the panel and ask "Why?" about the selected move. */
+  'ask:why': { args: []; result: void }
   'ask:send': { args: [AskRequest]; result: void }
   'ask:history': { args: [AskKey]; result: ChatMessage[] }
   'ask:clear': { args: [AskKey]; result: void }
@@ -126,6 +128,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'games:exportPgn',
   'engine:analyse',
   'engine:status',
+  'ask:why',
   'ask:send',
   'ask:history',
   'ask:clear',
