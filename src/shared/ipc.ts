@@ -53,6 +53,7 @@ export interface InvokeMap {
   'settings:get': { args: []; result: Settings }
   'settings:set': { args: [Partial<Settings>]; result: Settings }
   'settings:setApiKey': { args: [string | null]; result: Settings }
+  'app:info': { args: []; result: { version: string } }
   'live:get': { args: []; result: LiveState }
   'live:toggle': { args: []; result: void }
   'live:relocate': { args: []; result: void }
@@ -127,6 +128,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'settings:get',
   'settings:set',
   'settings:setApiKey',
+  'app:info',
   'live:get',
   'live:toggle',
   'live:relocate',

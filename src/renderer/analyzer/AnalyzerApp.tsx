@@ -174,6 +174,8 @@ export function AnalyzerApp() {
     refreshList()
   }
 
+  if (view === 'settings') return <SettingsView onClose={() => setView('game')} />
+
   return (
     <div className="az">
       <aside className="az-side">
@@ -223,16 +225,14 @@ export function AnalyzerApp() {
           ))}
         </div>
         <div className="az-side-foot">
-          <button className={`btn-ghost ${view === 'settings' ? 'active' : ''}`} onClick={() => setView('settings')}>
+          <button className="btn-ghost" onClick={() => setView('settings')}>
             Settings
           </button>
         </div>
       </aside>
 
       <main className="az-main">
-        {view === 'settings' ? (
-          <SettingsView onClose={() => setView('game')} />
-        ) : !game ? (
+        {!game ? (
           <div className="az-placeholder drag">Select a game.</div>
         ) : (
           <>

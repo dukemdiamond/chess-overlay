@@ -299,6 +299,7 @@ app.whenReady().then(() => {
   handle('settings:get', () => settings.get())
   handle('settings:set', (patch) => settings.set(patch))
   handle('settings:setApiKey', (key) => settings.setApiKey(key))
+  handle('app:info', () => ({ version: app.getVersion() }))
 
   handle('live:get', () => live.state())
   handle('live:toggle', () => toggleWatching())
