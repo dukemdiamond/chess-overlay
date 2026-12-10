@@ -1,5 +1,4 @@
-import { formatLine, loadChess, PIECE_NAME, sideToMove } from './board'
-import { formatScore } from './winprob'
+import { loadChess, PIECE_NAME, sideToMove } from './board'
 import type { Grade, Motif, SanLine } from './types'
 
 function pieceOn(fen: string, sq: string): string {
@@ -20,67 +19,70 @@ export function materialPhrase(points: number): string {
   return `${p} points of material`
 }
 
-function lineText(motif: Motif, maxMoves = 3): string {
-  return formatLine(motif.fen, motif.line, maxMoves)
+/** The first `n` moves of a motif's line, plain SAN with no move numbers. */
+function moves(motif: Motif, n = 1): string {
+  return motif.line.slice(0, n).join(' ')
 }
 
 /** Sentence for a motif found in `fen` (the position the motif's line starts from). */
 function motifSentence(motif: Motif, framing: 'allows' | 'plays'): string {
   const fen = motif.fen
   const [a, b, c] = motif.squares
-  const first = motif.line[0] ?? ''
-  const lead = framing === 'allows' ? 'Allows' : ''
+  const first = moves(motif)
+  const allows = framing === 'allows'
   switch (motif.kind) {
     case 'mate': {
       const n = motif.value ?? 1
-      const start = motif.line.length ? `, starting with ${lineText(motif, 1)}` : ''
-      return framing === 'allows' ? `Allows mate in ${n}${start}.` : `Forces mate in ${n}${start}.`
+      return allows ? `Allows mate in ${n}.` : `Mate in ${n}.`
     }
     case 'fork': {
-      const afterFen = fenAfterFirst(motif)
-      const targets = `the ${pieceOn(afterFen, b)} on ${b} and the ${pieceOn(afterFen, c)} on ${c}`
-      return framing === 'allows'
-        ? `Allows a fork. ${lineText(motif, 1)} hits ${targets}.`
-        : `Forks ${targets}.`
+      const after = fenAfterFirst(motif)
+      const targets = `the ${pieceOn(after, b)} and the ${pieceOn(after, c)}`
+      return allows ? `Allows ${first}, which forks ${targets}.` : `Forks ${targets}.`
     }
     case 'pin': {
-      const afterFen = fenAfterFirst(motif)
-      const pinned = `the ${pieceOn(afterFen, b)} on ${b}`
-      const target = pieceOn(afterFen, c)
-      return framing === 'allows'
-        ? `${lead} ${lineText(motif, 1)}, pinning ${pinned} to the ${target}.`
-        : `Pins ${pinned} to the ${target}.`
+      const after = fenAfterFirst(motif)
+      const pinned = `the ${pieceOn(after, b)}`
+      return allows ? `Allows ${first}, which pins ${pinned}.` : `Pins ${pinned} to the ${pieceOn(after, c)}.`
     }
     case 'skewer': {
-      const afterFen = fenAfterFirst(motif)
-      const front = `${pieceOn(afterFen, b)} on ${b}`
-      const back = pieceOn(afterFen, c)
-      return framing === 'allows'
-        ? `${lead} ${lineText(motif, 1)}, skewering the ${front} and the ${back} behind it.`
-        : `Skewers the ${front} and the ${back} behind it.`
+      const after = fenAfterFirst(motif)
+      const front = `the ${pieceOn(after, b)}`
+      return allows ? `Allows ${first}, which skewers ${front}.` : `Skewers ${front}.`
     }
     case 'discovered': {
-      const afterFen = fenAfterFirst(motif)
-      const slider = pieceOn(afterFen, a)
-      const target = pieceOn(afterFen, b)
-      return framing === 'allows'
-        ? `Allows a discovered attack. ${lineText(motif, 1)} opens the ${slider} on ${a} against the ${target} on ${b}.`
-        : `Opens the ${slider} on ${a} against the ${target} on ${b}.`
+      const target = `the ${pieceOn(fenAfterFirst(motif), b)}`
+      return allows ? `Allows ${first}, a discovered attack on ${target}.` : `Discovered attack on ${target}.`
     }
     case 'hanging': {
       const piece = pieceOn(fen, a)
-      return framing === 'allows'
-        ? `Leaves the ${piece} on ${a} loose. ${lineText(motif, 1)} wins it.`
-        : `Wins the ${piece} on ${a}, which was loose.`
+      return allows ? `Hangs the ${piece} on ${a}.` : `Wins the ${piece} on ${a}.`
     }
     case 'material': {
       const what = materialPhrase(motif.value ?? 1)
-      return framing === 'allows'
-        ? `Loses ${what} after ${lineText(motif, 3)}.`
-        : `Wins ${what}: ${lineText(motif, 3)}.`
+      return allows ? `Loses ${what}.` : `Wins ${what}.`
     }
     case 'none':
-      return first ? `${framing === 'allows' ? 'The engine continues' : 'The idea is'} ${lineText(motif, 3)}.` : ''
+      return ''
+  }
+}
+
+/** "Missed ..." phrase for the tactic the best move had. */
+function missedSentence(motif: Motif | undefined): string {
+  switch (motif?.kind) {
+    case 'mate':
+      return `Missed mate in ${motif.value ?? 1}.`
+    case 'material':
+    case 'hanging':
+      return `Missed a chance to win ${motif.kind === 'material' ? materialPhrase(motif.value ?? 1) : `the ${pieceOn(motif.fen, motif.squares[0])}`}.`
+    case 'fork':
+    case 'pin':
+    case 'skewer':
+      return `Missed a ${motif.kind}.`
+    case 'discovered':
+      return 'Missed a discovered attack.'
+    default:
+      return 'Missed a chance.'
   }
 }
 
@@ -113,51 +115,38 @@ export interface ExplainInput {
   secondBestLoss?: number
 }
 
-/** One to three plain sentences explaining a graded move. No LLM. */
+/**
+ * One or two short sentences about a graded move. No LLM. The better move is
+ * shown on its own line, so it isn't repeated here.
+ */
 export function explainMove(input: ExplainInput): string {
-  const { grade, motifs, best } = input
+  const { grade, motifs } = input
   if (input.san.endsWith('#')) return 'Checkmate.'
   const top = lead(motifs)
-  const bestText = best ? `${best.san[0]} (${formatScore(best.score)})` : null
+  const tactic = top && top.kind !== 'none' ? motifSentence(top, grade === 'inaccuracy' || grade === 'mistake' || grade === 'blunder' ? 'allows' : 'plays') : ''
+  const join = (a: string) => [a, tactic].filter(Boolean).join(' ')
 
   switch (grade) {
     case 'book':
       return input.openingName ? `Book move. ${input.openingName}.` : 'Book move.'
-    case 'brilliant': {
-      const follow = top && top.kind !== 'none' ? ` ${motifSentence(top, 'plays')}` : ''
-      return `A sacrifice that works.${follow}`.trim()
-    }
-    case 'great': {
-      const extra = input.secondBestLoss !== undefined ? ` Every other move gives away about ${Math.round(input.secondBestLoss)}% of the winning chances.` : ''
-      return `The only good move here.${extra}`
-    }
+    case 'brilliant':
+      return join('A sacrifice that works.')
+    case 'great':
+      return join('The only good move.')
     case 'best':
+      return join('Best move.')
     case 'excellent':
-    case 'good': {
-      const prefix = grade === 'best' ? "The engine's top choice." : best ? `Close to the best move. ${bestText} was slightly better.` : 'Close to the best move.'
-      if (top && top.kind !== 'none' && top.kind !== 'material') return `${prefix} ${motifSentence(top, 'plays')}`
-      if (top?.kind === 'material') return `${prefix} ${motifSentence(top, 'plays')}`
-      return prefix
-    }
-    case 'miss': {
-      const bm = input.bestMotifs?.[0]
-      const why = bm && bm.kind !== 'none' ? ` ${motifSentence(bm, 'plays')}` : ''
-      return best ? `Misses ${best.san[0]}.${why}`.trim() : 'Misses the chance to punish the last move.'
-    }
+      return join('Almost the best move.')
+    case 'good':
+      return join('A fine move, not the best.')
+    case 'miss':
+      return missedSentence(input.bestMotifs?.[0])
     case 'inaccuracy':
+      return tactic || 'A bit worse than the best move.'
     case 'mistake':
-    case 'blunder': {
-      if (top && top.kind !== 'none') {
-        const s = motifSentence(top, 'allows')
-        return best ? `${s} Best was ${bestText}.` : s
-      }
-      if (best) {
-        const bm = input.bestMotifs?.[0]
-        const why = bm && bm.kind !== 'none' ? ` ${motifSentence(bm, 'plays')}` : ''
-        return `No immediate tactic. The engine prefers ${bestText}.${why}`
-      }
-      return 'No immediate tactic, but the engine rates this lower.'
-    }
+      return tactic || 'Makes the position clearly worse.'
+    case 'blunder':
+      return tactic || 'A big mistake.'
   }
 }
 

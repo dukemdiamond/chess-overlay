@@ -36,11 +36,11 @@ const ICON: Record<string, ReactNode> = {
 
 const NAV: { id: Section; label: string; icon: string; tint: string; blurb: string }[] = [
   { id: 'general', label: 'General', icon: 'gear', tint: '#8e8e93', blurb: 'How the app starts.' },
-  { id: 'overlay', label: 'Overlay', icon: 'layers', tint: '#2c66aa', blurb: 'What shows on and around the board while you play.' },
-  { id: 'engine', label: 'Engine', icon: 'bolt', tint: '#3f9b4f', blurb: 'Stockfish, which grades every move.' },
-  { id: 'keybinds', label: 'Keyboard Shortcuts', icon: 'keyboard', tint: '#6e5bd8', blurb: 'Global shortcuts work while any app is in front. Click one, then press the new keys.' },
-  { id: 'ai', label: 'AI', icon: 'sparkle', tint: '#d9772b', blurb: 'Claude answers questions about moves and can run Stockfish to check its claims.' },
-  { id: 'chesscom', label: 'Chess.com', icon: 'pawn', tint: '#81b64c', blurb: 'Link your account to follow your ratings and review your online games.' },
+  { id: 'overlay', label: 'Overlay', icon: 'layers', tint: '#2c66aa', blurb: 'What you see around the board.' },
+  { id: 'engine', label: 'Engine', icon: 'bolt', tint: '#3f9b4f', blurb: 'Stockfish grades every move.' },
+  { id: 'keybinds', label: 'Keyboard Shortcuts', icon: 'keyboard', tint: '#6e5bd8', blurb: 'Click a shortcut, then press the new keys. They work in any app.' },
+  { id: 'ai', label: 'AI', icon: 'sparkle', tint: '#d9772b', blurb: 'Ask Claude about any move.' },
+  { id: 'chesscom', label: 'Chess.com', icon: 'pawn', tint: '#81b64c', blurb: 'Follow your rating and review your games.' },
   { id: 'about', label: 'About', icon: 'info', tint: '#8e8e93', blurb: 'Open source under the MIT licence.' }
 ]
 
@@ -205,7 +205,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
 
           {section === 'general' ? (
             <Group>
-              <Row icon="login" tint="#3f9b4f" title="Open at login" sub="Start the overlay when you log in to this computer.">
+              <Row icon="login" tint="#3f9b4f" title="Open at login" sub="Start when you log in.">
                 <Switch label="Open at login" on={s.launchAtLogin} onChange={(v) => void save({ launchAtLogin: v })} />
               </Row>
             </Group>
@@ -214,10 +214,10 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
           {section === 'overlay' ? (
             <>
               <Group title="Around the board">
-                <Row icon="panel" tint="#2c66aa" title="Move panel" sub="Explanation of the selected move. Drag its header to move it.">
+                <Row icon="panel" tint="#2c66aa" title="Move panel" sub="Shows why each move is good or bad.">
                   <Switch label="Move panel" on={s.showPanel} onChange={(v) => void save({ showPanel: v })} />
                 </Row>
-                <Row icon="side" tint="#2c66aa" title="Panel side" sub="Where the panel goes until you drag it somewhere else.">
+                <Row icon="side" tint="#2c66aa" title="Panel side" sub="Until you drag it somewhere else.">
                   <select value={s.panelSide} onChange={(e) => void save({ panelSide: e.target.value as Settings['panelSide'] })}>
                     <option value="auto">Right if there is room</option>
                     <option value="right">Right</option>
@@ -281,10 +281,10 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 <Row icon="cpu" tint="#4b4b52" title="Hash" sub="Memory for the search, in MB.">
                   {num(s.engineHashMb, 16, 4096, 16, (n) => ({ engineHashMb: n }), 64)}
                 </Row>
-                <Row icon="clock" tint="#2c66aa" title="Time per move while watching" sub="In milliseconds. Longer is more accurate and slower.">
+                <Row icon="clock" tint="#2c66aa" title="Time per move while watching" sub="Milliseconds. Longer is more accurate.">
                   {num(s.liveMovetimeMs, 100, 5000, 50, (n) => ({ liveMovetimeMs: n }), 600)}
                 </Row>
-                <Row icon="dial" tint="#2c66aa" title="Review depth" sub="Depth for the full review after a game ends.">
+                <Row icon="dial" tint="#2c66aa" title="Review depth" sub="For the full review after a game.">
                   {num(s.refineDepth, 10, 30, 1, (n) => ({ refineDepth: n }), 16)}
                 </Row>
               </Group>
@@ -305,7 +305,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
 
           {section === 'ai' ? (
             <Group>
-              <Row icon="key" tint="#d9772b" title="Anthropic API key" sub={s.hasApiKey ? 'Saved and encrypted on this computer.' : 'Needed for Ask. Stored encrypted on this computer.'}>
+              <Row icon="key" tint="#d9772b" title="Anthropic API key" sub={s.hasApiKey ? 'Saved, encrypted.' : 'Needed for Ask. Stored encrypted.'}>
                 <span className="key-entry">
                   <input
                     type="password"
@@ -337,7 +337,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 </span>
               </Row>
               {keyError ? <p className="error st-note">{keyError}</p> : null}
-              <Row icon="dial" tint="#d9772b" title="Answer depth" sub="Thorough answers take longer and check more lines.">
+              <Row icon="dial" tint="#d9772b" title="Answer depth" sub="Thorough is slower.">
                 <select value={s.askEffort} onChange={(e) => void save({ askEffort: e.target.value as Settings['askEffort'] })}>
                   <option value="low">Fast</option>
                   <option value="medium">Thorough</option>
@@ -352,7 +352,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 icon="pawn"
                 tint="#81b64c"
                 title={s.chesscomUsername ? `Connected as ${s.chesscomUsername}` : 'Not connected'}
-                sub="Only your public profile, ratings and games are read, from chess.com's public API."
+                sub="Reads your public profile and games. No login."
               >
                 {s.chesscomUsername ? (
                   <button className="btn" onClick={() => void save({ chesscomUsername: '' })}>

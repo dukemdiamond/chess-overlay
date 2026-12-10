@@ -189,12 +189,50 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mx-best {
+.mx-better {
+  color: var(--text-2);
+}
+
+.mx-better strong {
   color: var(--text);
 }
 
+.mx-line-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mx-line-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .mx-line {
+  flex: 1;
+  min-width: 0;
   color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  flex: none;
+}
+
+.copy-btn:hover {
+  background: var(--control);
+  color: var(--text);
 }
 
 .mx-text {
@@ -213,7 +251,7 @@
 
 .mini-progress {
   height: 2px;
-  margin: 8px 0 2px;
+  margin: 6px 0 0;
   border-radius: 1px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
@@ -229,9 +267,9 @@
 .side-tag {
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 10px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
   font-size: 11px;
   font-weight: 600;
   flex: none;
@@ -248,84 +286,33 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
-.mx-num {
-  color: var(--text-2);
-}
-
-.mx-grade {
-  margin-top: -2px;
-}
-
-.mx-next {
-  padding: 8px 10px;
-  border-radius: var(--radius-card);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-soft);
-}
-
-.mx-next-label {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  margin-bottom: 2px;
-}
-
 /* ---- ask ---- */
 .ask {
-  margin-top: 14px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.ask-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  color: var(--text-2);
-}
-
-.ask-actions {
-  gap: 6px;
-}
-
-.ask-chip {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: var(--control);
-  border: 1px solid var(--border-soft);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.ask-chip:hover:not(:disabled) {
-  background: var(--control-hover);
-}
-
-.ask-chip:disabled {
-  opacity: 0.5;
-  cursor: default;
+  gap: 12px;
 }
 
 .ask-log {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
+/* a question reads as a small heading over its answer */
 .ask-q {
-  align-self: flex-end;
-  max-width: 85%;
-  padding: 7px 12px;
-  border-radius: 14px 14px 4px 14px;
-  background: var(--user-bubble);
-  color: #fff;
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
   user-select: text;
+}
+
+.ask-q:first-child {
+  margin-top: 0;
 }
 
 .ask-a p {
@@ -335,7 +322,7 @@
 }
 
 .ask-evidence {
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--text-2);
   font-size: 12px;
 }
@@ -356,15 +343,15 @@
 .ask-input {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 4px 4px 12px;
-  border-radius: 20px;
-  background: var(--control);
-  border: 1px solid var(--border-soft);
+  gap: 4px;
+  height: 36px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
 }
 
 .ask-input:focus-within {
-  border-color: var(--accent-b);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .ask-input input {
@@ -382,12 +369,30 @@
   color: var(--text-2);
 }
 
+.ask-why {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-weight: 600;
+  flex: none;
+}
+
+.ask-why:hover:not(:disabled),
+.ask-send:hover:not(:disabled) {
+  background: var(--control);
+}
+
+.ask-why:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .ask-send {
   width: 28px;
   height: 28px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  border-radius: 6px;
+  color: var(--text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -395,6 +400,7 @@
 }
 
 .ask-send:disabled {
-  opacity: 0.4;
+  color: var(--text-2);
+  opacity: 0.5;
   cursor: default;
 }

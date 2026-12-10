@@ -940,3 +940,19 @@ select {
 .cc-spacer {
   flex: 1;
 }
+
+.az-item-result.win,
+.az-outcome.win {
+  color: #3f9b4f;
+}
+
+.az-item-result.loss,
+.az-outcome.loss {
+  color: #ca3431;
+}
+
+.az-outcome {
+  margin-left: 6px;
+  font-weight: 600;
+  color: var(--text-2);
+}

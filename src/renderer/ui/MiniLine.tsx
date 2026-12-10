@@ -10,14 +10,14 @@ interface Frame {
   to?: string
 }
 
-/** Plays a line on a small board in a loop: 1.2 s per ply, pause on hover, click to toggle. */
+/** Plays a line on a small board in a loop: 0.9 s per ply, pause on hover, click to toggle. */
 export function MiniLine({
   id,
   fen,
   uci,
   orientation,
   firstColor = '#ca3431',
-  msPerPly = 1200
+  msPerPly = 900
 }: {
   id: string
   fen: string

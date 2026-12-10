@@ -1,3 +1,40 @@
+/* Fonts are bundled (SIL Open Font License, see assets/fonts): Google Sans Flex for headings, Inter for the rest. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('../assets/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('../assets/fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Google Sans Flex';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('../assets/fonts/google-sans-flex-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Google Sans Flex';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('../assets/fonts/google-sans-flex-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   --surface: rgba(33, 33, 40, 0.82);
   --surface-strong: rgba(28, 28, 34, 0.92);
@@ -10,11 +47,11 @@
   --accent-a: #0053ab;
   --accent-b: #2c66aa;
   --accent: linear-gradient(180deg, #2c66aa 0%, #0053ab 100%);
-  --user-bubble: linear-gradient(135deg, #536ccc 0%, #9976f4 100%);
   --radius-panel: 16px;
   --radius-card: 10px;
   --radius-chip: 6px;
-  --font: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif;
+  --font: 'Inter', -apple-system, system-ui, 'Segoe UI', sans-serif;
+  --font-head: 'Google Sans Flex', 'Inter', -apple-system, system-ui, sans-serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --g-brilliant: #1baca6;
@@ -88,5 +125,58 @@ button {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+h1,
+h2,
+h3,
+h4,
+.az-title,
+.az-game-title,
+.st-header h2,
+.st-nav-item,
+.cc-name,
+.cc-card-rating,
+.panel-title,
+.mx-san,
+.bar-san,
+.history-tabs > button {
+  font-family: var(--font-head);
+}
+
+/* Hover labels: data-tip="Copy". Native tooltips don't show in windows that never take focus. */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #111114;
+  color: #fff;
+  font: 500 11px/1.4 var(--font);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 50;
+  animation: tip-in 120ms ease-out 350ms both;
+}
+
+[data-tip].tip-up:hover::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, powerSaveBlocker, screen, session, shell, systemPreferences, type Display } from 'electron'
+import { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain, powerSaveBlocker, screen, session, shell, systemPreferences, type Display } from 'electron'
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
 import { ChessComClient } from './chesscom'
@@ -302,6 +302,7 @@ app.whenReady().then(() => {
   handle('settings:set', (patch) => settings.set(patch))
   handle('settings:setApiKey', (key) => settings.setApiKey(key))
   handle('app:info', () => ({ version: app.getVersion() }))
+  handle('app:copy', (text) => clipboard.writeText(String(text).slice(0, 100_000)))
 
   const chesscom = new ChessComClient()
   // games from the last history call, so imports don't refetch archives

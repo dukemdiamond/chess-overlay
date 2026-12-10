@@ -1,17 +1,12 @@
 import { useEffect, useState } from 'react'
 import { MoveList } from '../ui/MoveList'
+import { CopyButton } from '../ui/CopyButton'
+import { formatLine } from '@shared/board'
 import { useSelectedPly } from '../ui/useLive'
+import { outcome } from '@shared/outcome'
 import type { GameSummary, LiveState } from '@shared/types'
 
 type Tab = 'game' | 'past'
-
-function outcome(g: GameSummary): { text: string; tone: 'win' | 'loss' | 'draw' | 'none' } {
-  if (g.result === '1/2-1/2') return { text: 'Draw', tone: 'draw' }
-  if (g.result === '*') return { text: 'Unfinished', tone: 'none' }
-  const whiteWon = g.result === '1-0'
-  if (g.source === 'pgn-import') return { text: whiteWon ? 'White won' : 'Black won', tone: 'none' }
-  return (g.playerColor === 'w') === whiteWon ? { text: 'Won', tone: 'win' } : { text: 'Lost', tone: 'loss' }
-}
 
 function when(ms: number): string {
   const d = new Date(ms)
@@ -49,6 +44,9 @@ export function History({ live }: { live: LiveState }) {
           Past games
         </button>
         <span className="bar-spacer" />
+        {tab === 'game' && live.moves.length ? (
+          <CopyButton text={formatLine(live.moves[0].fenBefore, live.moves.map((m) => m.san))} label="Copy the moves of this game" />
+        ) : null}
         <button className="history-link" onClick={() => void window.api.invoke('window:openAnalyzer')}>
           Open Analyzer
         </button>
@@ -58,7 +56,7 @@ export function History({ live }: { live: LiveState }) {
           live.moves.length ? (
             <MoveList moves={live.moves} selected={ply} onSelect={(p) => window.api.send('panel:select', { ply: p })} />
           ) : (
-            <p className="history-empty">No moves yet. They show up here as the game goes on.</p>
+            <p className="history-empty">No moves yet.</p>
           )
         ) : games === null ? null : games.length ? (
           <ul className="history-games">
@@ -68,7 +66,7 @@ export function History({ live }: { live: LiveState }) {
               return (
                 <li key={g.id}>
                   <button onClick={() => void window.api.invoke('window:openAnalyzer', { gameId: g.id })}>
-                    <span className={`history-result ${o.tone}`}>{o.text}</span>
+                    <span className={`history-result ${o.tone}`}>{o.text || 'Unfinished'}</span>
                     <span className="history-title">
                       <span>{title(g)}</span>
                       <span className="history-sub">

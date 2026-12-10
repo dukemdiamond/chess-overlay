@@ -7,6 +7,7 @@ import { MoveList } from '../ui/MoveList'
 import { MoveExplain } from '../ui/MoveExplain'
 import { GradeBadge } from '../ui/GradeBadge'
 import { SettingsView } from './SettingsView'
+import { outcome } from '@shared/outcome'
 import { ChessComView } from './ChessComView'
 import { ImportDialog } from './ImportDialog'
 import { AskBox } from '../ui/AskBox'
@@ -204,7 +205,7 @@ export function AnalyzerApp() {
               <div className="az-item-top">
                 <span className={`dot ${g.playerColor === 'w' ? 'white' : 'black'}`} />
                 <span className="az-item-name">{players(g)}</span>
-                <span className="az-item-result">{g.result}</span>
+                <span className={`az-item-result ${outcome(g).tone}`}>{outcome(g).text}</span>
               </div>
               <div className="az-item-sub">
                 <span>{fmtDate(g.startedAt)}</span>
@@ -251,27 +252,15 @@ export function AnalyzerApp() {
             <header className="az-top drag">
               <div>
                 <div className="az-game-title">
-                  {players(game)} <span className="muted">{game.result === '*' ? '' : game.result}</span>
+                  {players(game)} <span className={`az-outcome ${outcome(game).tone}`}>{outcome(game).text}</span>
                 </div>
                 <div className="muted small az-meta">
                   <span>{fmtDate(game.startedAt)}</span>
                   {game.openingName ? <span>{game.openingName}</span> : null}
                   {game.hasGaps ? <span>Some moves were missed while watching</span> : null}
-                  <span>{game.analysisDepth ? `Depth ${game.analysisDepth}` : 'Quick analysis'}</span>
                 </div>
               </div>
               <div className="az-actions no-drag">
-                <select
-                  value={game.result}
-                  onChange={(e) =>
-                    void window.api.invoke('games:setResult', game.id, e.target.value as GameDetail['result']).then(() => loadGame(game.id, true))
-                  }
-                >
-                  <option value="*">Result unknown</option>
-                  <option value="1-0">1-0</option>
-                  <option value="0-1">0-1</option>
-                  <option value="1/2-1/2">½-½</option>
-                </select>
                 <button className="btn" onClick={() => setFlipped((f) => !f)}>
                   Flip
                 </button>
