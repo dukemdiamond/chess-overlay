@@ -14,9 +14,9 @@ describe('settings defaults', () => {
     }
   })
 
-  it('shows the panel, eval bar and badges by default', () => {
+  it('starts in the All mode with a medium panel', () => {
     const s = defaultSettings(4)
-    expect([s.showPanel, s.showEvalBar, s.showBadges]).toEqual([true, true, true])
+    expect([s.modeId, s.customModes, s.panelSize]).toEqual(['all', [], 'medium'])
   })
 
   it('renders key caps per platform', () => {

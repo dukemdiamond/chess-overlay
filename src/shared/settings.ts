@@ -55,9 +55,9 @@ export function defaultSettings(cpuCount: number): Settings {
       'blunder'
     ],
     panelSide: 'auto',
-    showEvalBar: true,
-    showBadges: true,
-    showPanel: true,
+    modeId: 'all',
+    customModes: [],
+    panelSize: 'medium',
     launchAtLogin: false,
     askEffort: 'low',
     chesscomUsername: '',
