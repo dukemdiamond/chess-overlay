@@ -1,0 +1,180 @@
+export type Color = 'w' | 'b'
+
+/** Engine score from White's point of view. */
+export type Score = { cp: number } | { mate: number }
+
+export interface EngineLine {
+  multipv: number
+  depth: number
+  /** White's point of view. */
+  score: Score
+  /** Moves in UCI notation, starting from the analysed position. */
+  pv: string[]
+}
+
+export interface Analysis {
+  fen: string
+  depth: number
+  lines: EngineLine[]
+}
+
+export type Grade =
+  | 'brilliant'
+  | 'great'
+  | 'best'
+  | 'excellent'
+  | 'good'
+  | 'book'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'miss'
+  | 'blunder'
+
+export type MotifKind =
+  | 'mate'
+  | 'fork'
+  | 'pin'
+  | 'skewer'
+  | 'discovered'
+  | 'hanging'
+  | 'material'
+  | 'none'
+
+export interface Motif {
+  kind: MotifKind
+  /** Side that benefits from the motif. */
+  by: Color
+  /** Squares involved, attacker first. */
+  squares: string[]
+  /** Moves in SAN that show the motif, starting from the position it was found in. */
+  line: string[]
+  /** Extra numbers: mate distance, material swing in pawns. */
+  value?: number
+}
+
+export interface SanLine {
+  san: string[]
+  uci: string[]
+  score: Score
+}
+
+export interface GradedMove {
+  ply: number
+  san: string
+  uci: string
+  color: Color
+  fenBefore: string
+  fenAfter: string
+  evalBefore: Score
+  evalAfter: Score
+  bestUci: string | null
+  bestSan: string | null
+  /** Win% lost by the mover, 0-100. */
+  loss: number
+  /** Per-move accuracy, 0-100. */
+  accuracy: number
+  grade: Grade
+  /** Top engine lines before the move. */
+  lines: SanLine[]
+  /** Line after the played move, starting with the opponent's reply. */
+  refutation: SanLine | null
+  motifs: Motif[]
+  explanation: string
+  depth: number
+}
+
+export type GameResult = '1-0' | '0-1' | '1/2-1/2' | '*'
+
+export interface GameSummary {
+  id: number
+  startedAt: number
+  endedAt: number | null
+  source: 'screen' | 'pgn-import'
+  playerColor: Color
+  result: GameResult
+  openingEco: string | null
+  openingName: string | null
+  accuracyWhite: number | null
+  accuracyBlack: number | null
+  analysisDepth: number
+  hasGaps: boolean
+  moveCount: number
+  counts: Record<'w' | 'b', Partial<Record<Grade, number>>>
+}
+
+export interface GameDetail extends GameSummary {
+  initialFen: string
+  pgn: string
+  moves: GradedMove[]
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  text: string
+  /** Engine lines the answer relied on, shown under it. */
+  evidence?: SanLine[]
+  at: number
+}
+
+export type WatchState =
+  | 'needs-permission'
+  | 'engine-missing'
+  | 'searching'
+  | 'waiting-for-start'
+  | 'watching'
+  | 'paused'
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface BoardLocation {
+  /** Board rectangle in screen DIP coordinates. */
+  rect: Rect
+  /** Display the board is on. */
+  displayId: number
+  /** Which colour is at the bottom of the board. */
+  bottom: Color
+}
+
+export interface LiveState {
+  watch: WatchState
+  board: BoardLocation | null
+  gameId: number | null
+  playerColor: Color
+  /** Current position. */
+  fen: string
+  /** Current eval, White's point of view. */
+  eval: Score | null
+  moves: GradedMove[]
+}
+
+export interface Settings {
+  enginePath: string
+  engineThreads: number
+  engineHashMb: number
+  liveMovetimeMs: number
+  refineDepth: number
+  badgeGrades: Grade[]
+  panelSide: 'auto' | 'left' | 'right'
+  showEvalBar: boolean
+  launchAtLogin: boolean
+  askEffort: 'low' | 'medium'
+  shortcuts: Record<ShortcutAction, string>
+  hasApiKey: boolean
+}
+
+export type ShortcutAction =
+  | 'toggleVisibility'
+  | 'askWhy'
+  | 'toggleWatching'
+  | 'relocate'
+  | 'openAnalyzer'
+  | 'prevMove'
+  | 'nextMove'
+  | 'scrollUp'
+  | 'scrollDown'
+  | 'clearChat'
