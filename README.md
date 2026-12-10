@@ -20,6 +20,7 @@ It watches a 2D board in any browser or app, follows the game, and runs Stockfis
 - **Why panel.** The best move, the line that punishes a mistake (played on a mini board), and a plain-language explanation built from detected tactics: forks, pins, skewers, discovered attacks, hanging pieces and mates.
 - **Ask.** Ask Claude why a move is good or bad, type a question in the bar, or use the quick actions in the panel (Why, Best move, Plan, Recap). Claude can run Stockfish on what-if lines, and the lines it used are shown under the answer.
 - **Bar.** Ask box, watch status, the last move, toggles for the panel, eval bar and badges, and a History list with this game's moves and your past games.
+- **Chess.com account.** Link your username to see your ratings per time control, a rating-over-time chart and your recent games. Send any of them to the Analyzer for a full review. Only chess.com's public API is used: no login, and the app identifies itself with a generic User-Agent.
 - **Analyzer.** Every game the overlay sees is saved. Review it later with the move list, eval graph, accuracy, grade counts and a free-exploration board. PGN import and export.
 
 ## Requirements

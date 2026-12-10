@@ -152,6 +152,7 @@ A normal window with an inset title bar that follows the system light or dark se
   - Eval graph.
   - Summary card.
   - The same explanation and Ask components as the panel.
+- **Chess.com view:** for a linked username, rating cards per time control (rating now, change over the period, best, record), a line chart of rating after each rated game for the selected time control, and the recent games with Analyze buttons. Data comes from the public API (`api.chess.com/pub/player/...`), fetched by the main process one request at a time with a generic User-Agent and cached; finished months are cached for the session. Imported games keep chess.com's id (`games.external_id`), so a game is only imported once, and the username sets which side the player was.
 - **Settings view:** takes the whole window, laid out like Cluely's settings. A sidebar lists General, Overlay, Engine, Keyboard Shortcuts, AI and About, each with a coloured icon tile. Each page opens with a header card (large tile, title, one line of description), followed by grouped cards whose rows have an icon tile, a title, a subtitle and a switch, menu or field on the right. Shortcut rows show grey key-cap chips.
 
 ## 4. Architecture

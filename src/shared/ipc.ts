@@ -1,3 +1,4 @@
+import type { ChessComHistory, ChessComOverview } from './chesscom'
 import type {
   Analysis,
   ChatMessage,
@@ -54,6 +55,12 @@ export interface InvokeMap {
   'settings:set': { args: [Partial<Settings>]; result: Settings }
   'settings:setApiKey': { args: [string | null]; result: Settings }
   'app:info': { args: []; result: { version: string } }
+  'chesscom:overview': { args: [string]; result: ChessComOverview }
+  /** Games from the last N months, newest first, with the ids of those already imported. */
+  'chesscom:history': { args: [string, number]; result: ChessComHistory }
+  /** Imports chess.com games by id (from the last history call); returns local game ids in the same order. */
+  'chesscom:import': { args: [string, string[]]; result: number[] }
+  'window:openUrl': { args: [string]; result: void }
   'live:get': { args: []; result: LiveState }
   'live:toggle': { args: []; result: void }
   'live:relocate': { args: []; result: void }
@@ -73,7 +80,7 @@ export interface InvokeMap {
   'ask:send': { args: [AskRequest]; result: void }
   'ask:history': { args: [AskKey]; result: ChatMessage[] }
   'ask:clear': { args: [AskKey]; result: void }
-  'window:openAnalyzer': { args: [{ gameId?: number; view?: 'settings' }?]; result: void }
+  'window:openAnalyzer': { args: [{ gameId?: number; view?: 'settings' | 'chesscom' }?]; result: void }
   'window:toggleVisibility': { args: []; result: void }
   'window:setPanelExpanded': { args: [boolean]; result: void }
   'window:resetPanel': { args: []; result: void }
@@ -100,7 +107,7 @@ export interface EventMap {
   /** Short message the bar shows for a few seconds. */
   'bar:notice': { text: string }
   'panel:scroll': { direction: 'up' | 'down' }
-  'analyzer:open': { gameId?: number; view?: 'settings' }
+  'analyzer:open': { gameId?: number; view?: 'settings' | 'chesscom' }
   'capture:command': CaptureCommand
 }
 
@@ -129,6 +136,10 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'settings:set',
   'settings:setApiKey',
   'app:info',
+  'chesscom:overview',
+  'chesscom:history',
+  'chesscom:import',
+  'window:openUrl',
   'live:get',
   'live:toggle',
   'live:relocate',
