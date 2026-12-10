@@ -2,7 +2,9 @@ import { findBoard, type BoardRect } from '@shared/vision/detect'
 import { signature, signatureMaxDiff, type Img } from '@shared/vision/image'
 import {
   SQ,
+  boardColors,
   boardFeatures,
+  sameColors,
   bottomColor,
   deserializeTemplates,
   guessBottom,
@@ -88,6 +90,8 @@ export class CaptureLoop {
   private lastCheck = 0
   private misses = 0
   private lastTemplatesSent = 0
+  /** Square colours of the locked board, to tell whether it's still there when detection misses. */
+  private lockColors: ReturnType<typeof boardColors> | null = null
   private board = canvas(BOARD_PX, BOARD_PX)
 
   constructor(private send: { report: (r: CaptureReport) => void; templates: (t: unknown) => void; error: (e: string) => void }) {
@@ -143,6 +147,7 @@ export class CaptureLoop {
 
   private unlock(): void {
     this.lock = null
+    this.lockColors = null
     this.lastSig = null
     this.last = null
     this.misses = 0
@@ -172,7 +177,12 @@ export class CaptureLoop {
         if (!l || Math.abs(l.x - found.x) > 2 || Math.abs(l.y - found.y) > 2 || Math.abs(l.size - found.size) > 3) {
           this.lock = found
           this.lastSig = null
+          this.lockColors = null
         }
+      } else if (this.lock && this.stillThere(this.lock)) {
+        // A dragged piece, an arrow or a popup can hide the grid lines for a while.
+        // The squares are still where they were, so keep reading them.
+        this.misses = 0
       } else if (++this.misses >= 2 || !this.lock) {
         this.unlock()
       }
@@ -194,7 +204,9 @@ export class CaptureLoop {
     this.lastSig = sig
     this.lastChange = now
 
-    const feats = boardFeatures(img)
+    const hidden = this.hiddenOnBoard(this.lock, fw, fh)
+    this.lockColors ??= boardColors(img, hidden)
+    const feats = boardFeatures(img, hidden)
     if (looksLikeStart(feats)) {
       this.bottom = bottomColor(feats)
       this.templates = learnTemplates(feats, this.bottom)
@@ -225,6 +237,37 @@ export class CaptureLoop {
     }
     this.send.report(this.last)
     return 100
+  }
+
+  /** True if the board image at `lock` still has the square colours it had when locked. */
+  private stillThere(lock: BoardRect): boolean {
+    if (!this.lockColors) return false
+    this.board.ctx.drawImage(this.video, lock.x, lock.y, lock.size, lock.size, 0, 0, BOARD_PX, BOARD_PX)
+    const img = grab(this.board.ctx, BOARD_PX, BOARD_PX)
+    return sameColors(boardColors(img, this.hiddenOnBoard(lock, this.video.videoWidth, this.video.videoHeight)), this.lockColors)
+  }
+
+  /**
+   * Pixels of the normalised board image that our own windows (bar, panel, grade
+   * badge) cover. They are left out when reading pieces, so a bar dragged over the
+   * top rank can't turn into pieces.
+   */
+  private hiddenOnBoard(lock: BoardRect, fw: number, fh: number): Uint8Array | undefined {
+    if (!this.masks.length) return undefined
+    const kx = fw / this.display.width
+    const ky = fh / this.display.height
+    const k = BOARD_PX / lock.size
+    let out: Uint8Array | undefined
+    for (const m of this.masks) {
+      const x0 = Math.max(0, Math.floor((m.x * kx - lock.x) * k))
+      const y0 = Math.max(0, Math.floor((m.y * ky - lock.y) * k))
+      const x1 = Math.min(BOARD_PX, Math.ceil(((m.x + m.width) * kx - lock.x) * k))
+      const y1 = Math.min(BOARD_PX, Math.ceil(((m.y + m.height) * ky - lock.y) * k))
+      if (x1 <= x0 || y1 <= y0) continue
+      out ??= new Uint8Array(BOARD_PX * BOARD_PX)
+      for (let y = y0; y < y1; y++) out.fill(1, y * BOARD_PX + x0, y * BOARD_PX + x1)
+    }
+    return out
   }
 
   /** Searches a downscaled frame, then refines the board edges at full resolution. */

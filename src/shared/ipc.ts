@@ -46,7 +46,7 @@ export interface CaptureCommand {
   display?: { width: number; height: number }
   /** Dev only: play these image data URLs instead of capturing the screen (start). */
   fakeFrames?: { urls: string[]; intervalMs: number }
-  /** Our own windows, display-relative DIPs, blanked out while searching for a board (mask). */
+  /** Our own windows and the grade badge, display-relative DIPs (mask). Blanked out while searching for a board and left out when reading pieces. */
   rects?: { x: number; y: number; width: number; height: number }[]
 }
 
@@ -87,6 +87,7 @@ export interface InvokeMap {
   'window:toggleVisibility': { args: []; result: void }
   'window:setPanelExpanded': { args: [boolean]; result: void }
   'window:resetPanel': { args: []; result: void }
+  'window:resizePanel': { args: [{ width: number; edge: 'left' | 'right'; done: boolean }]; result: void }
   /** Height of the bar window: the card plus room for history or hover labels. */
   'window:setBarHeight': { args: [number]; result: void }
 }
@@ -126,6 +127,8 @@ export interface SendMap {
   /** Piece templates learned from a starting position, to be saved. */
   'capture:templates': unknown
   'panel:select': { ply: number }
+  /** Where the overlay draws the grade badge, in overlay-window DIPs, or null. Capture ignores it. */
+  'overlay:badge': { x: number; y: number; size: number } | null
 }
 
 export type InvokeChannel = keyof InvokeMap
@@ -171,6 +174,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'window:toggleVisibility',
   'window:setPanelExpanded',
   'window:resetPanel',
+  'window:resizePanel',
   'window:setBarHeight'
 ]
 
@@ -196,4 +200,4 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'overlay:layout'
 ]
 
-export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'capture:templates', 'panel:select']
+export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'capture:templates', 'panel:select', 'overlay:badge']

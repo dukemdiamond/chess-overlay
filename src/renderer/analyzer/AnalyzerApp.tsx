@@ -17,6 +17,7 @@ import { BoardControls, EngineLines, ReviewSplash, ReviewStrip } from './ReviewP
 import { PawnSpinner } from '../ui/PawnSpinner'
 import { formatLine, uciToMove } from '@shared/board'
 import type { Analysis, GameDetail, GameSummary, Grade, ReviewProgress } from '@shared/types'
+import { useDragWidth } from './useDragWidth'
 import './analyzer.css'
 
 const SUMMARY_GRADES: Grade[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']
@@ -36,6 +37,8 @@ function players(g: GameSummary): string {
 }
 
 export function AnalyzerApp() {
+  const listCol = useDragWidth('rooky.analyzer.listWidth', 290, 220, 480, 'right')
+  const infoCol = useDragWidth('rooky.analyzer.infoWidth', 360, 280, 620, 'left')
   const [games, setGames] = useState<GameSummary[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [game, setGame] = useState<GameDetail | null>(null)
@@ -292,7 +295,13 @@ export function AnalyzerApp() {
   if (view === 'settings') return <SettingsView onClose={() => setView('game')} />
 
   return (
-    <div className="az">
+    <div className="az" style={{ ['--list-w' as string]: `${listCol.width}px`, ['--info-w' as string]: `${infoCol.width}px` }}>
+      <div
+        className="az-divider az-divider-list"
+        onPointerDown={listCol.onPointerDown}
+        onDoubleClick={listCol.reset}
+        title="Drag to resize. Double-click to reset."
+      />
       <aside className="az-side">
         <nav className="az-nav drag">
           <button className={`az-nav-item no-drag ${view === 'game' ? 'active' : ''}`} onClick={() => setView('game')}>
@@ -445,6 +454,13 @@ export function AnalyzerApp() {
                 ) : null}
                 <EvalGraph moves={moves} selected={ply} onSelect={go} />
               </section>
+
+              <div
+                className="az-divider az-divider-info"
+                onPointerDown={infoCol.onPointerDown}
+                onDoubleClick={infoCol.reset}
+                title="Drag to resize. Double-click to reset."
+              />
 
               <section className="az-sidecol">
                 <div className="az-summary">

@@ -96,9 +96,44 @@ select {
 }
 
 .az {
+  position: relative;
   display: grid;
-  grid-template-columns: 290px 1fr;
+  grid-template-columns: var(--list-w, 290px) 1fr;
   height: 100vh;
+}
+
+/* drag strips between columns; the list one floats over the list's border */
+.az-divider {
+  cursor: col-resize;
+  -webkit-app-region: no-drag;
+  position: relative;
+}
+
+.az-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent-b);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.az-divider:hover::after,
+.az-divider:active::after {
+  opacity: 0.6;
+}
+
+.az-divider-list {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--list-w, 290px) - 4px);
+  width: 8px;
+  z-index: 10;
 }
 
 .az-side {
@@ -269,8 +304,8 @@ select {
 .az-body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(360px, 1fr) 360px;
-  gap: 20px;
+  grid-template-columns: minmax(360px, 1fr) 8px var(--info-w, 360px);
+  gap: 20px 6px;
   padding: 16px 20px;
   min-height: 0;
 }

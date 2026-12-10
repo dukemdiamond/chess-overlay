@@ -4,6 +4,20 @@ export const EVAL_BAR_WIDTH = 22
 export const EVAL_BAR_GAP = 6
 export const PANEL_WIDTH = 340
 export const PANEL_WIDTHS = { small: 300, medium: 340, large: 400 } as const
+export const PANEL_MIN_WIDTH = 260
+export const PANEL_MAX_WIDTH = 640
+
+/** The panel's width: the dragged width if there is one, else the size preset. */
+export function panelWidthOf(s: { panelWidth?: number; panelSize: keyof typeof PANEL_WIDTHS }): number {
+  const dragged = Number(s.panelWidth) || 0
+  if (dragged > 0) return Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, dragged)))
+  return PANEL_WIDTHS[s.panelSize] ?? PANEL_WIDTH
+}
+
+/** Mini board size inside the panel, so it grows with the panel. */
+export function miniBoardOf(panelWidth: number): number {
+  return Math.round(Math.min(420, Math.max(160, (panelWidth - 34) * 0.72)))
+}
 export const PANEL_GAP = 12
 export const PANEL_MIN_HEIGHT = 520
 /** The ask bar: an input row over a controls row. */
@@ -100,4 +114,35 @@ export function frameRectToScreen(
     width: rect.size * sx,
     height: rect.size * sy
   }
+}
+
+/** Space kept between the bar and a board it was moved off. */
+const BAR_CLEARANCE = 8
+
+function intersects(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+/**
+ * Where to move the bar so it doesn't cover the board, or null if it doesn't.
+ * Anything under the bar can't be read off the screen, so a move made there would
+ * be missed. Tries just above the board, then below, then beside it, and takes the
+ * nearest spot that fits on the screen.
+ */
+export function barOffBoard(bar: Rect, board: Rect, workArea: Rect): { x: number; y: number } | null {
+  if (!intersects(bar, board)) return null
+  const fits = (r: Rect) =>
+    r.x >= workArea.x && r.y >= workArea.y && r.x + r.width <= workArea.x + workArea.width && r.y + r.height <= workArea.y + workArea.height
+  const clampX = (x: number) => Math.min(Math.max(x, workArea.x), workArea.x + workArea.width - bar.width)
+  const clampY = (y: number) => Math.min(Math.max(y, workArea.y), workArea.y + workArea.height - bar.height)
+  const spots = [
+    { x: clampX(bar.x), y: board.y - bar.height - BAR_CLEARANCE },
+    { x: clampX(bar.x), y: board.y + board.height + BAR_CLEARANCE },
+    { x: board.x - bar.width - BAR_CLEARANCE - EVAL_BAR_WIDTH - EVAL_BAR_GAP, y: clampY(bar.y) },
+    { x: board.x + board.width + BAR_CLEARANCE, y: clampY(bar.y) }
+  ].filter((p) => fits({ ...p, width: bar.width, height: bar.height }) && !intersects({ ...p, width: bar.width, height: bar.height }, board))
+  if (!spots.length) return null
+  const d = (p: { x: number; y: number }) => Math.abs(p.x - bar.x) + Math.abs(p.y - bar.y)
+  const best = spots.reduce((a, b) => (d(b) < d(a) ? b : a))
+  return { x: Math.round(best.x), y: Math.round(best.y) }
 }

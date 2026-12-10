@@ -1,14 +1,58 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { MoveExplain } from '../ui/MoveExplain'
 import { keysFor, latestOwnPly, useLive, useSelectedPly, useSettings } from '../ui/useLive'
 import { activeMode, eloCapOf } from '@shared/modes'
 import { SideTag } from '../ui/SideTag'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { AskBox } from '../ui/AskBox'
+import { miniBoardOf } from '@shared/layout'
 
 const SIZES = ['small', 'medium', 'large'] as const
 const SIZE_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' }
-const MINI_BOARD = { small: 180, medium: 220, large: 280 }
+
+/** Grab strip on a side edge; dragging it changes the panel's width. */
+function EdgeHandle({ edge }: { edge: 'left' | 'right' }) {
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const startX = e.screenX
+    const startWidth = window.innerWidth
+    let width = startWidth
+    let frame = 0
+    const send = (done: boolean) => void window.api.invoke('window:resizePanel', { width, edge, done })
+    const move = (ev: PointerEvent) => {
+      width = startWidth + (edge === 'right' ? ev.screenX - startX : startX - ev.screenX)
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          send(false)
+        })
+    }
+    const up = () => {
+      cancelAnimationFrame(frame)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      send(true)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+  return <div className={`panel-edge ${edge}`} onPointerDown={onPointerDown} />
+}
+
+function useWindowWidth(): number {
+  const [width, setWidth] = useState(window.innerWidth)
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return width
+}
 
 /** Explanation panel next to the board. */
 export function PanelApp() {
@@ -18,6 +62,7 @@ export function PanelApp() {
   const ply = useSelectedPly(live, view?.ownMovesOnly)
   const [expanded, setExpanded] = useState(true)
   const scroller = useRef<HTMLDivElement>(null)
+  const width = useWindowWidth()
 
   useEffect(
     () =>
@@ -44,10 +89,13 @@ export function PanelApp() {
   const latest = view.ownMovesOnly ? latestOwnPly(live) : moves.length - 1
   const select = (p: number) => window.api.send('panel:select', { ply: p })
   const size = settings.panelSize ?? 'medium'
-  const nextSize = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]
+  const custom = (settings.panelWidth ?? 0) > 0
+  const nextSize = custom ? 'small' : SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]
 
   return (
-    <div className={`panel ${expanded ? '' : 'collapsed'}`} style={{ ['--mini' as string]: `${MINI_BOARD[size]}px` }}>
+    <div className={`panel ${expanded ? '' : 'collapsed'}`} style={{ ['--mini' as string]: `${miniBoardOf(width)}px` }}>
+      <EdgeHandle edge="left" />
+      <EdgeHandle edge="right" />
       <div className="panel-head" onDoubleClick={() => void window.api.invoke('window:resetPanel')}>
         <button className="icon-btn" disabled={!move || ply <= 0} onClick={() => select(ply - 1)} data-tip="Previous move">
           ‹
@@ -74,10 +122,10 @@ export function PanelApp() {
         ) : null}
         <button
           className="icon-btn size-btn"
-          onClick={() => void window.api.invoke('settings:set', { panelSize: nextSize })}
-          data-tip={`Size: ${SIZE_LABEL[size]}`}
+          onClick={() => void window.api.invoke('settings:set', { panelSize: nextSize, panelWidth: 0 })}
+          data-tip={custom ? `Width: ${width}. Drag an edge to change it, or click for ${SIZE_LABEL[nextSize]}` : `Size: ${SIZE_LABEL[size]}. Drag an edge for any width`}
         >
-          {size === 'small' ? 'S' : size === 'medium' ? 'M' : 'L'}
+          {custom ? '↔' : size === 'small' ? 'S' : size === 'medium' ? 'M' : 'L'}
         </button>
         <button className="icon-btn" onClick={() => setExpanded((e) => !e)} data-tip={expanded ? 'Collapse' : 'Expand'}>
           {expanded ? '–' : '+'}

@@ -164,6 +164,41 @@ describe('GameTracker', () => {
   })
 })
 
+describe('GameTracker with squares hidden by our own windows', () => {
+  /** Hides the top rank from file c across, like our bar lying over the board. */
+  const hideTop = (p: string) => p.slice(0, 2) + '??????' + p.slice(8)
+
+  it('starts and records moves while part of the top rank is hidden', () => {
+    const t = new GameTracker()
+    expect(feed(t, [hideTop(START_PLACEMENT)])).toEqual([{ type: 'new-game', fen: START_FEN, gap: false }])
+    const ev = feed(t, placements(['e4', 'e5', 'Nf3', 'Nf6', 'Bc4']).map(hideTop))
+    expect(moves(ev)).toEqual(['e4', 'e5', 'Nf3', 'Nf6', 'Bc4'])
+  })
+
+  it('waits when the only change is under the hidden squares', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'O-O']))
+    // 7...Be7 changes only f8 and e7; with f8 hidden the move still shows on e7
+    const after = placements(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'O-O', 'Be7'])
+    expect(moves(feed(t, [hideTop(after[7])]))).toEqual(['Be7'])
+  })
+
+  it('does not guess when hidden squares allow two moves', () => {
+    const t = new GameTracker()
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'O-O']))
+    // Black castles: e8, g8, h8 and f8 are all hidden, so the board can't tell
+    // castling from a king or rook move on the back rank
+    const castled = placements(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'O-O', 'Be7', 'd3', 'O-O'])
+    feed(t, [hideTop(castled[7]), hideTop(castled[8])])
+    expect(t.ply).toBe(9)
+    expect(moves(feed(t, [hideTop(castled[9])], 6))).toEqual([])
+    // once the bar moves away, the move is found
+    expect(moves(feed(t, [castled[9]]))).toEqual(['O-O'])
+  })
+})
+
 describe('fenFromPlacement', () => {
   it('fills castling rights from the piece placement', () => {
     expect(fenFromPlacement(START_PLACEMENT, 'w')).toBe(START_FEN)

@@ -11,7 +11,12 @@ const PIECES = 'PNBRQKpnbrqk'
 export interface SquareFeature {
   /** 1 where the pixel differs from the square's background. */
   mask: Uint8Array
+  /** 1 where the pixel can be seen; 0 where one of our own windows covers it. */
+  valid: Uint8Array
+  /** Share of the square's pixels that can be seen. */
+  validShare: number
   rgb: Uint8Array
+  /** Foreground share of the visible pixels. */
   fgShare: number
   /** Average brightness of foreground pixels. */
   fgLuma: number
@@ -30,7 +35,7 @@ export interface Templates {
 }
 
 export interface Reading {
-  /** 64 chars in screen order (row 0 = top of the screen), '.' for empty. */
+  /** 64 chars in screen order (row 0 = top of the screen), '.' for empty, '?' where our own window hides the square. */
   screen: string
   /** Lowest per-square confidence, 0-1. */
   confidence: number
@@ -60,15 +65,23 @@ function dist3(a: ArrayLike<number>, b: ArrayLike<number>, ai = 0, bi = 0): numb
 
 type RGB = [number, number, number]
 
-function cornerPatches(img: Img, sx: number, sy: number): RGB[] {
+function patchHidden(hidden: Uint8Array | undefined, width: number, x0: number, y0: number, s: number): boolean {
+  if (!hidden) return false
+  for (let y = y0; y < y0 + s; y++) for (let x = x0; x < x0 + s; x++) if (hidden[y * width + x]) return true
+  return false
+}
+
+/** Corner patches of a square, leaving out any our own windows cover. */
+function cornerPatches(img: Img, sx: number, sy: number, hidden?: Uint8Array): RGB[] {
   const o = 3
   const s = 4
-  return [
-    patchMean(img, sx + o, sy + o, s),
-    patchMean(img, sx + SQ - o - s, sy + o, s),
-    patchMean(img, sx + o, sy + SQ - o - s, s),
-    patchMean(img, sx + SQ - o - s, sy + SQ - o - s, s)
+  const at: [number, number][] = [
+    [sx + o, sy + o],
+    [sx + SQ - o - s, sy + o],
+    [sx + o, sy + SQ - o - s],
+    [sx + SQ - o - s, sy + SQ - o - s]
   ]
+  return at.filter(([x, y]) => !patchHidden(hidden, img.width, x, y, s)).map(([x, y]) => patchMean(img, x, y, s))
 }
 
 function medianRgb(cs: RGB[]): RGB {
@@ -84,7 +97,8 @@ function medianRgb(cs: RGB[]): RGB {
  * cover up to two corners (in the opposite square colour), so patches are grouped
  * and the group least like the opposite colour wins ties.
  */
-function background(patches: RGB[], opposite: RGB): RGB {
+function background(patches: RGB[], opposite: RGB, own: RGB): RGB {
+  if (!patches.length) return own
   const groups: RGB[][] = []
   for (const p of patches) {
     const g = groups.find((gr) => dist3(gr[0], p) <= 30)
@@ -95,17 +109,23 @@ function background(patches: RGB[], opposite: RGB): RGB {
   return medianRgb(groups[0])
 }
 
-function readSquare(board: Img, row: number, col: number, bg: RGB): SquareFeature {
+function readSquare(board: Img, row: number, col: number, bg: RGB, hidden?: Uint8Array): SquareFeature {
   const sx = col * SQ
   const sy = row * SQ
   const mask = new Uint8Array(CELLS * CELLS)
+  const valid = new Uint8Array(CELLS * CELLS)
   const rgb = new Uint8Array(CELLS * CELLS * 3)
   let fg = 0
+  let seen = 0
   let luma = 0
   for (let y = 0; y < CELLS; y++) {
     for (let x = 0; x < CELLS; x++) {
-      const i = ((sy + INSET + y) * board.width + sx + INSET + x) * 4
+      const p = (sy + INSET + y) * board.width + sx + INSET + x
+      const i = p * 4
       const k = y * CELLS + x
+      if (hidden?.[p]) continue
+      valid[k] = 1
+      seen++
       rgb[k * 3] = board.data[i]
       rgb[k * 3 + 1] = board.data[i + 1]
       rgb[k * 3 + 2] = board.data[i + 2]
@@ -116,24 +136,47 @@ function readSquare(board: Img, row: number, col: number, bg: RGB): SquareFeatur
       }
     }
   }
-  return { mask, rgb, fgShare: fg / mask.length, fgLuma: fg ? luma / fg : 0 }
+  return { mask, valid, validShare: seen / mask.length, rgb, fgShare: seen ? fg / seen : 0, fgLuma: fg ? luma / fg : 0 }
 }
 
-/** Reads all 64 squares of a normalised board image (8·SQ pixels wide), in screen order. */
-export function boardFeatures(board: Img): SquareFeature[] {
-  const patches: RGB[][] = []
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) patches.push(cornerPatches(board, c * SQ, r * SQ))
-  // The two board colours, from squares of each parity (screen top-left is always light).
-  const parity = [0, 1].map((par) =>
-    medianRgb(patches.filter((_, i) => ((i >> 3) + (i & 7)) % 2 === par).map((ps) => medianRgb(ps)))
+/** The two square colours (screen top-left first), from the corner patches. */
+function parityColors(patches: RGB[][]): RGB[] {
+  return [0, 1].map((par) =>
+    medianRgb(patches.filter((ps, i) => ps.length && ((i >> 3) + (i & 7)) % 2 === par).map((ps) => medianRgb(ps)))
   )
+}
+
+/** The two square colours of a normalised board image, for checking it's still the same board. */
+export function boardColors(board: Img, hidden?: Uint8Array): RGB[] {
+  const patches: RGB[][] = []
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) patches.push(cornerPatches(board, c * SQ, r * SQ, hidden))
+  return parityColors(patches)
+}
+
+/** True if two boards' square colours match. */
+export function sameColors(a: RGB[], b: RGB[]): boolean {
+  return dist3(a[0], b[0]) < 45 && dist3(a[1], b[1]) < 45 && dist3(a[0], a[1]) > 40
+}
+
+/**
+ * Reads all 64 squares of a normalised board image (8·SQ pixels wide), in screen
+ * order. `hidden` (one byte per pixel) marks pixels covered by our own windows.
+ */
+export function boardFeatures(board: Img, hidden?: Uint8Array): SquareFeature[] {
+  const patches: RGB[][] = []
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) patches.push(cornerPatches(board, c * SQ, r * SQ, hidden))
+  // The two board colours, from squares of each parity (screen top-left is always light).
+  const parity = parityColors(patches)
   const out: SquareFeature[] = []
   for (let i = 0; i < 64; i++) {
     const par = ((i >> 3) + (i & 7)) % 2
-    out.push(readSquare(board, i >> 3, i & 7, background(patches[i], parity[1 - par])))
+    out.push(readSquare(board, i >> 3, i & 7, background(patches[i], parity[1 - par], parity[par]), hidden))
   }
   return out
 }
+
+/** Squares with less than this share visible are not read at all. */
+const MIN_VISIBLE = 0.6
 
 const EMPTY_MAX = 0.04
 const OCCUPIED_MIN = 0.08
@@ -145,6 +188,7 @@ const OCCUPIED_MIN = 0.08
 export function looksLikeStart(features: SquareFeature[]): boolean {
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
+      if (features[r * 8 + c].validShare < MIN_VISIBLE) continue
       const f = features[r * 8 + c].fgShare
       if (r <= 1 || r >= 6) {
         if (f < OCCUPIED_MIN) return false
@@ -158,8 +202,16 @@ export function looksLikeStart(features: SquareFeature[]): boolean {
 export function bottomColor(features: SquareFeature[]): 'w' | 'b' {
   const avg = (rows: number[]) => {
     let s = 0
-    for (const r of rows) for (let c = 0; c < 8; c++) s += features[r * 8 + c].fgLuma
-    return s / (rows.length * 8)
+    let n = 0
+    for (const r of rows) {
+      for (let c = 0; c < 8; c++) {
+        const f = features[r * 8 + c]
+        if (f.validShare < MIN_VISIBLE) continue
+        s += f.fgLuma
+        n++
+      }
+    }
+    return n ? s / n : 0
   }
   return avg([6, 7]) >= avg([0, 1]) ? 'w' : 'b'
 }
@@ -189,13 +241,19 @@ export function learnTemplates(features: SquareFeature[], bottom: 'w' | 'b'): Te
     }
   }
   const pieces: Template[] = []
+  // share of each piece's pixels the samples could see, on average
+  const seenShare = new Map<string, number>()
   for (const piece of PIECES) {
     const samples = groups.get(piece) ?? []
     const prob = new Float32Array(CELLS * CELLS)
     const rgb = new Float32Array(CELLS * CELLS * 3)
     const count = new Float32Array(CELLS * CELLS)
+    // how many samples could see each pixel
+    const seen = new Float32Array(CELLS * CELLS)
     for (const s of samples) {
       for (let k = 0; k < prob.length; k++) {
+        if (!s.valid[k]) continue
+        seen[k] += 1
         if (!s.mask[k]) continue
         prob[k] += 1
         count[k] += 1
@@ -210,23 +268,64 @@ export function learnTemplates(features: SquareFeature[], bottom: 'w' | 'b'): Te
         rgb[k * 3 + 1] /= count[k]
         rgb[k * 3 + 2] /= count[k]
       }
-      prob[k] /= Math.max(1, samples.length)
+      prob[k] /= Math.max(1, seen[k])
     }
     pieces.push({ piece, prob, rgb })
+    seenShare.set(piece, seen.reduce((a, b) => a + b, 0) / seen.length / Math.max(1, samples.length))
+  }
+  // A piece our own window hid during the whole start position has nothing to
+  // learn from. Borrow the shape of the same piece in the other colour, and
+  // recolour it the way the two colours' pawns differ (fill to fill, outline to
+  // outline).
+  for (const t of pieces) {
+    if ((seenShare.get(t.piece) ?? 0) >= 0.5) continue
+    const white = t.piece === t.piece.toUpperCase()
+    const twin = pieces.find((x) => x.piece === swapCase(t.piece))
+    const pawn = pieces.find((x) => x.piece === (white ? 'P' : 'p'))
+    const twinPawn = pieces.find((x) => x.piece === (white ? 'p' : 'P'))
+    if (!twin || !pawn || !twinPawn) continue
+    if ((seenShare.get(twin.piece) ?? 0) < 0.5 || (seenShare.get(pawn.piece) ?? 0) < 0.5 || (seenShare.get(twinPawn.piece) ?? 0) < 0.5) continue
+    const pairs: [number, number][] = []
+    for (let k = 0; k < pawn.prob.length; k++) if (pawn.prob[k] >= 0.5 && twinPawn.prob[k] >= 0.5) pairs.push([k, k])
+    if (!pairs.length) continue
+    t.prob.set(twin.prob)
+    for (let k = 0; k < t.prob.length; k++) {
+      // the twin pawn pixel closest in colour stands in for this one
+      let bestK = pairs[0][0]
+      let bestD = Infinity
+      for (const [pk] of pairs) {
+        const d = dist3(twin.rgb, twinPawn.rgb, k * 3, pk * 3)
+        if (d < bestD) {
+          bestD = d
+          bestK = pk
+        }
+      }
+      t.rgb[k * 3] = pawn.rgb[bestK * 3]
+      t.rgb[k * 3 + 1] = pawn.rgb[bestK * 3 + 1]
+      t.rgb[k * 3 + 2] = pawn.rgb[bestK * 3 + 2]
+    }
   }
   return { version: 1, pieces }
 }
 
+function swapCase(p: string): string {
+  return p === p.toUpperCase() ? p.toLowerCase() : p.toUpperCase()
+}
+
+
 export function cost(f: SquareFeature, t: Template): number {
   let total = 0
+  let n = 0
   for (let k = 0; k < f.mask.length; k++) {
+    if (!f.valid[k]) continue
+    n++
     const p = t.prob[k]
     if (f.mask[k]) {
       const cd = Math.min(1, dist3(f.rgb, t.rgb, k * 3, k * 3) / 160)
       total += 1 - p + p * cd
     } else total += p
   }
-  return total / f.mask.length
+  return n ? total / n : 1
 }
 
 /** Classifies every square. `screen` is in screen order; use `toPlacement` to orient it. */
@@ -235,6 +334,10 @@ export function readBoard(features: SquareFeature[], templates: Templates): Read
   let confidence = 1
   let weakest = 0
   features.forEach((f, idx) => {
+    if (f.validShare < MIN_VISIBLE) {
+      screen += '?'
+      return
+    }
     if (f.fgShare < EMPTY_MAX) {
       screen += '.'
       const c = 1 - f.fgShare / EMPTY_MAX / 2

@@ -1,6 +1,6 @@
 import { BrowserWindow, powerMonitor, screen, type BrowserWindowConstructorOptions } from 'electron'
 import { preloadPath, rendererUrl } from './paths'
-import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, PANEL_WIDTHS, computeLayout, defaultBarPosition } from '../shared/layout'
+import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MAX_WIDTH, PANEL_MIN_HEIGHT, PANEL_MIN_WIDTH, PANEL_WIDTH, barOffBoard, computeLayout, defaultBarPosition, panelWidthOf } from '../shared/layout'
 import { activeMode } from '../shared/modes'
 import type { EventChannel, EventMap } from '../shared/ipc'
 import type { BoardLocation, Settings } from '../shared/types'
@@ -119,6 +119,8 @@ export class WindowManager {
   private panelExpanded = true
   private panelShown = false
   private draggingPanel = false
+  /** Width while the user drags a panel edge; saved to settings when they let go. */
+  private resizeWidth: number | null = null
   /** Last position we gave the panel, to tell our own moves from the user's. */
   private lastPanelPos: { x: number; y: number } | null = null
   private panelHeight = PANEL_MIN_HEIGHT
@@ -284,6 +286,25 @@ export class WindowManager {
     return !this.hidden
   }
 
+  /**
+   * Drag on one of the panel's side edges. The other edge stays put when the user
+   * has placed the panel; next to the board, the layout keeps it beside the board.
+   */
+  resizePanel(width: number, edge: 'left' | 'right', done: boolean): void {
+    const w = Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, Number(width) || PANEL_WIDTH)))
+    const saved = this.settings.getPanelPosition()
+    if (saved && !this.panel.isDestroyed()) {
+      const b = this.panel.getBounds()
+      const x = edge === 'left' ? b.x + b.width - w : b.x
+      this.lastPanelPos = { x, y: b.y }
+      this.panel.setBounds({ x, y: b.y, width: w, height: b.height })
+      if (done && x !== saved.x) this.settings.setPanelPosition({ x, y: b.y })
+    }
+    this.resizeWidth = done ? null : w
+    if (done) this.settings.set({ panelWidth: w })
+    else if (!saved) this.place()
+  }
+
   /** Forgets the dragged position so the panel sits next to the board again. */
   resetPanel(): void {
     this.settings.setPanelPosition(undefined)
@@ -315,13 +336,17 @@ export class WindowManager {
     if (this.board) {
       display =
         screen.getAllDisplays().find((d) => d.id === this.board?.displayId) ?? screen.getDisplayMatching(this.board.rect)
-      const layout = computeLayout(this.board.rect, display.workArea, s.panelSide, PANEL_WIDTHS[s.panelSize] ?? PANEL_WIDTH)
+      const layout = computeLayout(this.board.rect, display.workArea, s.panelSide, this.resizeWidth ?? panelWidthOf(s))
       this.overlay.setBounds(layout.overlay)
       if (layout.evalSide !== this.evalSide) {
         this.evalSide = layout.evalSide
         this.overlay.webContents.send('overlay:layout', { evalSide: layout.evalSide })
       }
       reveal(this.overlay)
+      // the bar must not cover the board: pieces under it can't be read
+      const bar = this.bar.getBounds()
+      const off = barOffBoard({ ...bar, height: BAR_SIZE.height }, this.board.rect, display.workArea)
+      if (off) this.bar.setPosition(off.x, off.y)
       auto = { x: layout.panel.x, y: layout.panel.y }
       this.panelHeight = layout.panel.height
       this.panelShown = true
@@ -336,7 +361,7 @@ export class WindowManager {
     if (this.draggingPanel) return
     const saved = this.settings.getPanelPosition()
     const height = this.panelExpanded ? this.panelHeight : 44
-    const width = PANEL_WIDTHS[s.panelSize] ?? PANEL_WIDTH
+    const width = this.resizeWidth ?? panelWidthOf(s)
     let pos = saved ?? auto ?? this.lastPanelPos ?? { x: display.workArea.x + display.workArea.width - width - 16, y: display.workArea.y + 80 }
     pos = clampToDisplays(pos, width, height)
     this.lastPanelPos = pos

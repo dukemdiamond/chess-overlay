@@ -58,6 +58,7 @@ export function defaultSettings(cpuCount: number): Settings {
     modeId: 'all',
     customModes: [],
     panelSize: 'medium',
+    panelWidth: 0,
     launchAtLogin: false,
     openReviewAfterMate: true,
     askEffort: 'low',

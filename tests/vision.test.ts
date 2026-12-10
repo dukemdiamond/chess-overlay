@@ -129,3 +129,92 @@ describe('real render', () => {
     expect(toPlacement(r.screen, 'w')).toBe(placementFromFen('rn2kb1r/pp2qppp/2p2n2/4p1B1/2B1P3/1QN5/PPP2PPP/R3K2R b KQkq - 1 9'))
   })
 })
+
+/** Paints a solid box over part of a frame, like our own bar lying across the board. */
+function cover(img: ReturnType<typeof synthFrame>, x: number, y: number, w: number, h: number, c = [43, 43, 47]): void {
+  for (let yy = Math.max(0, Math.floor(y)); yy < Math.min(img.height, y + h); yy++) {
+    for (let xx = Math.max(0, Math.floor(x)); xx < Math.min(img.width, x + w); xx++) {
+      const i = (yy * img.width + xx) * 4
+      img.data[i] = c[0]
+      img.data[i + 1] = c[1]
+      img.data[i + 2] = c[2]
+    }
+  }
+}
+
+/** Blends white over a square's border, like the hover outline chess.com draws while dragging. */
+function outline(img: ReturnType<typeof synthFrame>, x: number, y: number, s: number): void {
+  const w = s * 0.05
+  const blend = (x0: number, y0: number, ww: number, hh: number) => {
+    for (let yy = Math.floor(y0); yy < y0 + hh; yy++) {
+      for (let xx = Math.floor(x0); xx < x0 + ww; xx++) {
+        const i = (yy * img.width + xx) * 4
+        for (let k = 0; k < 3; k++) img.data[i + k] = img.data[i + k] * 0.35 + 255 * 0.65
+      }
+    }
+  }
+  blend(x, y, s, w)
+  blend(x, y + s - w, s, w)
+  blend(x, y, w, s)
+  blend(x + s - w, y, w, s)
+}
+
+describe('board partly covered', () => {
+  const board = { x: 300, y: 160, size: 640 }
+  const s = board.size / 8
+
+  it('finds the board when a bar covers the top of most files', () => {
+    for (const depth of [0.3, 1.3]) {
+      const frame = synthFrame({ board, fen: MID, seed: 11 })
+      cover(frame, board.x + s * 1.2, board.y - 60, s * 6.4, 60 + s * depth)
+      const found = findBoard(frame)!
+      expect(found).not.toBeNull()
+      expect(Math.abs(found.x - board.x)).toBeLessThan(1.5)
+      expect(Math.abs(found.y - board.y)).toBeLessThan(1.5)
+      expect(Math.abs(found.size - board.size)).toBeLessThan(2)
+    }
+  })
+
+  it('finds the board with a hover outline on one square', () => {
+    const frame = synthFrame({ board, fen: MID, seed: 12 })
+    outline(frame, board.x + 3 * s, board.y + 4 * s, s)
+    const found = findBoard(frame)!
+    expect(found).not.toBeNull()
+    expect(Math.abs(found.x - board.x)).toBeLessThan(1.5)
+    expect(Math.abs(found.y - board.y)).toBeLessThan(1.5)
+  })
+
+  it('leaves hidden squares unread and reads the rest', () => {
+    const B = SQ * 8
+    const t = learnTemplates(readFrame(synthFrame({ board, seed: 2 })), 'w')
+    const frame = synthFrame({ board, fen: MID, seed: 13 })
+    // our bar lies over the top rank from the c-file across
+    cover(frame, board.x + s * 2, board.y - 40, s * 6, 40 + s * 0.8)
+    const hidden = new Uint8Array(B * B)
+    for (let y = 0; y < SQ * 0.8; y++) hidden.fill(1, y * B + SQ * 2, y * B + B)
+    const feats = boardFeatures(cropResample(frame, board.x, board.y, board.size, B), hidden)
+    const r = readBoard(feats, t)
+    const want = placementFromFen(MID)
+    expect(r.screen.slice(0, 2)).toBe(want.slice(0, 2))
+    expect(r.screen.slice(2, 8)).toBe('??????')
+    expect(r.screen.slice(8)).toBe(want.slice(8))
+  })
+
+  it('learns pieces it could not see at the start from the other colour', () => {
+    const B = SQ * 8
+    const frame = synthFrame({ board, seed: 2 })
+    // the whole black back rank is under our bar at the start
+    const hidden = new Uint8Array(B * B)
+    hidden.fill(1, 0, SQ * B)
+    const t = learnTemplates(boardFeatures(cropResample(frame, board.x, board.y, board.size, B), hidden), 'w')
+    // later the bar has moved and the black pieces are in view
+    const r = readBoard(readFrame(synthFrame({ board, fen: MID, seed: 14 })), t)
+    const got = toPlacement(r.screen, 'w')
+    const want = placementFromFen(MID)
+    // borrowed shapes are close but not exact: this glyph set's bishop and pawn are
+    // nearly the same, so allow one square, but every knight and the queen must read
+    const wrong = [...want].filter((c, i) => got[i] !== c).length
+    expect(wrong).toBeLessThanOrEqual(1)
+    for (let i = 0; i < 64; i++) if ('nq'.includes(want[i])) expect(got[i]).toBe(want[i])
+  })
+})
