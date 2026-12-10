@@ -17,6 +17,8 @@ export interface GradeInput {
   isSacrifice: boolean
   isRecapture: boolean
   legalMoveCount: number
+  /** The move checkmates. */
+  deliversMate?: boolean
   /** Win% the opponent lost with their previous move. */
   prevOpponentLoss?: number
   /** Mover's win% before the opponent's previous move. */
@@ -39,7 +41,7 @@ export function gradeMove(input: GradeInput): GradeResult {
   const result = (grade: Grade): GradeResult => ({ grade, loss, accuracy, winBefore, winAfter })
   const g = GRADING
 
-  if (input.legalMoveCount === 1) return result('best')
+  if (input.legalMoveCount === 1 || input.deliversMate) return result('best')
   if (input.isBook && loss < g.bookMaxLoss) return result('book')
 
   if (input.playedIsTop || loss < g.excellent) {
