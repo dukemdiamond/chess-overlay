@@ -16,8 +16,11 @@ import { judgeRetry, nextMatching, type RetryVerdict } from '@shared/retry'
 import { BoardControls, EngineLines, ReviewSplash, ReviewStrip } from './ReviewParts'
 import { PawnSpinner } from '../ui/PawnSpinner'
 import { formatLine, uciToMove } from '@shared/board'
-import type { Analysis, GameDetail, GameSummary, Grade, ReviewProgress } from '@shared/types'
+import type { Analysis, Color, GameDetail, GameSummary, Grade, ReviewProgress } from '@shared/types'
 import { useDragWidth } from './useDragWidth'
+import { RookMark } from './RookMark'
+import { GAME_RATING_MIN_MOVES, gameRating } from '@shared/gameRating'
+import { useSettings } from '../ui/useLive'
 import './analyzer.css'
 
 const SUMMARY_GRADES: Grade[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']
@@ -30,15 +33,46 @@ function fmtAcc(a: number | null): string {
   return a === null ? '-' : a.toFixed(1)
 }
 
-function players(g: GameSummary): string {
-  const w = g.white ?? (g.playerColor === 'w' ? 'You' : 'Opponent')
-  const b = g.black ?? (g.playerColor === 'b' ? 'You' : 'Opponent')
-  return `${w} vs ${b}`
+interface Side {
+  name: string
+  elo: number | null
+}
+
+/**
+ * Who played each side. Names come from the game (PGN headers, or chess.com
+ * once a live game is matched there). Without them, a live game shows the
+ * linked chess.com username, or "You", for the player and "Opponent" for the other.
+ */
+function sides(g: GameSummary, me: string): Record<Color, Side> {
+  const fallback = (c: Color): string => {
+    if (g.source === 'pgn-import') return c === 'w' ? 'White' : 'Black'
+    return c === g.playerColor ? me || 'You' : 'Opponent'
+  }
+  return {
+    w: { name: g.white ?? fallback('w'), elo: g.whiteElo },
+    b: { name: g.black ?? fallback('b'), elo: g.blackElo }
+  }
+}
+
+function players(g: GameSummary, me: string): string {
+  const s = sides(g, me)
+  return `${s.w.name} vs ${s.b.name}`
+}
+
+function PlayerName({ side }: { side: Side }) {
+  return (
+    <span className="az-player">
+      {side.name}
+      {side.elo ? <span className="az-player-elo">{side.elo}</span> : null}
+    </span>
+  )
 }
 
 export function AnalyzerApp() {
   const listCol = useDragWidth('rooky.analyzer.listWidth', 290, 220, 480, 'right')
   const infoCol = useDragWidth('rooky.analyzer.infoWidth', 360, 280, 620, 'left')
+  const settings = useSettings()
+  const me = settings?.chesscomUsername ?? ''
   const [games, setGames] = useState<GameSummary[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [game, setGame] = useState<GameDetail | null>(null)
@@ -119,6 +153,13 @@ export function AnalyzerApp() {
     })
     return off
   }, [selectedId, loadGame])
+
+  // A finished live game without names: look it up in the linked chess.com account.
+  // Main does this once per game; the list refreshes through games:changed when it finds them.
+  const needsNames = Boolean(me && game && game.source === 'screen' && game.endedAt !== null && !(game.white && game.black))
+  useEffect(() => {
+    if (needsNames && game) void window.api.invoke('games:findPlayers', game.id).catch(() => undefined)
+  }, [needsNames, game?.id])
 
   const moves = game?.moves ?? []
   const current = ply >= 0 ? moves[ply] : null
@@ -304,6 +345,10 @@ export function AnalyzerApp() {
       />
       <aside className="az-side">
         <nav className="az-nav drag">
+          <div className="az-brand" aria-label="Rooky">
+            <RookMark size={17} className="az-brand-mark" />
+            <span className="az-brand-name">Rooky</span>
+          </div>
           <button
             className="az-back no-drag"
             onClick={() => void window.api.invoke('window:closeAnalyzer')}
@@ -350,7 +395,7 @@ export function AnalyzerApp() {
             >
               <div className="az-item-top">
                 <span className={`dot ${g.playerColor === 'w' ? 'white' : 'black'}`} />
-                <span className="az-item-name">{players(g)}</span>
+                <span className="az-item-name">{players(g, me)}</span>
                 <span className={`az-item-result ${outcome(g).tone}`}>{outcome(g).text}</span>
               </div>
               <div className="az-item-sub">
@@ -389,16 +434,34 @@ export function AnalyzerApp() {
             onOpenSettings={() => setView('settings')}
           />
         ) : !game ? (
-          <div className="az-placeholder drag">Select a game.</div>
+          <div className="az-placeholder az-blank drag">
+            <RookMark size={44} className="az-blank-mark" faceColor="var(--bg)" />
+            {games.length ? (
+              <span>Select a game.</span>
+            ) : (
+              <>
+                <strong>No games yet</strong>
+                <span>Play a game with the overlay running, or import a PGN.</span>
+              </>
+            )}
+          </div>
         ) : (
           <>
             <header className="az-top drag">
               <div>
                 <div className="az-game-title">
-                  {players(game)} <span className={`az-outcome ${outcome(game).tone}`}>{outcome(game).text}</span>
+                  <PlayerName side={sides(game, me).w} />
+                  <span className="az-vs">vs</span>
+                  <PlayerName side={sides(game, me).b} />
+                  <span className={`az-outcome ${outcome(game).tone}`}>{outcome(game).text}</span>
                 </div>
                 <div className="muted small az-meta">
                   <span>{fmtDate(game.startedAt)}</span>
+                  {game.url ? (
+                    <button className="az-link no-drag" onClick={() => void window.api.invoke('window:openUrl', game.url!)}>
+                      Open on chess.com
+                    </button>
+                  ) : null}
                   {game.openingName ? <span>{game.openingName}</span> : null}
                   {game.hasGaps ? <span>Some moves were missed while watching</span> : null}
                 </div>
@@ -474,16 +537,7 @@ export function AnalyzerApp() {
 
               <section className="az-sidecol">
                 <div className="az-summary">
-                  <div className="acc">
-                    <div>
-                      <span className="acc-num">{fmtAcc(game.accuracyWhite)}</span>
-                      <span className="muted small">White accuracy</span>
-                    </div>
-                    <div>
-                      <span className="acc-num">{fmtAcc(game.accuracyBlack)}</span>
-                      <span className="muted small">Black accuracy</span>
-                    </div>
-                  </div>
+                  <SummaryHead game={game} players={sides(game, me)} />
                   <table className="counts">
                     <tbody>
                       {SUMMARY_GRADES.map((gr) => {
@@ -577,6 +631,52 @@ export function AnalyzerApp() {
             if (ids[0]) setSelectedId(ids[0])
           }}
         />
+      ) : null}
+    </div>
+  )
+}
+
+/** Players, accuracy and game rating for both sides, laid out like the grade counts under it. */
+function SummaryHead({ game, players }: { game: GameDetail; players: Record<Color, Side> }) {
+  // book moves are free accuracy, so only moves out of the opening count toward the minimum
+  const plies = { w: 0, b: 0 }
+  for (const m of game.moves) if (m.grade !== 'book') plies[m.color]++
+  const rating = {
+    w: gameRating(game.accuracyWhite, plies.w),
+    b: gameRating(game.accuracyBlack, plies.b)
+  }
+  const reviewed = game.accuracyWhite !== null || game.accuracyBlack !== null
+  return (
+    <div className="az-sum">
+      <div className="az-sum-player">
+        <span className="dot white" />
+        <span className="az-sum-name">{players.w.name}</span>
+      </div>
+      <span />
+      <div className="az-sum-player right">
+        <span className="az-sum-name">{players.b.name}</span>
+        <span className="dot black" />
+      </div>
+
+      <span className="acc-num">{fmtAcc(game.accuracyWhite)}</span>
+      <span className="az-sum-label">Accuracy</span>
+      <span className="acc-num right">{fmtAcc(game.accuracyBlack)}</span>
+
+      <span className="az-sum-rating">{rating.w ?? '-'}</span>
+      <span
+        className="az-sum-label"
+        data-tip="A rough rating for how well each side played this game, worked out from its accuracy"
+      >
+        Game rating
+      </span>
+      <span className="az-sum-rating right">{rating.b ?? '-'}</span>
+
+      {reviewed ? (
+        <span className="az-sum-note">
+          {rating.w === null || rating.b === null
+            ? `Estimated from accuracy. Needs ${GAME_RATING_MIN_MOVES} moves per side after the opening.`
+            : 'Estimated from accuracy. Not an official rating.'}
+        </span>
       ) : null}
     </div>
   )

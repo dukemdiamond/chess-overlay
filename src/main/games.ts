@@ -52,6 +52,8 @@ export class GameService {
       const started = opts.startedAt ?? (date && !date.includes('?') ? Date.parse(date) + i : NaN)
       const white = g.headers['White'] && g.headers['White'] !== '?' ? g.headers['White'] : null
       const black = g.headers['Black'] && g.headers['Black'] !== '?' ? g.headers['Black'] : null
+      const elo = (v: string | undefined): number | null => (v && /^\d{1,4}$/.test(v) && Number(v) > 0 ? Number(v) : null)
+      const link = g.headers['Link'] ?? g.headers['Site']
       const id = this.repo.createGame({
         startedAt: Number.isFinite(started) ? started : Date.now() - i,
         source: opts.source ?? 'pgn-import',
@@ -59,6 +61,10 @@ export class GameService {
         initialFen: g.initialFen,
         white,
         black,
+        whiteElo: elo(g.headers['WhiteElo']),
+        blackElo: elo(g.headers['BlackElo']),
+        // only chess.com pages: the Analyzer opens this link with window:openUrl
+        url: link && /^https:\/\/(www\.)?chess\.com\/game\//.test(link) ? link : null,
         externalId: parsed.length === 1 ? (opts.externalId ?? null) : null
       })
       this.repo.updateGame(id, { result: g.result, endedAt: Date.now() })

@@ -1,12 +1,16 @@
 import {
+  matchRecordedGame,
   parseArchive,
   parseProfile,
   ratingSeries,
+  resultOf,
   validUsername,
   type ChessComGame,
   type ChessComHistory,
   type ChessComOverview
 } from '../shared/chesscom'
+import { buildPgn } from '../shared/pgn'
+import type { Repo } from './db/repo'
 
 const BASE = 'https://api.chess.com/pub/player'
 /** chess.com asks API clients to identify themselves. No personal details go in here. */
@@ -25,9 +29,10 @@ export class ChessComClient {
 
   constructor(private fetchFn: Fetch = fetch as unknown as Fetch) {}
 
-  private get(url: string, final = false): Promise<unknown> {
+  /** `fresh` skips a cached answer that may be out of date. */
+  private get(url: string, final = false, fresh = false): Promise<unknown> {
     const hit = this.cache.get(url)
-    if (hit && (hit.final || Date.now() - hit.at < FRESH_MS)) return Promise.resolve(hit.data)
+    if (hit && (hit.final || (!fresh && Date.now() - hit.at < FRESH_MS))) return Promise.resolve(hit.data)
     const run = this.queue.then(async () => {
       let res
       try {
@@ -60,11 +65,25 @@ export class ChessComClient {
     return parseProfile(profile, stats)
   }
 
+  /**
+   * Games from the monthly archive holding `at` (UTC). With `fresh`, the
+   * current month is fetched again even if a recent copy is cached.
+   */
+  async month(username: string, at: number, fresh = false): Promise<ChessComGame[]> {
+    const u = this.user(username)
+    const d = new Date(at)
+    const ym = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+    // a month is final a day after it ends, once late games have had time to show up
+    const final = Date.now() > Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 2)
+    return parseArchive(await this.get(`${BASE}/${u}/games/${ym}`, final, fresh && !final), u)
+  }
+
   /** Games from the last `months` monthly archives, newest first, plus rating history. */
   async history(username: string, months = 6): Promise<ChessComHistory> {
     const u = this.user(username)
     const index = (await this.get(`${BASE}/${u}/games/archives`)) as { archives?: string[] }
-    const urls = (index.archives ?? []).slice(-Math.max(1, months))
+    const all = index.archives ?? []
+    const urls = all.slice(-Math.max(1, months))
     const now = new Date()
     const thisMonth = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`
     const games: ChessComGame[] = []
@@ -78,7 +97,96 @@ export class ChessComClient {
     return {
       games,
       series: ratingSeries(games),
-      since: first ? Date.UTC(Number(first[1]), Number(first[2]) - 1, 1) : null
+      since: first ? Date.UTC(Number(first[1]), Number(first[2]) - 1, 1) : null,
+      hasOlder: all.length > urls.length
     }
+  }
+}
+
+/** Waits between lookups after a live game ends: chess.com can take a little while to list it. */
+export const LOOKUP_BACKOFF_MS = [5_000, 10_000, 20_000, 40_000]
+
+/**
+ * Finds live games in the linked account's chess.com archive and copies the
+ * players' names, ratings and the game link onto them.
+ */
+export class PlayerLookup {
+  private busy = new Set<number>()
+
+  constructor(
+    private client: ChessComClient,
+    private repo: Repo,
+    private username: () => string,
+    private notify: () => void,
+    private wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+  ) {}
+
+  /** Right after a live game ends. Tries again with backoff while the archive catches up. */
+  async afterGame(gameId: number, backoff: number[] = LOOKUP_BACKOFF_MS): Promise<boolean> {
+    if (!this.username() || this.busy.has(gameId)) return false
+    this.busy.add(gameId)
+    try {
+      for (let i = 0; ; i++) {
+        const r = await this.attempt(gameId, true)
+        if (r === 'found' || r === 'gone' || i >= backoff.length) return r === 'found'
+        await this.wait(backoff[i])
+      }
+    } finally {
+      this.busy.delete(gameId)
+    }
+  }
+
+  /** For a live game opened in the Analyzer: one lookup, only if it never had one. */
+  async ifNeeded(gameId: number): Promise<boolean> {
+    if (!this.username() || this.busy.has(gameId) || this.repo.playersCheckedAt(gameId) !== null) return false
+    const g = this.repo.getGame(gameId)
+    if (!g || g.source !== 'screen' || g.endedAt === null || (g.white && g.black)) return false
+    this.busy.add(gameId)
+    try {
+      return (await this.attempt(gameId, false)) === 'found'
+    } finally {
+      this.busy.delete(gameId)
+    }
+  }
+
+  /** 'none' means the archive was read but had no such game; 'error' means it could not be read. */
+  private async attempt(gameId: number, fresh: boolean): Promise<'found' | 'none' | 'error' | 'gone'> {
+    const g = this.repo.getGame(gameId)
+    if (!g || g.source !== 'screen' || !g.moves.length) return 'gone'
+    const username = this.username()
+    if (!username) return 'gone'
+    const end = g.endedAt ?? g.startedAt
+    let candidates: ChessComGame[]
+    try {
+      candidates = await this.client.month(username, end, fresh)
+      // a game that started late on the last day of a month can end in the next one
+      if (new Date(g.startedAt).getUTCMonth() !== new Date(end).getUTCMonth()) {
+        candidates = [...candidates, ...(await this.client.month(username, g.startedAt, fresh))]
+      }
+    } catch {
+      return 'error'
+    }
+    const match = matchRecordedGame(
+      { initialFen: g.initialFen, ucis: g.moves.map((m) => m.uci), startedAt: g.startedAt, endedAt: g.endedAt },
+      candidates
+    )
+    this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
+    if (!match) return 'none'
+    // the chess.com id lets the Chess.com screen open this game instead of importing it again
+    const taken = this.repo.gamesByExternalId([match.id]).get(match.id)
+    this.repo.updateGame(gameId, {
+      white: match.white.username,
+      black: match.black.username,
+      whiteElo: match.white.rating || null,
+      blackElo: match.black.rating || null,
+      url: match.url || null,
+      playerColor: match.color,
+      ...(taken === undefined || taken === gameId ? { externalId: match.id } : {}),
+      ...(g.result === '*' ? { result: resultOf(match) } : {})
+    })
+    const updated = this.repo.getGame(gameId)
+    if (updated) this.repo.updateGame(gameId, { pgn: buildPgn(updated, false) })
+    this.notify()
+    return 'found'
   }
 }

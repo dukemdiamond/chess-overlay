@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { GradeChip } from './GradeBadge'
 import { MiniLine } from './MiniLine'
 import { CopyButton } from './CopyButton'
@@ -5,6 +6,7 @@ import { SideTag } from './SideTag'
 import { formatScore } from '@shared/winprob'
 import { formatLine } from '@shared/board'
 import { GRADE_COLOR, isBad } from '@shared/grading'
+import { betterMoveReason } from '@shared/explain'
 import type { Color, GradedMove } from '@shared/types'
 
 export interface ExplainParts {
@@ -42,6 +44,12 @@ export function MoveExplain({
     ? { fen: move.fenAfter, uci: move.refutation?.uci ?? [], san: move.refutation?.san ?? [] }
     : { fen: move.fenBefore, uci: [move.uci, ...(move.refutation?.uci ?? [])], san: [move.san, ...(move.refutation?.san ?? [])] }
   const mate = move.san.endsWith('#')
+  // Why the suggested move is better, e.g. "It develops the knight and controls the centre."
+  const capped = eloCap ? move.capped : undefined
+  const why = useMemo(() => {
+    if (capped) return betterMoveReason(move.fenBefore, { san: [capped.san], uci: [capped.uci] })
+    return showBetter ? betterMoveReason(move.fenBefore, best, move.grade) : ''
+  }, [move.fenBefore, move.grade, best, capped, showBetter])
 
   return (
     <div className="move-explain fade-in">
@@ -57,11 +65,13 @@ export function MoveExplain({
         better && move.capped ? (
           <div className="mx-better">
             Better at {move.capped.elo}: <strong>{move.capped.san}</strong>
+            {why ? `. ${why}` : null}
           </div>
         ) : null
       ) : showBetter ? (
         <div className="mx-better">
           Better: <strong>{best.san[0]}</strong>
+          {why ? `. ${why}` : null}
         </div>
       ) : null}
       {showLine && line.uci.length ? (

@@ -63,5 +63,12 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE games ADD COLUMN external_id TEXT;
   CREATE UNIQUE INDEX games_external ON games(user_id, external_id) WHERE external_id IS NOT NULL;
+  `,
+  // 3: player ratings and the game's page (chess.com), and when a live game was last matched to chess.com
+  `
+  ALTER TABLE games ADD COLUMN white_elo INTEGER;
+  ALTER TABLE games ADD COLUMN black_elo INTEGER;
+  ALTER TABLE games ADD COLUMN url TEXT;
+  ALTER TABLE games ADD COLUMN players_checked_at INTEGER;
   `
 ]

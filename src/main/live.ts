@@ -37,6 +37,8 @@ export interface LiveDeps {
     gamesChanged: () => void
     /** A game ended in checkmate and its review is saved. */
     mate?: (gameId: number) => void
+    /** A game with `plies` moves ended and was saved; the bar offers its review. */
+    ended?: (gameId: number, plies: number) => void
   }
 }
 
@@ -198,12 +200,15 @@ export class LiveService {
     this.lastRun = run
     this.unfinished.set(run.id, result)
     // finish after the moves still being graded are saved
-    this.chain = this.chain.then(() => this.finish(run.id, true))
+    const plies = run.ucis.length
+    this.chain = this.chain.then(() => {
+      if (this.finish(run.id, true)) this.deps.emit.ended?.(run.id, plies)
+    })
   }
 
-  /** Marks a game ended and fills in accuracy, opening and PGN. Runs once per game. */
-  private finish(id: number, refine: boolean): void {
-    if (!this.unfinished.has(id)) return
+  /** Marks a game ended and fills in accuracy, opening and PGN. Runs once per game. False if nothing was saved. */
+  private finish(id: number, refine: boolean): boolean {
+    if (!this.unfinished.has(id)) return false
     const result = this.unfinished.get(id)
     this.unfinished.delete(id)
     const { repo, games } = this.deps
@@ -212,13 +217,14 @@ export class LiveService {
       if (this.lastRun?.id === id) this.lastRun = null
       this.deps.emit.gamesChanged()
       this.push()
-      return
+      return false
     }
     repo.updateGame(id, { endedAt: Date.now(), ...(result ? { result } : {}) })
     games.finalize(id, 0)
     if (refine) games.refine(id)
     this.deps.emit.gamesChanged()
     if (this.mated.delete(id)) this.deps.emit.mate?.(id)
+    return true
   }
 
   private onMove(ev: Extract<TrackerEvent, { type: 'move' }>): void {

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
 import { LiveLog } from './livelog'
 import { CappedEngine } from './engine/capped'
-import { ChessComClient } from './chesscom'
+import { ChessComClient, PlayerLookup } from './chesscom'
 import { activeMode, eloCapOf, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
 import { readTactic } from '../shared/tactic'
@@ -157,9 +157,14 @@ app.whenReady().then(() => {
         windows.broadcast('live:move', { gameId, move })
       },
       eval: (fen, score, depth) => windows.broadcast('live:eval', { fen, eval: score, depth }),
-      mate: (gameId) => {
-        log.line('[live] mate', gameId)
-        if (settings.get().openReviewAfterMate) windows.openAnalyzer({ gameId })
+      mate: (gameId) => log.line('[live] mate', gameId),
+      // Offer the review in the bar instead of opening the Analyzer over the board.
+      // Very short games are usually aborts, so they get no offer.
+      ended: (gameId, plies) => {
+        log.line('[live] ended', gameId, plies)
+        // names and ratings from the linked chess.com account, once the game shows up there
+        void players.afterGame(gameId).catch(() => undefined)
+        if (settings.get().openReviewAfterMate && plies >= 6) windows.sendTo('bar', 'bar:review', { gameId })
       },
       board: (b) => {
         windows.setBoard(b)
@@ -365,6 +370,8 @@ app.whenReady().then(() => {
       return games.importPgn(g.pgn, { source: 'chesscom', player: username, externalId: g.id, startedAt: g.endTime })
     })
   )
+  const players = new PlayerLookup(chesscom, repo, () => settings.get().chesscomUsername, notifyGames)
+  handle('games:findPlayers', (id) => players.ifNeeded(id))
   handle('window:openUrl', (url) => {
     // only chess.com pages, opened in the browser
     if (/^https:\/\/(www\.)?chess\.com\//.test(url)) void shell.openExternal(url)
@@ -421,7 +428,7 @@ app.whenReady().then(() => {
   handle('window:resetPanel', () => windows.resetPanel())
   handle('window:closeAnalyzer', () => windows.closeAnalyzer())
   handle('window:resizePanel', (r) => windows.resizePanel(r?.width, r?.edge === 'left' ? 'left' : 'right', Boolean(r?.done)))
-  handle('window:setBarHeight', (h) => windows.setBarHeight(h))
+  handle('window:setBarHeight', (h, w) => windows.setBarHeight(h, w))
   handle('ask:question', (q) => askWhy(q))
 
   app.on('activate', () => windows.openAnalyzer())

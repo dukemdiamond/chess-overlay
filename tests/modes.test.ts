@@ -11,18 +11,49 @@ import {
   renameMode,
   setEloCap,
   setViewOption,
+  showsMove,
   type ModeSettings
 } from '@shared/modes'
 
 const start: ModeSettings = { modeId: 'all', customModes: [] }
 
 describe('modes', () => {
-  it('has All and Learn built in', () => {
-    expect(allModes(start).map((m) => m.name)).toEqual(['All', 'Learn'])
+  it('has All, Learn, White and Black built in', () => {
+    expect(allModes(start).map((m) => m.name)).toEqual(['All', 'Learn', 'White', 'Black'])
     const learn = activeMode({ ...start, modeId: 'learn' }).view
     expect(learn.evalBar).toBe(false)
-    expect(learn.ownMovesOnly).toBe(true)
+    expect(learn.side).toBe('mine')
     expect(learn.better).toBe(true)
+    expect(activeMode({ ...start, modeId: 'white' }).view.side).toBe('white')
+    expect(activeMode({ ...start, modeId: 'black' }).view.side).toBe('black')
+  })
+
+  it('shows moves by side', () => {
+    expect(showsMove({ side: 'both' }, 'b', 'w')).toBe(true)
+    expect(showsMove({ side: 'mine' }, 'w', 'w')).toBe(true)
+    expect(showsMove({ side: 'mine' }, 'b', 'w')).toBe(false)
+    expect(showsMove({ side: 'white' }, 'w', 'b')).toBe(true)
+    expect(showsMove({ side: 'white' }, 'b', 'b')).toBe(false)
+    expect(showsMove({ side: 'black' }, 'b', 'w')).toBe(true)
+    expect(showsMove({ side: 'black' }, 'w', 'w')).toBe(false)
+  })
+
+  it('turns the old "only my moves" switch into the side choice', () => {
+    const [mine, both, kept] = cleanModes([
+      { id: 'a', name: 'A', view: { ownMovesOnly: true } },
+      { id: 'b', name: 'B', view: { ownMovesOnly: false } },
+      { id: 'c', name: 'C', view: { side: 'black', ownMovesOnly: true } }
+    ])
+    expect(mine.view.side).toBe('mine')
+    expect(both.view.side).toBe('both')
+    expect(kept.view.side).toBe('black')
+    expect('ownMovesOnly' in mine.view).toBe(false)
+  })
+
+  it('copies a built-in mode when its side changes', () => {
+    const s = setViewOption(start, 'side', 'black')
+    expect(activeMode(s).view.side).toBe('black')
+    expect(activeMode(start).view.side).toBe('both')
   })
 
   it('falls back to All for an unknown mode', () => {
@@ -62,12 +93,14 @@ describe('modes', () => {
     const d = deleteMode(s, s.customModes[0].id)
     expect(d).toEqual(start)
     expect(deleteMode(s, 'learn')).toBe(s)
+    expect(deleteMode(s, 'white')).toBe(s)
   })
 
   it('cycles through every mode', () => {
     const s = addMode(start)
     expect(nextMode({ ...s, modeId: 'all' })).toBe('learn')
-    expect(nextMode({ ...s, modeId: 'learn' })).toBe(s.customModes[0].id)
+    expect(nextMode({ ...s, modeId: 'learn' })).toBe('white')
+    expect(nextMode({ ...s, modeId: 'black' })).toBe(s.customModes[0].id)
     expect(nextMode(s)).toBe('all')
   })
 

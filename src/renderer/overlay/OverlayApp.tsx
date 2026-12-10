@@ -4,7 +4,7 @@ import { GradeBadge } from '../ui/GradeBadge'
 import { useLive, useSettings } from '../ui/useLive'
 import { EVAL_BAR_GAP, EVAL_BAR_WIDTH } from '@shared/layout'
 import type { Color } from '@shared/types'
-import { activeMode } from '@shared/modes'
+import { activeMode, showsMove } from '@shared/modes'
 
 function useWindowSize(): { w: number; h: number } {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -58,7 +58,7 @@ export function OverlayApp() {
     view?.badges !== false &&
     last &&
     last.fenAfter === live.fen &&
-    (!view?.ownMovesOnly || last.color === live.playerColor) &&
+    (!view || showsMove(view, last.color, live.playerColor)) &&
     (settings?.badgeGrades ?? []).includes(last.grade)
   const sq = h / 8
   const badge = Math.max(16, Math.min(28, Math.round(sq * 0.28)))

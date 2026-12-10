@@ -75,6 +75,8 @@ export interface InvokeMap {
   'games:delete': { args: [number]; result: void }
   'games:setResult': { args: [number, GameDetail['result']]; result: void }
   'games:exportPgn': { args: [number]; result: string }
+  /** Looks a finished live game up in the linked chess.com account, once per game. True if names were found. */
+  'games:findPlayers': { args: [number]; result: boolean }
   'engine:analyse': { args: [string, { depth?: number; multipv?: number }]; result: Analysis }
   'engine:status': { args: []; result: { available: boolean; name: string; path: string | null } }
   /** Same as the Ask shortcut: open the panel and ask "Why?" about the selected move. */
@@ -92,8 +94,8 @@ export interface InvokeMap {
   'window:setPanelExpanded': { args: [boolean]; result: void }
   'window:resetPanel': { args: []; result: void }
   'window:resizePanel': { args: [{ width: number; edge: 'left' | 'right'; done: boolean }]; result: void }
-  /** Height of the bar window: the card plus room for history or hover labels. */
-  'window:setBarHeight': { args: [number]; result: void }
+  /** Size of the bar window: the card plus room for history or hover labels, and the width its row needs. */
+  'window:setBarHeight': { args: [height: number, width?: number]; result: void }
 }
 
 /** Events main pushes to renderers: window.api.on(channel, handler). */
@@ -117,6 +119,8 @@ export interface EventMap {
   'bar:history': void
   /** Short message the bar shows for a few seconds. */
   'bar:notice': { text: string }
+  /** A game ended: the bar offers to review it. Null takes the offer away. */
+  'bar:review': { gameId: number | null }
   'panel:scroll': { direction: 'up' | 'down' }
   'analyzer:open': { gameId?: number; view?: 'settings' | 'chesscom' }
   'capture:command': CaptureCommand
@@ -167,6 +171,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'games:delete',
   'games:setResult',
   'games:exportPgn',
+  'games:findPlayers',
   'engine:analyse',
   'engine:status',
   'tactic:find',
@@ -200,6 +205,7 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'ask:trigger',
   'bar:history',
   'bar:notice',
+  'bar:review',
   'panel:scroll',
   'analyzer:open',
   'capture:command',

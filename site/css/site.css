@@ -740,12 +740,6 @@ h1 {
   color: var(--ink-3);
 }
 
-.foot-note {
-  margin: 12px 0 0;
-  font-size: 14px;
-  color: var(--ink-3);
-}
-
 /* ---- faq ---- */
 .faq {
   margin-top: 170px !important;
@@ -2590,36 +2584,6 @@ h1 {
   background: #fff;
 }
 
-/* stats */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-top: 18px;
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: var(--card);
-}
-
-.stats > div {
-  padding: 26px 28px;
-}
-
-.stats > div + div {
-  border-left: 1px solid var(--line);
-}
-
-.stats b {
-  display: block;
-  font-size: 34px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.stats span {
-  color: var(--ink-3);
-  font-size: 15px;
-}
-
 .mc-cap {
   font-weight: 600;
   color: #f0a35e;
@@ -2632,17 +2596,12 @@ h1 {
 }
 
 @media (max-width: 700px) {
-  .fits-grid,
-  .stats {
+  .fits-grid {
     grid-template-columns: 1fr;
-  }
-  .stats > div + div {
-    border-left: 0;
-    border-top: 1px solid var(--line);
   }
 }
 
-/* ---- value strip under the hero ---- */
+/* ---- value strip under the hero: one panel, three columns ---- */
 .values {
   padding: 64px 0 24px;
 }
@@ -2652,40 +2611,38 @@ h1 {
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-
-.value {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 22px 24px 24px;
   border-radius: 20px;
   background: var(--card);
   border: 1px solid var(--line);
 }
 
-.value-big {
-  font-size: 40px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  line-height: 1;
+.value {
+  padding: 26px 28px 28px;
+}
+
+.value + .value {
+  border-left: 1px solid var(--line);
+}
+
+.value h3 {
+  font-size: 22px;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .value p {
-  margin: 0;
+  margin: 8px 0 0;
+  max-width: 28em;
   color: var(--ink-2);
   line-height: 1.5;
-}
-
-.value b {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 @media (max-width: 900px) {
   .values-grid {
     grid-template-columns: 1fr;
+  }
+  .value + .value {
+    border-left: 0;
+    border-top: 1px solid var(--line);
   }
 }

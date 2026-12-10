@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import logo from '../../../resources/icons/logo.png'
 import { GradeBadge } from '../ui/GradeBadge'
 import { SideTag } from '../ui/SideTag'
-import { keysFor, latestOwnPly, useLive, useSettings } from '../ui/useLive'
+import { keysFor, latestShownPly, useLive, useSettings } from '../ui/useLive'
 import { sideToMove } from '@shared/board'
 import type { ShortcutAction, WatchState } from '@shared/types'
 import { activeMode, eloCapOf, nextMode, setViewOption } from '@shared/modes'
-import { BAR_HISTORY_HEIGHT, BAR_SIZE } from '@shared/layout'
+import { BAR_HISTORY_HEIGHT, BAR_MAX_WIDTH, BAR_SIZE } from '@shared/layout'
 
 const TIP_ROOM = 34
 import { History } from './History'
@@ -83,13 +83,31 @@ const ICONS: Record<string, ReactNode> = {
   )
 }
 
+/**
+ * Width the bar row needs with nothing cut off: every button at its natural size,
+ * plus the status text up to a limit (it may still shorten with an ellipsis past that).
+ */
+function rowWidth(el: HTMLElement | null): number {
+  if (!el) return 0
+  const cs = getComputedStyle(el)
+  const kids = [...el.children] as HTMLElement[]
+  let need = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (parseFloat(cs.columnGap) || 0) * (kids.length - 1)
+  for (const k of kids) {
+    if (k.classList.contains('bar-spacer')) continue
+    const text = k.classList.contains('bar-status') ? k.querySelector<HTMLElement>('.bar-status-text') : null
+    need += text ? k.offsetWidth - text.offsetWidth + Math.min(text.scrollWidth, 150) : k.offsetWidth
+  }
+  // the card's 1px border on each side
+  return Math.ceil(need) + 2
+}
+
 /** The bar at the top of the screen: ask box on top, status and toggles below, history underneath. */
 export function BarApp() {
   const live = useLive()
   const settings = useSettings()
   const watch = live?.watch ?? 'paused'
   const view = settings ? activeMode(settings).view : null
-  const last = live ? live.moves[view?.ownMovesOnly ? latestOwnPly(live) : live.moves.length - 1] : undefined
+  const last = live ? live.moves[view ? latestShownPly(live, view) : live.moves.length - 1] : undefined
   const paused = watch === 'paused'
   const [notice, setNotice] = useState('')
   const [question, setQuestion] = useState('')
@@ -115,8 +133,35 @@ export function BarApp() {
     }
   }, [])
   useEffect(() => window.api.on('bar:history', () => toggleDrop('history')), [])
+
+  // a game that just ended, offered for review until it's opened, dismissed, or the next game gets going
+  const [review, setReview] = useState<number | null>(null)
+  useEffect(() => window.api.on('bar:review', ({ gameId }) => setReview(gameId)), [])
+  const nextGameStarted = review !== null && live?.gameId != null && live.gameId !== review && live.moves.length > 0
+  useEffect(() => {
+    if (nextGameStarted) setReview(null)
+  }, [nextGameStarted])
+  const openReview = () => {
+    if (review === null) return
+    void window.api.invoke('window:openAnalyzer', { gameId: review })
+    setReview(null)
+  }
   const cardHeight = BAR_SIZE.height + (historyOpen ? BAR_HISTORY_HEIGHT : 0)
-  useEffect(() => void window.api.invoke('window:setBarHeight', cardHeight + (tipRoom && !historyOpen ? TIP_ROOM : 0)), [cardHeight, tipRoom, historyOpen])
+  const row = useRef<HTMLDivElement>(null)
+  const [barWidth, setBarWidth] = useState(BAR_SIZE.width)
+  // The row's buttons never shrink, so the bar widens to fit them rather than cut off History.
+  useLayoutEffect(() => {
+    const need = rowWidth(row.current)
+    if (!need) return
+    const w = Math.min(BAR_MAX_WIDTH, Math.max(BAR_SIZE.width, need))
+    if (w !== barWidth) setBarWidth(w)
+  })
+  const [, setFontsReady] = useState(false)
+  useEffect(() => void document.fonts.ready.then(() => setFontsReady(true)), [])
+  useEffect(
+    () => void window.api.invoke('window:setBarHeight', cardHeight + (tipRoom && !historyOpen ? TIP_ROOM : 0), barWidth),
+    [cardHeight, tipRoom, historyOpen, barWidth]
+  )
 
   const onStatus = () => {
     if (watch === 'needs-permission') void window.api.invoke('live:openScreenSettings')
@@ -168,6 +213,7 @@ export function BarApp() {
       </form>
 
       <div
+        ref={row}
         className="bar-row"
         onMouseEnter={() => {
           clearTimeout(tipTimer.current)
@@ -189,7 +235,16 @@ export function BarApp() {
           <span className={`dot dot-${watch}`} />
           <span className="bar-status-text">{notice || STATUS[watch]}</span>
         </button>
-        {last ? (
+        {review !== null && !nextGameStarted ? (
+          <span className="bar-review">
+            <button className="bar-review-btn" onClick={openReview} data-tip="Open this game in the Analyzer">
+              Review game
+            </button>
+            <button className="bar-review-x" onClick={() => setReview(null)} aria-label="Dismiss" data-tip="Not now">
+              ×
+            </button>
+          </span>
+        ) : last ? (
           <span className="bar-move" key={last.ply}>
             <SideTag color={sideToMove(last.fenBefore)} player={live?.playerColor} />
             <span className="bar-san">{last.san}</span>

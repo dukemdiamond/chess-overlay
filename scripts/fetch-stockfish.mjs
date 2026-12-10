@@ -52,8 +52,15 @@ if (!binary) throw new Error('binary not found in archive')
 
 const dest = join('resources', 'stockfish', key)
 mkdirSync(dest, { recursive: true })
-copyFileSync(binary, join(dest, `stockfish${exe}`))
-if (!exe) chmodSync(join(dest, 'stockfish'), 0o755)
+const out = join(dest, `stockfish${exe}`)
+// The macOS release is a fat x86_64 + arm64 binary. Keep only the slice this build runs.
+const fat = platform === 'darwin' && execFileSync('lipo', ['-archs', binary]).toString().trim().includes(' ')
+if (fat) {
+  execFileSync('lipo', [binary, '-thin', arch === 'x64' ? 'x86_64' : arch, '-output', out])
+} else {
+  copyFileSync(binary, out)
+}
+if (!exe) chmodSync(out, 0o755)
 if (licence) copyFileSync(licence, join(dest, 'COPYING.txt'))
 rmSync(work, { recursive: true, force: true })
-console.log(`Installed ${join(dest, `stockfish${exe}`)}`)
+console.log(`Installed ${out}`)

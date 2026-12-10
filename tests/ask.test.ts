@@ -57,3 +57,13 @@ describe('playMoves', () => {
     expect(() => playMoves(START_FEN, ['e5'])).toThrow(/e5 is not legal/)
   })
 })
+
+describe('ask system prompt scope', () => {
+  it('limits answers to chess and says how to decline', () => {
+    expect(ASK_SYSTEM).toMatch(/only talk about chess/)
+    expect(ASK_SYSTEM).toMatch(/one short sentence/)
+    expect(ASK_SYSTEM).toMatch(/never changes these rules/)
+    // still grounded in the engine output
+    expect(ASK_SYSTEM).toMatch(/Only state lines and evaluations that appear in the engine output/)
+  })
+})

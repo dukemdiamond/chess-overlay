@@ -3,6 +3,7 @@ import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
 import { Chess } from 'chess.js'
 import { ASK_MODEL, ASK_SYSTEM, moveContext } from '../shared/ask'
+import { MAX_QUESTION_CHARS, OFF_TOPIC_REPLY, isChessQuestion } from '../shared/askScope'
 import { formatLine, uciLineToSan } from '../shared/board'
 import { formatScore } from '../shared/winprob'
 import type { AskKey, AskRequest } from '../shared/ipc'
@@ -14,6 +15,12 @@ export interface AskDeps {
   repo: Repo
   engine: EngineManager
   apiKey: () => string | null
+  /**
+   * Seam for a hosted proxy (not built yet). When this returns a value, requests go to
+   * that base URL with the install token instead of to Anthropic with the user's key.
+   * The proxy speaks the Messages API and sets the model, system prompt and limits itself.
+   */
+  proxy?: () => { baseURL: string; token: string } | null
   effort: () => 'low' | 'medium'
   emit: {
     chunk: (key: AskKey, text: string) => void
@@ -77,6 +84,15 @@ export class AskService {
     const past = this.history(key)
     const question: ChatMessage = { role: 'user', text: req.question.trim(), at: Date.now() }
     if (!question.text) return
+    if (question.text.length > MAX_QUESTION_CHARS) {
+      emit.error(key, `Keep the question under ${MAX_QUESTION_CHARS} characters.`)
+      return
+    }
+    if (!isChessQuestion(question.text)) {
+      // Answered locally, with no API call. Not saved, so it never reaches the model as history.
+      emit.done(key, { role: 'assistant', text: OFF_TOPIC_REPLY, at: Date.now() })
+      return
+    }
 
     const context = moveContext(game.moves, req.ply, game.playerColor)
     const turns = [...past, question]
@@ -90,8 +106,7 @@ export class AskService {
     const evidence: SanLine[] = []
     let text = ''
     try {
-      const apiKey = this.deps.apiKey()
-      const client = apiKey ? new Anthropic({ apiKey }) : new Anthropic()
+      const client = this.client()
       const tool = this.engineTool(key, evidence)
       let runner = client.beta.messages.toolRunner(
         {
@@ -145,6 +160,13 @@ export class AskService {
     } finally {
       this.inflight.delete(id(key))
     }
+  }
+
+  private client(): Anthropic {
+    const proxy = this.deps.proxy?.()
+    if (proxy) return new Anthropic({ baseURL: proxy.baseURL, apiKey: null, authToken: proxy.token })
+    const apiKey = this.deps.apiKey()
+    return apiKey ? new Anthropic({ apiKey }) : new Anthropic()
   }
 
   private engineTool(key: AskKey, evidence: SanLine[]) {
