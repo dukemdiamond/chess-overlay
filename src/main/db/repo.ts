@@ -26,6 +26,8 @@ interface GameRow {
   black_elo: number | null
   url: string | null
   players_checked_at: number | null
+  move_key: string | null
+  duplicate_of: number | null
   move_count?: number
 }
 
@@ -62,6 +64,8 @@ export interface NewGame {
   whiteElo?: number | null
   blackElo?: number | null
   url?: string | null
+  /** The game's UCI moves joined by spaces. */
+  moveKey?: string | null
 }
 
 export interface GameUpdate {
@@ -83,6 +87,43 @@ export interface GameUpdate {
   /** When a live game was last looked up on chess.com, ms. */
   playersCheckedAt?: number | null
   externalId?: string | null
+  moveKey?: string | null
+  /** Set on a second copy of a game: the copy is hidden and deleted with the game it points to. */
+  duplicateOf?: number | null
+}
+
+/**
+ * How far apart two saves of the same moves may start and still count as one game.
+ * Long games are almost never played move for move twice; short ones can be
+ * (a quick trap, an abort), so they also have to be close in time.
+ */
+export function sameGameWindowMs(plies: number): number {
+  return plies >= 20 ? 3 * 24 * 3_600_000 : 30 * 60_000
+}
+
+/** The UCI moves of a game as one string, or null when there are none. */
+export function moveKey(ucis: string[]): string | null {
+  return ucis.length ? ucis.join(' ') : null
+}
+
+interface DupRow {
+  id: number
+  initial_fen: string
+  move_key: string
+  started_at: number
+  external_id: string | null
+  has_gaps: number
+  analysis_depth: number
+}
+
+/** Which of two copies of a game to keep: the one linked to chess.com, then a complete one, then the deeper review, then the older. */
+function better(a: DupRow, b: DupRow): number {
+  return (
+    Number(b.external_id !== null) - Number(a.external_id !== null) ||
+    a.has_gaps - b.has_gaps ||
+    b.analysis_depth - a.analysis_depth ||
+    a.id - b.id
+  )
 }
 
 /** All database access. Synchronous, backed by the built-in node:sqlite module. */
@@ -96,6 +137,7 @@ export class Repo {
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
     this.migrate()
     this.userId = this.ensureLocalUser()
+    this.markDuplicates()
   }
 
   close(): void {
@@ -143,8 +185,8 @@ export class Repo {
   createGame(g: NewGame): number {
     const r = this.db
       .prepare(
-        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id, white_elo, black_elo, url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id, white_elo, black_elo, url, move_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         this.userId,
@@ -157,9 +199,81 @@ export class Repo {
         g.externalId ?? null,
         g.whiteElo ?? null,
         g.blackElo ?? null,
-        g.url ?? null
+        g.url ?? null,
+        g.moveKey ?? null
       )
     return Number(r.lastInsertRowid)
+  }
+
+  /**
+   * A saved game with these moves from this position that started within
+   * `sameGameWindowMs` of `startedAt`, or null. Hidden copies are skipped.
+   */
+  findSameGame(initialFen: string, key: string | null, startedAt: number): number | null {
+    if (!key) return null
+    const window = sameGameWindowMs(key.split(' ').length)
+    const row = this.db
+      .prepare(
+        `SELECT id FROM games WHERE user_id = ? AND move_key = ? AND initial_fen = ? AND duplicate_of IS NULL
+           AND ABS(started_at - ?) <= ? ORDER BY ABS(started_at - ?) LIMIT 1`
+      )
+      .get(this.userId, key, initialFen, startedAt, window, startedAt) as { id: number } | undefined
+    return row?.id ?? null
+  }
+
+  /**
+   * Hides second copies of a game (same moves, close in time) saved before
+   * imports checked for them. Returns how many were hidden.
+   */
+  markDuplicates(): number {
+    const rows = this.db
+      .prepare(
+        `SELECT id, initial_fen, move_key, started_at, external_id, has_gaps, analysis_depth FROM games
+         WHERE user_id = ? AND move_key IS NOT NULL AND duplicate_of IS NULL`
+      )
+      .all(this.userId) as unknown as DupRow[]
+    const groups = new Map<string, DupRow[]>()
+    for (const r of rows) {
+      const k = `${r.initial_fen}|${r.move_key}`
+      groups.set(k, [...(groups.get(k) ?? []), r])
+    }
+    const mark = this.db.prepare('UPDATE games SET duplicate_of = ? WHERE id = ?')
+    let n = 0
+    for (const group of groups.values()) {
+      if (group.length < 2) continue
+      const window = sameGameWindowMs(group[0].move_key.split(' ').length)
+      const kept: DupRow[] = []
+      for (const r of group.sort(better)) {
+        const twin = kept.find((k) => Math.abs(k.started_at - r.started_at) <= window)
+        if (twin && !(twin.external_id && r.external_id)) {
+          mark.run(twin.id, r.id)
+          n++
+        } else kept.push(r)
+      }
+    }
+    return n
+  }
+
+  /** The game shown for `id`: itself, or the game it is a hidden copy of. */
+  canonicalId(id: number): number {
+    let cur = id
+    for (let i = 0; i < 5; i++) {
+      const r = this.db.prepare('SELECT duplicate_of FROM games WHERE id = ?').get(cur) as { duplicate_of: number | null } | undefined
+      if (!r || r.duplicate_of === null) return cur
+      cur = r.duplicate_of
+    }
+    return cur
+  }
+
+  /** Finished live games not linked to chess.com yet that overlap [from, to], for matching against chess.com games. */
+  unlinkedLiveGames(from: number, to: number): number[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id FROM games WHERE user_id = ? AND source = 'screen' AND external_id IS NULL AND duplicate_of IS NULL
+           AND ended_at IS NOT NULL AND started_at <= ? AND ended_at >= ?`
+      )
+      .all(this.userId, to, from) as { id: number }[]
+    return rows.map((r) => r.id)
   }
 
   /** Local ids of games already imported, keyed by their external id. */
@@ -192,7 +306,9 @@ export class Repo {
       blackElo: 'black_elo',
       url: 'url',
       playersCheckedAt: 'players_checked_at',
-      externalId: 'external_id'
+      externalId: 'external_id',
+      moveKey: 'move_key',
+      duplicateOf: 'duplicate_of'
     }
     const sets: string[] = []
     const vals: (string | number | null)[] = []
@@ -318,7 +434,7 @@ export class Repo {
     const rows = this.db
       .prepare(
         `SELECT g.*, (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count
-         FROM games g WHERE g.user_id = ? ORDER BY g.started_at DESC`
+         FROM games g WHERE g.user_id = ? AND g.duplicate_of IS NULL ORDER BY g.started_at DESC`
       )
       .all(this.userId) as unknown as GameRow[]
     const counts = this.counts(rows.map((r) => r.id))

@@ -136,7 +136,6 @@ export function PanelApp() {
           {move ? (
             <ErrorBoundary resetKey={`${live.gameId}-${move.ply}`}>
               <MoveExplain
-                key={`${live.gameId}-${move.ply}`}
                 move={move}
                 orientation={live.playerColor}
                 idPrefix="panel"

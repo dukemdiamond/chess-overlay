@@ -69,8 +69,8 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
   const [months, setMonths] = useState(6)
   const [overview, setOverview] = useState<ChessComOverview | null>(null)
   const [history, setHistory] = useState<ChessComHistory | null>(null)
+  /** The time class whose rating history the chart shows. */
   const [tc, setTc] = useState<TimeClass | null>(null)
-  const [onlyTc, setOnlyTc] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [importing, setImporting] = useState<Set<string>>(new Set())
@@ -108,7 +108,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
   }, [username, months])
 
   useEffect(() => void load(), [load])
-  useEffect(() => setPage(0), [username, tc, onlyTc])
+  useEffect(() => setPage(0), [username])
 
   const importGames = async (list: ChessComGame[], open: boolean) => {
     const todo = list.filter((g) => g.gameId === null)
@@ -148,7 +148,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
   }
 
   const series = tc && history ? history.series[tc] : []
-  const shown = (history?.games ?? []).filter((g) => !onlyTc || !tc || g.timeClass === tc)
+  const shown = history?.games ?? []
   const periodStart = history?.since ? fmtMonth(history.since) : null
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
   const current = Math.min(page, pages - 1)
@@ -236,12 +236,6 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
             <div className="cc-section-head">
               <h3>Games</h3>
               <span className="cc-spacer" />
-              {tc ? (
-                <label className="cc-check">
-                  <input type="checkbox" checked={onlyTc} onChange={(e) => setOnlyTc(e.target.checked)} />
-                  Only {TIME_CLASS_LABEL[tc].toLowerCase()}
-                </label>
-              ) : null}
               <button className="btn" disabled={!shown.some((g) => g.gameId === null)} onClick={() => void importGames(shown.slice(0, 10), false)}>
                 Analyze last 10
               </button>

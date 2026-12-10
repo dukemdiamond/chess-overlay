@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react'
+import { memo, useMemo, type CSSProperties } from 'react'
 import { Chessboard, type Arrow } from 'react-chessboard'
 import { GradeBadge } from './GradeBadge'
 import type { Color, Grade } from '@shared/types'
@@ -8,6 +8,8 @@ export interface BoardProps {
   fen: string
   orientation: Color
   lastMove?: { from: string; to: string } | null
+  /** A square to light up as a hint: the piece to move. */
+  hint?: string | null
   badge?: { square: string; grade: Grade } | null
   arrows?: Arrow[]
   draggable?: boolean
@@ -19,17 +21,24 @@ export interface BoardProps {
 const LIGHT = '#ebecd0'
 const DARK = '#779556'
 const HIGHLIGHT = 'rgba(255, 255, 51, 0.45)'
+const HINT: CSSProperties = {
+  background: 'rgba(64, 156, 255, 0.38)',
+  boxShadow: 'inset 0 0 0 3px rgba(64, 156, 255, 0.95)',
+  animation: 'hint-pulse 1.4s ease-in-out infinite'
+}
 
-export function Board(props: BoardProps) {
-  const { lastMove, badge } = props
+/** Memoised: a board only redraws when its own props change, not on every parent render. */
+export const Board = memo(function Board(props: BoardProps) {
+  const { lastMove, badge, hint } = props
   const squareStyles = useMemo(() => {
     const s: Record<string, CSSProperties> = {}
     if (lastMove) {
       s[lastMove.from] = { background: HIGHLIGHT }
       s[lastMove.to] = { background: HIGHLIGHT }
     }
+    if (hint) s[hint] = HINT
     return s
-  }, [lastMove])
+  }, [lastMove, hint])
 
   return (
     <div className="board-wrap">
@@ -62,4 +71,4 @@ export function Board(props: BoardProps) {
       />
     </div>
   )
-}
+})

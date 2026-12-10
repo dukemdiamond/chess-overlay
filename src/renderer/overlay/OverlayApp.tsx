@@ -42,13 +42,24 @@ function BadgeReport({ at }: { at: { x: number; y: number; size: number } | null
   return null
 }
 
-/** Click-through layer over the board: eval bar to the left, badge on the last move. */
+/** Tells main where the hint highlight is, so screen capture ignores that square. */
+function HintReport({ at }: { at: { x: number; y: number; size: number } | null }) {
+  const key = at ? `${Math.round(at.x)},${Math.round(at.y)},${Math.round(at.size)}` : ''
+  useEffect(() => {
+    window.api.send('overlay:hintMask', at)
+  }, [key])
+  return null
+}
+
+/** Click-through layer over the board: eval bar to the left, badge on the last move, a hint square on request. */
 export function OverlayApp() {
   const live = useLive()
   const settings = useSettings()
   const { h } = useWindowSize()
   const [evalSide, setEvalSide] = useState<'left' | 'right'>('left')
   useEffect(() => window.api.on('overlay:layout', (l) => setEvalSide(l.evalSide)), [])
+  const [hint, setHint] = useState<{ fen: string; square: string } | null>(null)
+  useEffect(() => window.api.on('overlay:hint', (h) => setHint(h)), [])
   if (!live) return null
 
   const bottom = live.playerColor
@@ -65,6 +76,9 @@ export function OverlayApp() {
   const dim = live.watch !== 'watching'
   const boardLeft = evalSide === 'left' ? EVAL_BAR_WIDTH + EVAL_BAR_GAP : 0
   const badgeAt = showBadge ? badgePosition(last.uci.slice(2, 4), bottom, h, badge) : null
+  // the hint lasts until the position changes
+  const hintOn = hint && live.board && hint.fen.split(' ')[0] === live.fen.split(' ')[0]
+  const hintAt = hintOn ? squareOrigin(hint.square, bottom, h) : null
 
   return (
     <div className="overlay-root">
@@ -82,7 +96,9 @@ export function OverlayApp() {
             <GradeBadge grade={last.grade} size={badge} />
           </span>
         ) : null}
+        {hintAt ? <span key={`${hint?.fen}-${hint?.square}`} className="overlay-hint" style={{ left: hintAt.x, top: hintAt.y, width: sq, height: sq }} /> : null}
         <BadgeReport at={badgeAt ? { x: badgeAt.x + boardLeft, y: badgeAt.y, size: badge } : null} />
+        <HintReport at={hintAt ? { x: hintAt.x + boardLeft, y: hintAt.y, size: sq } : null} />
       </div>
     </div>
   )

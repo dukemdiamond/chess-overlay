@@ -328,9 +328,7 @@ export class WindowManager {
 
   /**
    * Keeps the overlay on the board and the panel next to it (or where the user
-   * dragged it). The overlay hides when the board is gone, since it has nothing to
-   * line up with; the panel stays put so it doesn't flicker when the board is
-   * briefly covered.
+   * dragged it). Both hide while there's no board.
    */
   place(): void {
     if (this.hidden) return
@@ -362,7 +360,10 @@ export class WindowManager {
       this.panelHeight = layout.panel.height
       this.panelShown = true
     } else {
+      // No board, no panel: it only comes back with one. The live service already
+      // waits a few seconds before it calls a board gone, so a brief cover doesn't flicker it.
       this.overlay.hide()
+      this.panelShown = false
     }
 
     if (!this.panelShown || !activeMode(s).view.panel) {

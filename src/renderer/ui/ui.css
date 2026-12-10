@@ -440,3 +440,10 @@
     }
   }
 }
+
+/* hint square pulse, used by the overlay and by boards with a hint */
+@keyframes hint-pulse {
+  50% {
+    background: rgba(64, 156, 255, 0.2);
+  }
+}
