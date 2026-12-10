@@ -1,73 +1,76 @@
 import { GradeChip } from './GradeBadge'
 import { MiniLine } from './MiniLine'
+import { CopyButton } from './CopyButton'
 import { SideTag } from './SideTag'
 import { formatScore } from '@shared/winprob'
-import { formatLine, moveNumber } from '@shared/board'
+import { formatLine } from '@shared/board'
 import { GRADE_COLOR, isBad } from '@shared/grading'
 import type { Color, GradedMove } from '@shared/types'
 
-/**
- * Header, best move, animated line, explanation and the best next move for one
- * graded move. `player` is the side the user plays, when known.
- */
+export interface ExplainParts {
+  /** "Better: X" when the move wasn't the best. */
+  better?: boolean
+  /** The animated line on a small board. */
+  line?: boolean
+  /** The one-sentence explanation. */
+  text?: boolean
+}
+
+/** One graded move: who played it, the grade, the better move, the line and a short explanation. */
 export function MoveExplain({
   move,
   orientation,
   idPrefix,
-  player
+  player,
+  show = {}
 }: {
   move: GradedMove
   orientation: Color
   idPrefix: string
   player?: Color | null
+  show?: ExplainParts
 }) {
+  const { better = true, line: showLine = true, text = true } = show
   const bad = isBad(move.grade)
   const best = move.lines[0]
-  const showBest = move.bestUci && move.bestUci !== move.uci && best
+  // book and top moves have nothing better worth showing
+  const showBetter = better && !['book', 'best', 'brilliant', 'great'].includes(move.grade) && move.bestUci && move.bestUci !== move.uci && best
   const line = bad
-    ? { fen: move.fenAfter, uci: move.refutation?.uci ?? [] }
-    : { fen: move.fenBefore, uci: [move.uci, ...(move.refutation?.uci ?? [])] }
+    ? { fen: move.fenAfter, uci: move.refutation?.uci ?? [], san: move.refutation?.san ?? [] }
+    : { fen: move.fenBefore, uci: [move.uci, ...(move.refutation?.uci ?? [])], san: [move.san, ...(move.refutation?.san ?? [])] }
   const mate = move.san.endsWith('#')
-  const next = !mate && move.refutation?.san.length ? move.refutation : null
-  const nextColor: Color = move.color === 'w' ? 'b' : 'w'
-  const nextLabel = player ? (nextColor === player ? 'Your best move now' : 'Their best reply') : `Best for ${nextColor === 'w' ? 'White' : 'Black'} now`
 
   return (
     <div className="move-explain fade-in">
       <div className="mx-head">
         <SideTag color={move.color} player={player} />
         <span className="mx-san">{move.san}</span>
-        <span className="mx-num">move {moveNumber(move.fenBefore)}</span>
         <span className="mx-eval">
           {formatScore(move.evalBefore)} → {mate ? '#' : formatScore(move.evalAfter)}
         </span>
       </div>
-      <div className="mx-grade">
-        <GradeChip grade={move.grade} />
-      </div>
-      {showBest ? (
-        <div className="mx-best">
-          Best was <strong>{best.san[0]}</strong> ({formatScore(best.score)})
-          <span className="mx-line"> {formatLine(move.fenBefore, best.san, 4)}</span>
+      <GradeChip grade={move.grade} />
+      {showBetter ? (
+        <div className="mx-better">
+          Better: <strong>{best.san[0]}</strong>
         </div>
       ) : null}
-      {line.uci.length ? (
-        <MiniLine
-          id={`${idPrefix}-mini-${move.ply}`}
-          fen={line.fen}
-          uci={line.uci}
-          orientation={orientation}
-          firstColor={bad ? GRADE_COLOR[move.grade] : GRADE_COLOR.best}
-        />
-      ) : null}
-      <p className="mx-text">{move.explanation}</p>
-      {next ? (
-        <div className="mx-next">
-          <span className="mx-next-label">{nextLabel}</span>
-          <strong>{next.san[0]}</strong> ({formatScore(next.score)})
-          <span className="mx-line"> {formatLine(move.fenAfter, next.san, 4)}</span>
+      {showLine && line.uci.length ? (
+        <div className="mx-line-box">
+          <MiniLine
+            id={`${idPrefix}-mini-${move.ply}`}
+            fen={line.fen}
+            uci={line.uci}
+            orientation={orientation}
+            firstColor={bad ? GRADE_COLOR[move.grade] : GRADE_COLOR.best}
+          />
+          <div className="mx-line-row">
+            <span className="mx-line">{formatLine(line.fen, line.san.slice(0, 8))}</span>
+            <CopyButton text={formatLine(line.fen, line.san.slice(0, 8))} label="Copy these moves" />
+          </div>
         </div>
       ) : null}
+      {text && move.explanation ? <p className="mx-text">{move.explanation}</p> : null}
     </div>
   )
 }

@@ -55,6 +55,7 @@ export interface InvokeMap {
   'settings:set': { args: [Partial<Settings>]; result: Settings }
   'settings:setApiKey': { args: [string | null]; result: Settings }
   'app:info': { args: []; result: { version: string } }
+  'app:copy': { args: [string]; result: void }
   'chesscom:overview': { args: [string]; result: ChessComOverview }
   /** Games from the last N months, newest first, with the ids of those already imported. */
   'chesscom:history': { args: [string, number]; result: ChessComHistory }
@@ -136,6 +137,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'settings:set',
   'settings:setApiKey',
   'app:info',
+  'app:copy',
   'chesscom:overview',
   'chesscom:history',
   'chesscom:import',
