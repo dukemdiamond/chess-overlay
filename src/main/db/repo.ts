@@ -1,0 +1,318 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { MIGRATIONS } from './schema'
+import type { ChatMessage, Color, GameDetail, GameResult, GameSummary, Grade, GradedMove } from '../../shared/types'
+
+interface GameRow {
+  id: number
+  started_at: number
+  ended_at: number | null
+  source: string
+  player_color: string
+  result: string
+  initial_fen: string
+  pgn: string
+  white: string | null
+  black: string | null
+  opening_eco: string | null
+  opening_name: string | null
+  accuracy_white: number | null
+  accuracy_black: number | null
+  analysis_depth: number
+  has_gaps: number
+  move_count?: number
+}
+
+interface MoveRow {
+  ply: number
+  san: string
+  uci: string
+  color: string
+  fen_before: string
+  fen_after: string
+  eval_before: string
+  eval_after: string
+  best_uci: string | null
+  best_san: string | null
+  loss: number
+  accuracy: number
+  grade: string
+  lines_json: string
+  refutation_json: string | null
+  motifs_json: string
+  explanation: string
+  depth: number
+}
+
+export interface NewGame {
+  startedAt: number
+  source: 'screen' | 'pgn-import'
+  playerColor: Color
+  initialFen: string
+  white?: string | null
+  black?: string | null
+}
+
+export interface GameUpdate {
+  endedAt?: number | null
+  result?: GameResult
+  pgn?: string
+  openingEco?: string | null
+  openingName?: string | null
+  accuracyWhite?: number | null
+  accuracyBlack?: number | null
+  analysisDepth?: number
+  hasGaps?: boolean
+  playerColor?: Color
+}
+
+/** All database access. Synchronous, backed by the built-in node:sqlite module. */
+export class Repo {
+  private db: DatabaseSync
+  readonly userId: number
+
+  constructor(path: string) {
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+    this.db = new DatabaseSync(path)
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+    this.migrate()
+    this.userId = this.ensureLocalUser()
+  }
+
+  close(): void {
+    this.db.close()
+  }
+
+  private migrate(): void {
+    this.db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)')
+    const row = this.db.prepare('SELECT version FROM schema_version').get() as { version: number } | undefined
+    let version = row?.version ?? 0
+    if (!row) this.db.prepare('INSERT INTO schema_version (version) VALUES (0)').run()
+    while (version < MIGRATIONS.length) {
+      this.db.exec('BEGIN')
+      try {
+        this.db.exec(MIGRATIONS[version])
+        version++
+        this.db.prepare('UPDATE schema_version SET version = ?').run(version)
+        this.db.exec('COMMIT')
+      } catch (e) {
+        this.db.exec('ROLLBACK')
+        throw e
+      }
+    }
+  }
+
+  private ensureLocalUser(): number {
+    const row = this.db.prepare('SELECT id FROM users ORDER BY id LIMIT 1').get() as { id: number } | undefined
+    if (row) return row.id
+    const r = this.db.prepare('INSERT INTO users (name, created_at) VALUES (?, ?)').run('local', Date.now())
+    return Number(r.lastInsertRowid)
+  }
+
+  transaction<T>(fn: () => T): T {
+    this.db.exec('BEGIN')
+    try {
+      const out = fn()
+      this.db.exec('COMMIT')
+      return out
+    } catch (e) {
+      this.db.exec('ROLLBACK')
+      throw e
+    }
+  }
+
+  createGame(g: NewGame): number {
+    const r = this.db
+      .prepare(
+        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(this.userId, g.startedAt, g.source, g.playerColor, g.initialFen, g.white ?? null, g.black ?? null)
+    return Number(r.lastInsertRowid)
+  }
+
+  updateGame(id: number, u: GameUpdate): void {
+    const cols: Record<keyof GameUpdate, string> = {
+      endedAt: 'ended_at',
+      result: 'result',
+      pgn: 'pgn',
+      openingEco: 'opening_eco',
+      openingName: 'opening_name',
+      accuracyWhite: 'accuracy_white',
+      accuracyBlack: 'accuracy_black',
+      analysisDepth: 'analysis_depth',
+      hasGaps: 'has_gaps',
+      playerColor: 'player_color'
+    }
+    const sets: string[] = []
+    const vals: (string | number | null)[] = []
+    for (const [k, v] of Object.entries(u) as [keyof GameUpdate, unknown][]) {
+      if (v === undefined) continue
+      sets.push(`${cols[k]} = ?`)
+      vals.push(typeof v === 'boolean' ? (v ? 1 : 0) : (v as string | number | null))
+    }
+    if (!sets.length) return
+    this.db.prepare(`UPDATE games SET ${sets.join(', ')} WHERE id = ?`).run(...vals, id)
+  }
+
+  putMove(gameId: number, m: GradedMove): void {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO moves (game_id, ply, san, uci, color, fen_before, fen_after, eval_before, eval_after,
+          best_uci, best_san, loss, accuracy, grade, lines_json, refutation_json, motifs_json, explanation, depth)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        gameId,
+        m.ply,
+        m.san,
+        m.uci,
+        m.color,
+        m.fenBefore,
+        m.fenAfter,
+        JSON.stringify(m.evalBefore),
+        JSON.stringify(m.evalAfter),
+        m.bestUci,
+        m.bestSan,
+        m.loss,
+        m.accuracy,
+        m.grade,
+        JSON.stringify(m.lines),
+        m.refutation ? JSON.stringify(m.refutation) : null,
+        JSON.stringify(m.motifs),
+        m.explanation,
+        m.depth
+      )
+  }
+
+  replaceMoves(gameId: number, moves: GradedMove[]): void {
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM moves WHERE game_id = ?').run(gameId)
+      for (const m of moves) this.putMove(gameId, m)
+    })
+  }
+
+  /** Removes moves from `fromPly` on (takebacks). */
+  truncateMoves(gameId: number, fromPly: number): void {
+    this.db.prepare('DELETE FROM moves WHERE game_id = ? AND ply >= ?').run(gameId, fromPly)
+    this.db.prepare('DELETE FROM chats WHERE game_id = ? AND ply >= ?').run(gameId, fromPly)
+  }
+
+  getMoves(gameId: number): GradedMove[] {
+    const rows = this.db.prepare('SELECT * FROM moves WHERE game_id = ? ORDER BY ply').all(gameId) as unknown as MoveRow[]
+    return rows.map((r) => ({
+      ply: r.ply,
+      san: r.san,
+      uci: r.uci,
+      color: r.color as Color,
+      fenBefore: r.fen_before,
+      fenAfter: r.fen_after,
+      evalBefore: JSON.parse(r.eval_before),
+      evalAfter: JSON.parse(r.eval_after),
+      bestUci: r.best_uci,
+      bestSan: r.best_san,
+      loss: r.loss,
+      accuracy: r.accuracy,
+      grade: r.grade as Grade,
+      lines: JSON.parse(r.lines_json),
+      refutation: r.refutation_json ? JSON.parse(r.refutation_json) : null,
+      motifs: JSON.parse(r.motifs_json),
+      explanation: r.explanation,
+      depth: r.depth
+    }))
+  }
+
+  private counts(gameIds: number[]): Map<number, GameSummary['counts']> {
+    const out = new Map<number, GameSummary['counts']>()
+    if (!gameIds.length) return out
+    const rows = this.db
+      .prepare(
+        `SELECT game_id, color, grade, COUNT(*) AS n FROM moves
+         WHERE game_id IN (${gameIds.map(() => '?').join(',')}) GROUP BY game_id, color, grade`
+      )
+      .all(...gameIds) as { game_id: number; color: Color; grade: Grade; n: number }[]
+    for (const r of rows) {
+      const c = out.get(r.game_id) ?? { w: {}, b: {} }
+      c[r.color][r.grade] = r.n
+      out.set(r.game_id, c)
+    }
+    return out
+  }
+
+  private summary(r: GameRow, counts: GameSummary['counts'] | undefined): GameSummary {
+    return {
+      id: r.id,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
+      source: r.source as GameSummary['source'],
+      playerColor: r.player_color as Color,
+      result: r.result as GameResult,
+      white: r.white,
+      black: r.black,
+      openingEco: r.opening_eco,
+      openingName: r.opening_name,
+      accuracyWhite: r.accuracy_white,
+      accuracyBlack: r.accuracy_black,
+      analysisDepth: r.analysis_depth,
+      hasGaps: Boolean(r.has_gaps),
+      moveCount: r.move_count ?? 0,
+      counts: counts ?? { w: {}, b: {} }
+    }
+  }
+
+  listGames(): GameSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT g.*, (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count
+         FROM games g WHERE g.user_id = ? ORDER BY g.started_at DESC`
+      )
+      .all(this.userId) as unknown as GameRow[]
+    const counts = this.counts(rows.map((r) => r.id))
+    return rows.map((r) => this.summary(r, counts.get(r.id)))
+  }
+
+  getGame(id: number): GameDetail | null {
+    const r = this.db
+      .prepare(
+        `SELECT g.*, (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count FROM games g WHERE g.id = ?`
+      )
+      .get(id) as unknown as GameRow | undefined
+    if (!r) return null
+    return {
+      ...this.summary(r, this.counts([id]).get(id)),
+      initialFen: r.initial_fen,
+      pgn: r.pgn,
+      moves: this.getMoves(id)
+    }
+  }
+
+  deleteGame(id: number): void {
+    this.db.prepare('DELETE FROM games WHERE id = ?').run(id)
+  }
+
+  /** Deletes screen games that ended up with no moves (a board seen but never played on). */
+  deleteEmptyGame(id: number): boolean {
+    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM moves WHERE game_id = ?').get(id) as { n: number }).n
+    if (n > 0) return false
+    this.deleteGame(id)
+    return true
+  }
+
+  getChat(gameId: number, ply: number): ChatMessage[] {
+    const r = this.db.prepare('SELECT messages_json FROM chats WHERE game_id = ? AND ply = ?').get(gameId, ply) as
+      | { messages_json: string }
+      | undefined
+    return r ? JSON.parse(r.messages_json) : []
+  }
+
+  saveChat(gameId: number, ply: number, messages: ChatMessage[]): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO chats (game_id, ply, messages_json, updated_at) VALUES (?, ?, ?, ?)')
+      .run(gameId, ply, JSON.stringify(messages), Date.now())
+  }
+
+  clearChat(gameId: number, ply: number): void {
+    this.db.prepare('DELETE FROM chats WHERE game_id = ? AND ply = ?').run(gameId, ply)
+  }
+}

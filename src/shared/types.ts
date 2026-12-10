@@ -94,6 +94,8 @@ export interface GameSummary {
   source: 'screen' | 'pgn-import'
   playerColor: Color
   result: GameResult
+  white: string | null
+  black: string | null
   openingEco: string | null
   openingName: string | null
   accuracyWhite: number | null

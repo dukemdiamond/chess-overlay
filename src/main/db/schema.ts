@@ -1,0 +1,62 @@
+/** Numbered migrations. Never edit a shipped entry; add a new one. */
+export const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE users (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE games (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    source TEXT NOT NULL,
+    player_color TEXT NOT NULL DEFAULT 'w',
+    result TEXT NOT NULL DEFAULT '*',
+    initial_fen TEXT NOT NULL,
+    pgn TEXT NOT NULL DEFAULT '',
+    white TEXT,
+    black TEXT,
+    opening_eco TEXT,
+    opening_name TEXT,
+    accuracy_white REAL,
+    accuracy_black REAL,
+    analysis_depth INTEGER NOT NULL DEFAULT 0,
+    has_gaps INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX games_user_started ON games(user_id, started_at DESC);
+
+  CREATE TABLE moves (
+    game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    ply INTEGER NOT NULL,
+    san TEXT NOT NULL,
+    uci TEXT NOT NULL,
+    color TEXT NOT NULL,
+    fen_before TEXT NOT NULL,
+    fen_after TEXT NOT NULL,
+    eval_before TEXT NOT NULL,
+    eval_after TEXT NOT NULL,
+    best_uci TEXT,
+    best_san TEXT,
+    loss REAL NOT NULL,
+    accuracy REAL NOT NULL,
+    grade TEXT NOT NULL,
+    lines_json TEXT NOT NULL,
+    refutation_json TEXT,
+    motifs_json TEXT NOT NULL,
+    explanation TEXT NOT NULL,
+    depth INTEGER NOT NULL,
+    PRIMARY KEY (game_id, ply)
+  );
+
+  CREATE TABLE chats (
+    game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    ply INTEGER NOT NULL,
+    messages_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (game_id, ply)
+  );
+  `
+]
