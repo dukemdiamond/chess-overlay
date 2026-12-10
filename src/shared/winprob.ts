@@ -69,7 +69,7 @@ export function gameAccuracyFrom(whiteWins: number[], color: Color, firstMover: 
 }
 
 export function formatScore(score: Score | null, decimals = 1): string {
-  if (!score) return '—'
+  if (!score) return '-'
   if ('mate' in score) {
     if (score.mate === 0) return '#'
     return score.mate > 0 ? `M${score.mate}` : `-M${-score.mate}`

@@ -176,6 +176,7 @@ app.whenReady().then(() => {
   const stopWatching = (): void => {
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
     live.pause()
+    windows.hidePanel()
   }
 
   const toggleWatching = (): void => {
@@ -305,6 +306,7 @@ app.whenReady().then(() => {
     windows.toggleVisibility()
   })
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
+  handle('window:resetPanel', () => windows.resetPanel())
 
   app.on('activate', () => windows.openAnalyzer())
   // Launch shows only the pill; the Analyzer opens from ⌘⇧A, the tray or the dock.

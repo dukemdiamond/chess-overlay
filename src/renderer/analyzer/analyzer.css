@@ -500,3 +500,15 @@ select {
   align-items: center;
   gap: 8px;
 }
+
+.az-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.az-score {
+  display: inline-block;
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+}

@@ -73,6 +73,7 @@ export interface InvokeMap {
   'window:openAnalyzer': { args: [{ gameId?: number; view?: 'settings' }?]; result: void }
   'window:toggleVisibility': { args: []; result: void }
   'window:setPanelExpanded': { args: [boolean]; result: void }
+  'window:resetPanel': { args: []; result: void }
 }
 
 /** Events main pushes to renderers: window.api.on(channel, handler). */
@@ -137,7 +138,8 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'ask:clear',
   'window:openAnalyzer',
   'window:toggleVisibility',
-  'window:setPanelExpanded'
+  'window:setPanelExpanded',
+  'window:resetPanel'
 ]
 
 export const EVENT_CHANNELS: EventChannel[] = [

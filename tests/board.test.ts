@@ -26,7 +26,7 @@ describe('notation helpers', () => {
     const san = uciLineToSan(START_FEN, ['e2e4', 'e7e5', 'g1f3'])
     expect(san).toEqual(['e4', 'e5', 'Nf3'])
     expect(formatLine(START_FEN, san)).toBe('1.e4 e5 2.Nf3')
-    expect(formatLine('4k3/8/8/3q4/8/5N2/8/4K3 b - - 0 23', ['Qxf3'])).toBe('23...Qxf3')
+    expect(formatLine('4k3/8/8/3q4/8/5N2/8/4K3 b - - 0 23', ['Qxf3'])).toBe('Qxf3')
   })
   it('expands FEN placement to 64 chars', () => {
     const p = placementFromFen(START_FEN)

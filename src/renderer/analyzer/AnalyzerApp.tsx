@@ -22,7 +22,7 @@ function fmtDate(ms: number): string {
 }
 
 function fmtAcc(a: number | null): string {
-  return a === null ? '—' : a.toFixed(1)
+  return a === null ? '-' : a.toFixed(1)
 }
 
 function players(g: GameSummary): string {
@@ -206,7 +206,7 @@ export function AnalyzerApp() {
               <div className="az-item-sub">
                 <span>{fmtDate(g.startedAt)}</span>
                 <span>
-                  {fmtAcc(g.accuracyWhite)} / {fmtAcc(g.accuracyBlack)}
+                  {g.accuracyWhite === null && g.accuracyBlack === null ? 'Analysing' : `${fmtAcc(g.accuracyWhite)} / ${fmtAcc(g.accuracyBlack)}`}
                 </span>
                 <span className="az-item-counts">
                   {(['blunder', 'mistake', 'inaccuracy'] as Grade[]).map((gr) => {
@@ -239,13 +239,13 @@ export function AnalyzerApp() {
             <header className="az-top drag">
               <div>
                 <div className="az-game-title">
-                  {players(game)} <span className="muted">· {game.result}</span>
+                  {players(game)} <span className="muted">{game.result === '*' ? '' : game.result}</span>
                 </div>
-                <div className="muted small">
-                  {fmtDate(game.startedAt)}
-                  {game.openingName ? ` · ${game.openingName}` : ''}
-                  {game.hasGaps ? ' · some moves were missed while watching' : ''}
-                  {game.analysisDepth ? ` · depth ${game.analysisDepth}` : ' · quick analysis'}
+                <div className="muted small az-meta">
+                  <span>{fmtDate(game.startedAt)}</span>
+                  {game.openingName ? <span>{game.openingName}</span> : null}
+                  {game.hasGaps ? <span>Some moves were missed while watching</span> : null}
+                  <span>{game.analysisDepth ? `Depth ${game.analysisDepth}` : 'Quick analysis'}</span>
                 </div>
               </div>
               <div className="az-actions no-drag">
@@ -287,10 +287,10 @@ export function AnalyzerApp() {
                       {exploreAnalysis
                         ? exploreAnalysis.lines.map((l, i) => (
                             <div key={i}>
-                              {formatScore(l.score)} · {formatLine(fen, uciLineToSan(fen, l.pv), 5)}
+                              <span className="az-score">{formatScore(l.score)}</span> {formatLine(fen, uciLineToSan(fen, l.pv), 5)}
                             </div>
                           ))
-                        : 'Analysing…'}
+                        : 'Analysing'}
                     </div>
                     <button className="btn" onClick={() => setExplore(null)}>
                       Back to game
@@ -348,7 +348,7 @@ export function AnalyzerApp() {
                 />
                 {current && !explore ? (
                   <div className="az-explain">
-                    <MoveExplain move={current} orientation={orientation} idPrefix="az" />
+                    <MoveExplain move={current} orientation={orientation} idPrefix="az" player={game.source === 'screen' ? game.playerColor : null} />
                     <AskBox gameId={game.id} move={current} />
                   </div>
                 ) : null}

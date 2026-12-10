@@ -51,7 +51,7 @@ export function createTray(actions: TrayActions): { tray: Tray; refresh: () => v
         { label: 'Show or hide overlay', click: actions.toggleVisibility },
         { type: 'separator' },
         { label: 'Open Analyzer', click: actions.openAnalyzer },
-        { label: 'Settings…', click: actions.openSettings },
+        { label: 'Settings', click: actions.openSettings },
         { type: 'separator' },
         { label: 'Quit', click: actions.quit }
       ])

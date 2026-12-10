@@ -40,7 +40,7 @@ export function MoveList({
         ) : null}
       </button>
     ) : (
-      <span className="mv empty">…</span>
+      <span className="mv empty" />
     )
 
   return (

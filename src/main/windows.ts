@@ -1,6 +1,6 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'electron'
 import { preloadPath, rendererUrl } from './paths'
-import { BAR_SIZE, computeLayout, defaultBarPosition } from '../shared/layout'
+import { BAR_SIZE, PANEL_MIN_HEIGHT, PANEL_WIDTH, computeLayout, defaultBarPosition } from '../shared/layout'
 import type { EventChannel, EventMap } from '../shared/ipc'
 import type { BoardLocation, Settings } from '../shared/types'
 import type { SettingsStore } from './settings-store'
@@ -42,6 +42,15 @@ function pinOnTop(win: BrowserWindow): void {
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
 }
 
+/** Moves a rect so at least its top 44 px stay on some display. */
+function clampToDisplays(pos: { x: number; y: number }, width: number, height: number): { x: number; y: number } {
+  const d = screen.getDisplayMatching({ x: Math.round(pos.x), y: Math.round(pos.y), width, height }).workArea
+  return {
+    x: Math.min(Math.max(pos.x, d.x - width + 80), d.x + d.width - 80),
+    y: Math.min(Math.max(pos.y, d.y), d.y + d.height - 44)
+  }
+}
+
 /** Owns every window and keeps the overlay surfaces placed around the board. */
 export class WindowManager {
   bar!: BrowserWindow
@@ -53,6 +62,11 @@ export class WindowManager {
   private hidden = false
   private board: BoardLocation | null = null
   private panelExpanded = true
+  private panelShown = false
+  private draggingPanel = false
+  /** Last position we gave the panel, to tell our own moves from the user's. */
+  private lastPanelPos: { x: number; y: number } | null = null
+  private panelHeight = PANEL_MIN_HEIGHT
 
   constructor(private settings: SettingsStore) {}
 
@@ -96,13 +110,23 @@ export class WindowManager {
 
     this.panel = new BrowserWindow({
       ...floating,
+      movable: true,
       focusable: true,
-      width: 340,
+      width: PANEL_WIDTH,
       height: 520,
       webPreferences: webPreferences()
     })
     pinOnTop(this.panel)
     load(this.panel, 'panel')
+    // Dragging the header moves the panel; remember where the user put it.
+    this.panel.on('will-move', () => (this.draggingPanel = true))
+    this.panel.on('moved', () => {
+      this.draggingPanel = false
+      const [x, y] = this.panel.getPosition()
+      if (this.lastPanelPos && Math.abs(this.lastPanelPos.x - x) < 2 && Math.abs(this.lastPanelPos.y - y) < 2) return
+      this.lastPanelPos = { x, y }
+      this.settings.setPanelPosition({ x, y })
+    })
 
     screen.on('display-metrics-changed', () => this.place())
     screen.on('display-removed', () => this.place())
@@ -161,27 +185,54 @@ export class WindowManager {
     return !this.hidden
   }
 
-  /** Positions overlay and panel around the board, or hides them when there is no board. */
+  /** Forgets the dragged position so the panel sits next to the board again. */
+  resetPanel(): void {
+    this.settings.setPanelPosition(undefined)
+    this.place()
+  }
+
+  /** Hides the panel until the next board is found; used when watching stops. */
+  hidePanel(): void {
+    this.panelShown = false
+    this.place()
+  }
+
+  /**
+   * Keeps the overlay on the board and the panel next to it (or where the user
+   * dragged it). The overlay hides when the board is gone, since it has nothing to
+   * line up with; the panel stays put so it doesn't flicker when the board is
+   * briefly covered.
+   */
   place(): void {
     if (this.hidden) return
     const s: Settings = this.settings.get()
-    if (!this.board) {
+    let auto: { x: number; y: number } | null = null
+    let display = screen.getDisplayNearestPoint(this.bar.getBounds())
+    if (this.board) {
+      display =
+        screen.getAllDisplays().find((d) => d.id === this.board?.displayId) ?? screen.getDisplayMatching(this.board.rect)
+      const layout = computeLayout(this.board.rect, display.workArea, s.panelSide)
+      this.overlay.setBounds(layout.overlay)
+      this.overlay.showInactive()
+      auto = { x: layout.panel.x, y: layout.panel.y }
+      this.panelHeight = layout.panel.height
+      this.panelShown = true
+    } else {
       this.overlay.hide()
+    }
+
+    if (!this.panelShown) {
       this.panel.hide()
       return
     }
-    const display =
-      screen.getAllDisplays().find((d) => d.id === this.board?.displayId) ??
-      screen.getDisplayMatching(this.board.rect)
-    const layout = computeLayout(this.board.rect, display.workArea, s.panelSide)
-    this.overlay.setBounds(layout.overlay)
-    this.overlay.showInactive()
-    if (this.panelExpanded) {
-      this.panel.setBounds(layout.panel)
-    } else {
-      this.panel.setBounds({ ...layout.panel, height: 44 })
-    }
-    this.panel.showInactive()
+    if (this.draggingPanel) return
+    const saved = this.settings.getPanelPosition()
+    const height = this.panelExpanded ? this.panelHeight : 44
+    let pos = saved ?? auto ?? this.lastPanelPos ?? { x: display.workArea.x + display.workArea.width - PANEL_WIDTH - 16, y: display.workArea.y + 80 }
+    pos = clampToDisplays(pos, PANEL_WIDTH, height)
+    this.lastPanelPos = pos
+    this.panel.setBounds({ x: Math.round(pos.x), y: Math.round(pos.y), width: PANEL_WIDTH, height: Math.round(height) })
+    if (!this.panel.isVisible()) this.panel.showInactive()
   }
 
   broadcast<C extends EventChannel>(channel: C, payload: EventMap[C]): void {

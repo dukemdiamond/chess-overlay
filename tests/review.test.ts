@@ -22,7 +22,7 @@ describe('reviewMove', () => {
     expect(m.bestSan).toBe('Nf1')
     expect(m.refutation?.san[0]).toBe('Qxf3')
     expect(m.motifs[0].kind).toBe('hanging')
-    expect(m.explanation).toBe('Leaves the knight on f3 loose. 1...Qxf3 wins it. Best was Nf1 (0.0).')
+    expect(m.explanation).toBe('Leaves the knight on f3 loose. Qxf3 wins it. Best was Nf1 (0.0).')
   })
 
   it('grades the engine move as best without a second search', () => {

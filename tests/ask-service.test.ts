@@ -112,7 +112,7 @@ withEngine('AskService', () => {
     expect(first.system[0].cache_control).toEqual({ type: 'ephemeral' })
     expect(first.output_config).toEqual({ effort: 'low' })
     expect(first.tools[0].name).toBe('engine_analyse')
-    expect(first.messages[0].content).toContain('Move: 1. e4 by White')
+    expect(first.messages[0].content).toContain('Move: e4 by White (move 1)')
     expect(first.messages[0].content).toContain('Question: Why is e4 good?')
 
     // second request carries the Stockfish result for the position after 1.e4 f6

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { GradeBadge } from '../ui/GradeBadge'
 import { keysFor, useLive, useSettings } from '../ui/useLive'
-import { numberedSan } from '@shared/board'
+import { SideTag } from '../ui/SideTag'
+import { sideToMove } from '@shared/board'
 import type { WatchState } from '@shared/types'
 
 const STATUS: Record<WatchState, string> = {
@@ -61,7 +62,8 @@ export function BarApp() {
       </button>
       {last ? (
         <span className="pill-move" key={last.ply}>
-          {numberedSan(last.fenBefore, last.san)}
+          <SideTag color={sideToMove(last.fenBefore)} player={live?.playerColor} />
+          {last.san}
           <GradeBadge grade={last.grade} size={16} />
         </span>
       ) : null}
