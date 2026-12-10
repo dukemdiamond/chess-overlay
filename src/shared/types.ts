@@ -1,3 +1,4 @@
+import type { Mode } from './modes'
 export type Color = 'w' | 'b'
 
 /** Engine score from White's point of view. */
@@ -166,11 +167,10 @@ export interface Settings {
   refineDepth: number
   badgeGrades: Grade[]
   panelSide: 'auto' | 'left' | 'right'
-  showEvalBar: boolean
-  /** Grade badge on the board after each move. */
-  showBadges: boolean
-  /** Move review panel next to the board. */
-  showPanel: boolean
+  /** Active mode: 'all', 'learn' or a custom mode's id. */
+  modeId: string
+  customModes: Mode[]
+  panelSize: 'small' | 'medium' | 'large'
   launchAtLogin: boolean
   askEffort: 'low' | 'medium'
   /** Linked chess.com account, or empty. */

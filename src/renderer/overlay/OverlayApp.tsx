@@ -4,6 +4,7 @@ import { GradeBadge } from '../ui/GradeBadge'
 import { useLive, useSettings } from '../ui/useLive'
 import { EVAL_BAR_GAP, EVAL_BAR_WIDTH } from '@shared/layout'
 import type { Color } from '@shared/types'
+import { activeMode } from '@shared/modes'
 
 function useWindowSize(): { w: number; h: number } {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -33,15 +34,20 @@ export function OverlayApp() {
 
   const bottom = live.playerColor
   const last = live.moves.at(-1)
+  const view = settings ? activeMode(settings).view : null
   const showBadge =
-    settings?.showBadges !== false && last && last.fenAfter === live.fen && (settings?.badgeGrades ?? []).includes(last.grade)
+    view?.badges !== false &&
+    last &&
+    last.fenAfter === live.fen &&
+    (!view?.ownMovesOnly || last.color === live.playerColor) &&
+    (settings?.badgeGrades ?? []).includes(last.grade)
   const sq = h / 8
   const badge = Math.max(16, Math.min(28, Math.round(sq * 0.28)))
   const dim = live.watch !== 'watching'
 
   return (
     <div className="overlay-root">
-      {settings?.showEvalBar !== false ? (
+      {view?.evalBar !== false ? (
         <div className={`overlay-eval ${dim ? 'dim' : ''}`} style={{ width: EVAL_BAR_WIDTH, height: h }}>
           <EvalBar score={live.eval} bottom={bottom} />
         </div>

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { cpus } from 'node:os'
 import { app, safeStorage } from 'electron'
 import { defaultSettings } from '../shared/settings'
+import { cleanModes, fromOldSwitches } from '../shared/modes'
 import type { Settings } from '../shared/types'
 
 interface StoredFile {
@@ -27,6 +28,14 @@ export class SettingsStore {
     } catch {
       this.data = { settings: {} }
     }
+    const old = this.data.settings as Record<string, unknown>
+    if ('showPanel' in old || 'showEvalBar' in old || 'showBadges' in old) {
+      const modes = 'modeId' in old ? null : fromOldSwitches(old)
+      delete old['showPanel']
+      delete old['showEvalBar']
+      delete old['showBadges']
+      if (modes) Object.assign(old, modes)
+    }
   }
 
   get(): Settings {
@@ -36,6 +45,7 @@ export class SettingsStore {
       ...base,
       ...stored,
       shortcuts: { ...base.shortcuts, ...(stored.shortcuts ?? {}) },
+      customModes: cleanModes(stored.customModes),
       hasApiKey: Boolean(this.data.apiKey) || Boolean(process.env['ANTHROPIC_API_KEY'])
     }
   }

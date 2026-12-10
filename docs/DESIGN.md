@@ -52,7 +52,7 @@ The overlay follows Cluely's conventions: an ask bar at the top of the screen, d
 
 | Surface | Window | What it shows | Mouse |
 |---|---|---|---|
-| Bar | `bar` | Ask input, bishop logo, status, last move with side and grade, Why, toggles (panel, eval bar, badges, pause, hide), History with this game's moves and past games | Interactive; drag anywhere to move |
+| Bar | `bar` | Ask input, bishop logo, status, last move with side and grade, mode button, Why, toggles (panel, eval bar, badges, pause, hide) with hover labels, History with this game's moves and past games | Interactive; drag anywhere to move |
 | Overlay | `overlay` | Eval bar to the left of the board, grade badge on the last move's square | Click-through |
 | Panel | `panel` | Explanation of the selected move, best move now, animated line, quick actions, Ask input, chat | Interactive; drag the header to move |
 | Analyzer | `analyzer` | Game library, full review, settings | Normal window |
@@ -145,7 +145,7 @@ The app can only learn a board theme from a starting position, so a new theme ne
 
 A normal window with an inset title bar that follows the system light or dark setting.
 
-- **Sidebar:** the game list (date, colour, result, both accuracies, counts of ?? ? ?!), filters, an Import PGN button, and Settings.
+- **Sidebar:** the game list (date, colour, Won/Lost/Draw, both accuracies, counts of ?? ? ?!), an Import PGN button, and Settings.
 - **Main area:**
   - Board with the eval bar on the left and badges.
   - Move list with grade symbols.
@@ -153,7 +153,8 @@ A normal window with an inset title bar that follows the system light or dark se
   - Summary card.
   - The same explanation and Ask components as the panel.
 - **Chess.com view:** for a linked username, rating cards per time control (rating now, change over the period, best, record), a line chart of rating after each rated game for the selected time control, and the recent games with Analyze buttons. Data comes from the public API (`api.chess.com/pub/player/...`), fetched by the main process one request at a time with a generic User-Agent and cached; finished months are cached for the session. Imported games keep chess.com's id (`games.external_id`), so a game is only imported once, and the username sets which side the player was.
-- **Settings view:** takes the whole window, laid out like Cluely's settings. A sidebar lists General, Overlay, Engine, Keyboard Shortcuts, AI and About, each with a coloured icon tile. Each page opens with a header card (large tile, title, one line of description), followed by grouped cards whose rows have an icon tile, a title, a subtitle and a switch, menu or field on the right. Shortcut rows show grey key-cap chips.
+- **Modes:** a mode is a named set of switches for what the overlay shows: eval bar, grade badges, only grade my moves, move panel, better move, line, explanation and Ask. All and Learn are built in and never change; flipping a switch while in one makes a custom copy. Custom modes can be renamed and deleted.
+- **Settings view:** takes the whole window, laid out like Cluely's settings. A sidebar lists General, Modes, Overlay, Engine, Keyboard Shortcuts, AI, Chess.com and About, each with a coloured icon tile. Each page opens with a header card (large tile, title, one line of description), followed by grouped cards whose rows have an icon tile, a title, a subtitle and a switch, menu or field on the right. Shortcut rows show grey key-cap chips.
 
 ## 4. Architecture
 

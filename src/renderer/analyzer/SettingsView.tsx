@@ -4,8 +4,9 @@ import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
 import { ConnectChessCom } from './ChessComView'
 import type { Settings, ShortcutAction } from '@shared/types'
+import { activeMode, addMode, allModes, deleteMode, isBuiltin, renameMode, setViewOption, VIEW_LABELS, type ModeView } from '@shared/modes'
 
-type Section = 'general' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'about'
+type Section = 'general' | 'modes' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'about'
 
 const ICON: Record<string, ReactNode> = {
   gear: (
@@ -34,8 +35,12 @@ const ICON: Record<string, ReactNode> = {
   dial: <path d="M8 3a6.5 6.5 0 0 1 6.5 6.5c0 1.2-.3 2.3-.9 3.3H2.4a6.5 6.5 0 0 1 5.6-9.8zm2.8 2.8L7.4 9.1a.9.9 0 1 0 1.3 1.3z" />
 }
 
+const VIEW_ORDER: (keyof ModeView)[] = ['evalBar', 'badges', 'ownMovesOnly', 'panel', 'better', 'line', 'explanation', 'ask']
+const PANEL_PARTS = new Set<keyof ModeView>(['better', 'line', 'explanation', 'ask'])
+
 const NAV: { id: Section; label: string; icon: string; tint: string; blurb: string }[] = [
   { id: 'general', label: 'General', icon: 'gear', tint: '#8e8e93', blurb: 'How the app starts.' },
+  { id: 'modes', label: 'Modes', icon: 'dial', tint: '#c2410c', blurb: 'Choose what the overlay shows.' },
   { id: 'overlay', label: 'Overlay', icon: 'layers', tint: '#2c66aa', blurb: 'What you see around the board.' },
   { id: 'engine', label: 'Engine', icon: 'bolt', tint: '#3f9b4f', blurb: 'Stockfish grades every move.' },
   { id: 'keybinds', label: 'Keyboard Shortcuts', icon: 'keyboard', tint: '#6e5bd8', blurb: 'Click a shortcut, then press the new keys. They work in any app.' },
@@ -62,9 +67,23 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) 
   )
 }
 
-function Row({ icon, tint, title, sub, children }: { icon?: string; tint?: string; title: string; sub?: ReactNode; children?: ReactNode }) {
+function Row({
+  icon,
+  tint,
+  title,
+  sub,
+  className = '',
+  children
+}: {
+  icon?: string
+  tint?: string
+  title: string
+  sub?: ReactNode
+  className?: string
+  children?: ReactNode
+}) {
   return (
-    <div className="st-row">
+    <div className={`st-row ${className}`}>
       {icon ? <Tile icon={icon} tint={tint ?? '#8e8e93'} size={28} /> : null}
       <div className="st-row-text">
         <div className="st-row-title">{title}</div>
@@ -118,6 +137,64 @@ function toAccelerator(e: KeyboardEvent): string | null {
   if (!parts.length) return null
   parts.push(k === '|' ? '\\' : k)
   return parts.join('+')
+}
+
+function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<void> | void }) {
+  const mode = activeMode(s)
+  const builtin = isBuiltin(mode.id)
+  return (
+    <>
+      <Group title="Mode">
+        {allModes(s).map((m) => (
+          <div key={m.id} className={`st-row st-mode ${m.id === mode.id ? 'on' : ''}`} onClick={() => void save({ modeId: m.id })}>
+            <span className="st-radio" />
+            <div className="st-row-text">
+              {isBuiltin(m.id) ? (
+                <div className="st-row-title">{m.name}</div>
+              ) : (
+                <input
+                  className="st-mode-name"
+                  defaultValue={m.name}
+                  maxLength={24}
+                  aria-label="Mode name"
+                  onClick={(e) => e.stopPropagation()}
+                  onFocus={() => void save({ modeId: m.id })}
+                  onBlur={(e) => void save(renameMode(s, m.id, e.target.value))}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
+              )}
+              {m.id === 'all' ? <div className="st-row-sub">Everything on.</div> : null}
+              {m.id === 'learn' ? <div className="st-row-sub">No eval bar. Only your moves are graded.</div> : null}
+            </div>
+            {isBuiltin(m.id) ? null : (
+              <button
+                className="btn st-mode-delete"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void save(deleteMode(s, m.id))
+                }}
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        ))}
+        <div className="st-row">
+          <button className="btn" onClick={() => void save(addMode(s))}>
+            New mode
+          </button>
+        </div>
+      </Group>
+      <Group title={`What ${mode.name} shows`}>
+        {VIEW_ORDER.map((key) => (
+          <Row key={key} className={PANEL_PARTS.has(key) && !mode.view.panel ? 'st-dim' : ''} title={VIEW_LABELS[key].title} sub={VIEW_LABELS[key].sub}>
+            <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => void save(setViewOption(s, key, v))} />
+          </Row>
+        ))}
+      </Group>
+      {builtin ? <p className="st-note">Changing a switch here makes a new mode, so {mode.name} stays as it is.</p> : null}
+    </>
+  )
 }
 
 export function SettingsView({ onClose }: { onClose: () => void }) {
@@ -211,11 +288,17 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             </Group>
           ) : null}
 
+          {section === 'modes' ? <ModesSection s={s} save={save} /> : null}
+
           {section === 'overlay' ? (
             <>
-              <Group title="Around the board">
-                <Row icon="panel" tint="#2c66aa" title="Move panel" sub="Shows why each move is good or bad.">
-                  <Switch label="Move panel" on={s.showPanel} onChange={(v) => void save({ showPanel: v })} />
+              <Group title="Panel">
+                <Row icon="panel" tint="#2c66aa" title="Panel size" sub="Also from the button in the panel.">
+                  <select value={s.panelSize} onChange={(e) => void save({ panelSize: e.target.value as Settings['panelSize'] })}>
+                    <option value="small">Small</option>
+                    <option value="medium">Medium</option>
+                    <option value="large">Large</option>
+                  </select>
                 </Row>
                 <Row icon="side" tint="#2c66aa" title="Panel side" sub="Until you drag it somewhere else.">
                   <select value={s.panelSide} onChange={(e) => void save({ panelSide: e.target.value as Settings['panelSide'] })}>
@@ -223,12 +306,6 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                     <option value="right">Right</option>
                     <option value="left">Left</option>
                   </select>
-                </Row>
-                <Row icon="evalbar" tint="#4b4b52" title="Eval bar" sub="To the left of the board, from your side.">
-                  <Switch label="Eval bar" on={s.showEvalBar} onChange={(v) => void save({ showEvalBar: v })} />
-                </Row>
-                <Row icon="badge" tint="#81b64c" title="Grade badges" sub="On the square a move landed on.">
-                  <Switch label="Grade badges" on={s.showBadges} onChange={(v) => void save({ showBadges: v })} />
                 </Row>
               </Group>
               <Group title="Badges for">
