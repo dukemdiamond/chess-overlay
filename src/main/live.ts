@@ -46,6 +46,8 @@ const BOARD_GRACE_MS = 1500
 export class LiveService {
   private tracker = new GameTracker()
   private run: Run | null = null
+  /** The game that just ended, still shown until the next one starts. */
+  private lastRun: Run | null = null
   private chain: Promise<void> = Promise.resolve()
   private watch: WatchState = 'paused'
   private board: BoardLocation | null = null
@@ -61,14 +63,15 @@ export class LiveService {
   }
 
   state(): LiveState {
+    const shown = this.run ?? this.lastRun
     return {
       watch: this.watch,
       board: this.board,
-      gameId: this.run?.id ?? null,
+      gameId: shown?.id ?? null,
       playerColor: this.bottom,
-      fen: this.tracker.fen ?? START_FEN,
+      fen: this.tracker.fen ?? shown?.fens.at(-1) ?? START_FEN,
       eval: this.eval,
-      moves: this.run?.moves ?? []
+      moves: shown?.moves ?? []
     }
   }
 
@@ -82,6 +85,7 @@ export class LiveService {
   /** Stops watching and closes the current game. */
   pause(): void {
     this.endRun()
+    this.lastRun = null
     this.tracker.reset()
     this.setWatch('paused')
   }
@@ -164,6 +168,7 @@ export class LiveService {
     })
     if (gap) this.deps.repo.updateGame(id, { hasGaps: true })
     this.run = { id, fens: [fen], ucis: [], moves: [], finished: false }
+    this.lastRun = null
     this.eval = null
     this.analyseCurrent(fen)
     this.deps.emit.gamesChanged()
@@ -175,10 +180,13 @@ export class LiveService {
     if (!run || run.finished) return
     run.finished = true
     this.run = null
+    this.lastRun = run
     this.chain = this.chain.then(() => {
       const { repo, games } = this.deps
       if (repo.deleteEmptyGame(run.id)) {
+        if (this.lastRun === run) this.lastRun = null
         this.deps.emit.gamesChanged()
+        this.push()
         return
       }
       repo.updateGame(run.id, { endedAt: Date.now(), ...(result ? { result } : {}) })
@@ -266,7 +274,7 @@ export class LiveService {
     run.moves[ev.ply] = move
     repo.putMove(run.id, move)
     this.deps.emit.move(run.id, move)
-    if (run === this.run) this.push()
+    if (run === this.run || run === this.lastRun) this.push()
     this.deps.emit.gamesChanged()
   }
 }
