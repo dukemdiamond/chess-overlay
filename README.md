@@ -21,6 +21,7 @@ It watches a 2D board in any browser or app, follows the game, and runs Stockfis
 - **Ask.** Ask Claude why a move is good or bad, type a question in the bar, or press Why in the panel. Claude can run Stockfish on what-if lines, and the lines it used are shown under the answer.
 - **Bar.** Ask box, watch status, the last move, the current mode, toggles for the panel, eval bar and badges, and a History list with this game's moves and your past games. Hover an icon to see what it does.
 - **Modes.** All shows everything. Learn hides the eval bar and only grades your own moves. Make your own in Settings > Modes and pick which parts of the overlay it shows. The mode button in the bar switches between them.
+- **Out of the way.** The eval bar and panel hide while the Analyzer is in front, and stay on the desktop where the board is when you switch desktops. When a game ends in checkmate, it opens in the Analyzer (you can turn this off in Settings > General).
 - **Panel size.** Small, Medium or Large, from the S/M/L button in the panel or in Settings.
 - **Chess.com account.** Link your username to see your ratings per time control, a rating-over-time chart and your recent games. Send any of them to the Analyzer for a full review. Only chess.com's public API is used: no login, and the app identifies itself with a generic User-Agent.
 - **Analyzer.** Every game the overlay sees is saved. Review it later with the move list, eval graph, accuracy, grade counts and a free-exploration board. PGN import and export.
