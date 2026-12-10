@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { MoveExplain } from '../ui/MoveExplain'
 import { keysFor, useLive, useSelectedPly, useSettings } from '../ui/useLive'
-import { numberedSan } from '@shared/board'
+import { moveNumber } from '@shared/board'
+import { SideTag } from '../ui/SideTag'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { AskBox } from '../ui/AskBox'
 
 /** Explanation panel next to the board. */
@@ -38,13 +40,21 @@ export function PanelApp() {
 
   return (
     <div className={`panel ${expanded ? '' : 'collapsed'}`}>
-      <div className="panel-head">
+      <div className="panel-head" onDoubleClick={() => void window.api.invoke('window:resetPanel')} title="Drag to move. Double-click to put it back next to the board.">
         <button className="icon-btn" disabled={!move || ply <= 0} onClick={() => select(ply - 1)} title="Previous move">
           ‹
         </button>
         <span className="panel-title">
-          {move ? numberedSan(move.fenBefore, move.san) : 'Move review'}
-          {move && ply < moves.length - 1 ? <span className="panel-sub"> · {moves.length - 1 - ply} back</span> : null}
+          {move ? (
+            <>
+              <SideTag color={move.color} player={live.playerColor} />
+              <span>
+                {move.san} <span className="panel-sub">move {moveNumber(move.fenBefore)}</span>
+              </span>
+            </>
+          ) : (
+            'Move review'
+          )}
         </span>
         <button
           className="icon-btn"
@@ -55,6 +65,11 @@ export function PanelApp() {
           ›
         </button>
         <span className="pill-spacer" />
+        {move && ply < moves.length - 1 ? (
+          <button className="back-chip" onClick={() => select(moves.length - 1)} title="Back to the latest move">
+            {moves.length - 1 - ply} back
+          </button>
+        ) : null}
         <button className="icon-btn" onClick={() => setExpanded((e) => !e)} title={expanded ? 'Collapse' : 'Expand'}>
           {expanded ? '–' : '+'}
         </button>
@@ -63,7 +78,9 @@ export function PanelApp() {
         <>
           <div className="panel-body" ref={scroller}>
             {move ? (
-              <MoveExplain key={`${live.gameId}-${move.ply}`} move={move} orientation={live.playerColor} idPrefix="panel" />
+              <ErrorBoundary resetKey={`${live.gameId}-${move.ply}`}>
+                <MoveExplain key={`${live.gameId}-${move.ply}`} move={move} orientation={live.playerColor} idPrefix="panel" player={live.playerColor} />
+              </ErrorBoundary>
             ) : (
               <p className="panel-hint">
                 {live.watch === 'waiting-for-start'

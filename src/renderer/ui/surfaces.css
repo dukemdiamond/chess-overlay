@@ -197,6 +197,46 @@
   gap: 4px;
   padding: 0 8px;
   border-bottom: 1px solid var(--border-soft);
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+
+.panel-head button {
+  -webkit-app-region: no-drag;
+}
+
+.back-chip {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.back-chip:hover {
+  filter: brightness(1.2);
+}
+
+.render-error {
+  color: var(--text-2);
+  padding: 12px 4px;
+}
+
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #7aa7ff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
 }
 
 .panel.collapsed .panel-head {

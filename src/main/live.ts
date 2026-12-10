@@ -36,7 +36,7 @@ export interface LiveDeps {
 
 const MIN_CONFIDENCE = 0.2
 /** How long the board may be missing before the overlay hides. */
-const BOARD_GRACE_MS = 1500
+const BOARD_GRACE_MS = 4000
 
 /**
  * Turns capture reports into recorded, graded games. Grading searches ahead: the

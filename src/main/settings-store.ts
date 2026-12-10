@@ -9,6 +9,8 @@ interface StoredFile {
   settings: Partial<Settings>
   apiKey?: string
   bar?: { x: number; y: number }
+  /** Where the user dragged the panel; unset means "next to the board". */
+  panel?: { x: number; y: number }
   templates?: unknown
 }
 
@@ -80,6 +82,16 @@ export class SettingsStore {
 
   setBarPosition(pos: { x: number; y: number }): void {
     this.data.bar = pos
+    this.save()
+  }
+
+  getPanelPosition(): { x: number; y: number } | undefined {
+    return this.data.panel
+  }
+
+  setPanelPosition(pos: { x: number; y: number } | undefined): void {
+    if (pos) this.data.panel = pos
+    else delete this.data.panel
     this.save()
   }
 
