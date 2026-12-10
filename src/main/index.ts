@@ -8,6 +8,7 @@ import { Repo } from './db/repo'
 import { EngineManager, findEngine } from './engine/manager'
 import { GameService } from './games'
 import { LiveService } from './live'
+import { AskService } from './ask'
 import { resourcesDir } from './paths'
 import { fakeScreenFrames, readDevImport, snapshotWindows } from './dev'
 import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '../shared/ipc'
@@ -49,6 +50,19 @@ app.whenReady().then(() => {
     }, 150)
   }
   const games = new GameService(repo, engine, notifyGames, () => settings.get().refineDepth)
+
+  const ask = new AskService({
+    repo,
+    engine,
+    apiKey: () => settings.getApiKey(),
+    effort: () => settings.get().askEffort,
+    emit: {
+      chunk: (key, text) => windows.broadcast('ask:chunk', { ...key, text }),
+      status: (key, status) => windows.broadcast('ask:status', { ...key, status }),
+      done: (key, message) => windows.broadcast('ask:done', { ...key, message }),
+      error: (key, error) => windows.broadcast('ask:error', { ...key, error })
+    }
+  })
 
   // Selected move in the panel; null follows the latest move.
   let selected: number | null = null
@@ -187,7 +201,13 @@ app.whenReady().then(() => {
     nextMove: () => step(1),
     scrollUp: () => windows.sendTo('panel', 'panel:scroll', { direction: 'up' }),
     scrollDown: () => windows.sendTo('panel', 'panel:scroll', { direction: 'down' }),
-    clearChat: () => undefined
+    clearChat: () => {
+      const s = live.state()
+      if (s.gameId === null || !s.moves.length) return
+      const key = { gameId: s.gameId, ply: selected ?? s.moves.length - 1 }
+      ask.clear(key)
+      windows.broadcast('ask:cleared', key)
+    }
   }
 
   const applyShortcuts = (): void => {
@@ -250,6 +270,14 @@ app.whenReady().then(() => {
   })
 
   handle('ask:why', () => askWhy())
+  handle('ask:send', (req) => {
+    void ask.send(req)
+  })
+  handle('ask:history', (key) => ask.history(key))
+  handle('ask:clear', (key) => {
+    ask.clear(key)
+    windows.broadcast('ask:cleared', key)
+  })
   handle('window:openAnalyzer', (payload) => windows.openAnalyzer(payload ?? {}))
   handle('window:toggleVisibility', () => {
     windows.toggleVisibility()

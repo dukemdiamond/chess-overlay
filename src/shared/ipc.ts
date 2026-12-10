@@ -86,6 +86,7 @@ export interface EventMap {
   'ask:status': AskKey & { status: string }
   'ask:done': AskKey & { message: ChatMessage }
   'ask:error': AskKey & { error: string }
+  'ask:cleared': AskKey
   'ask:trigger': { question: string }
   'panel:scroll': { direction: 'up' | 'down' }
   'analyzer:open': { gameId?: number; view?: 'settings' }
@@ -147,6 +148,7 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'ask:status',
   'ask:done',
   'ask:error',
+  'ask:cleared',
   'ask:trigger',
   'panel:scroll',
   'analyzer:open',
