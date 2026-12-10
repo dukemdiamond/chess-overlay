@@ -15,7 +15,13 @@ export function MoveList({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    ref.current?.querySelector('.mv.selected')?.scrollIntoView({ block: 'nearest' })
+    // scroll only the list itself; scrollIntoView would also scroll the page around it
+    const box = ref.current
+    const el = box?.querySelector<HTMLElement>('.mv.selected')
+    if (!box || !el) return
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    if (top < box.scrollTop) box.scrollTop = top - 4
+    else if (top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + el.offsetHeight - box.clientHeight + 4
   }, [selected])
 
   const rows: { num: number; w?: GradedMove; b?: GradedMove }[] = []

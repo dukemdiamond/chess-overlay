@@ -1009,3 +1009,221 @@ select {
   color: var(--text-2);
   font-size: 12px;
 }
+
+/* ---- review progress ---- */
+.az-review {
+  padding: 8px 20px 10px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.az-review-text {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.az-review-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hover);
+  overflow: hidden;
+}
+
+.az-review-track.wide {
+  width: 280px;
+}
+
+.az-review-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--chart-line);
+  transition: width 300ms ease;
+}
+
+.az-splash {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  --pawn: var(--text);
+}
+
+.az-splash h3 {
+  margin: 8px 0 0;
+  font-size: 17px;
+}
+
+.az-splash p {
+  margin: 0 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- board controls ---- */
+.az-controls {
+  display: flex;
+  gap: 6px;
+  width: min(100%, calc(100vh - 260px));
+}
+
+.az-ctl {
+  flex: 1;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.az-ctl.wide {
+  flex: 1.6;
+}
+
+.az-ctl:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.az-ctl:disabled {
+  color: var(--text-2);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---- grade counts ---- */
+.count-btn {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 26px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.count-btn:hover {
+  background: var(--selected);
+}
+
+.count-zero {
+  color: var(--text-2);
+  opacity: 0.6;
+}
+
+/* ---- engine lines ---- */
+.az-lines-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.az-lines-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.st-switch.small {
+  transform: scale(0.8);
+  transform-origin: right center;
+}
+
+.az-lines {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.az-line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.az-line-score {
+  flex: none;
+  width: 44px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.az-line-moves {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.az-line-move {
+  font: inherit;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.az-line-move:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.az-line-depth,
+.az-line-wait {
+  font-size: 11px;
+}
+
+/* ---- retry ---- */
+.az-retry-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.az-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.az-retry {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  --pawn: var(--text);
+}
+
+.az-retry.right {
+  border-color: rgba(129, 182, 76, 0.7);
+}
+
+.az-retry.wrong {
+  border-color: rgba(202, 52, 49, 0.6);
+}
+
+.az-retry-text {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 500;
+}
+
+.az-retry-actions {
+  display: flex;
+  gap: 8px;
+}

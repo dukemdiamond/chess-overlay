@@ -1,5 +1,6 @@
 import type { ChessComHistory, ChessComOverview } from './chesscom'
 import type {
+  ReviewProgress,
   Analysis,
   ChatMessage,
   GameDetail,
@@ -67,6 +68,7 @@ export interface InvokeMap {
   'live:relocate': { args: []; result: void }
   'live:openScreenSettings': { args: []; result: void }
   'games:list': { args: []; result: GameSummary[] }
+  'games:progress': { args: []; result: ReviewProgress[] }
   'games:get': { args: [number]; result: GameDetail | null }
   'games:importPgn': { args: [string]; result: number[] }
   'games:delete': { args: [number]; result: void }
@@ -97,6 +99,8 @@ export interface EventMap {
   'live:eval': { fen: string; eval: Score; depth: number }
   'live:select': { ply: number }
   'games:changed': void
+  /** Reviews running or waiting, sent as they move along. */
+  'games:review': ReviewProgress[]
   'ask:chunk': AskKey & { text: string }
   'ask:status': AskKey & { status: string }
   'ask:done': AskKey & { message: ChatMessage }
@@ -148,6 +152,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'live:relocate',
   'live:openScreenSettings',
   'games:list',
+  'games:progress',
   'games:get',
   'games:importPgn',
   'games:delete',
@@ -174,6 +179,7 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'live:eval',
   'live:select',
   'games:changed',
+  'games:review',
   'ask:chunk',
   'ask:status',
   'ask:done',
