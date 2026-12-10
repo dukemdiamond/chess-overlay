@@ -2,9 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import logo from '../../../resources/icons/logo.png'
 import { GradeBadge } from '../ui/GradeBadge'
 import { SideTag } from '../ui/SideTag'
-import { keysFor, useLive, useSettings } from '../ui/useLive'
+import { keysFor, latestOwnPly, useLive, useSettings } from '../ui/useLive'
 import { sideToMove } from '@shared/board'
 import type { ShortcutAction, WatchState } from '@shared/types'
+import { activeMode, nextMode, setViewOption } from '@shared/modes'
+import { BAR_HISTORY_HEIGHT, BAR_SIZE } from '@shared/layout'
+
+const TIP_ROOM = 34
 import { History } from './History'
 
 const STATUS: Record<WatchState, string> = {
@@ -83,11 +87,15 @@ export function BarApp() {
   const live = useLive()
   const settings = useSettings()
   const watch = live?.watch ?? 'paused'
-  const last = live?.moves.at(-1)
+  const view = settings ? activeMode(settings).view : null
+  const last = live ? live.moves[view?.ownMovesOnly ? latestOwnPly(live) : live.moves.length - 1] : undefined
   const paused = watch === 'paused'
   const [notice, setNotice] = useState('')
   const [question, setQuestion] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
+  // hover labels hang below the bar, so the window grows a little while the pointer is on the controls
+  const [tipRoom, setTipRoom] = useState(false)
+  const tipTimer = useRef<number | undefined>(undefined)
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -103,7 +111,8 @@ export function BarApp() {
     }
   }, [])
   useEffect(() => window.api.on('bar:history', () => setHistoryOpen((o) => !o)), [])
-  useEffect(() => void window.api.invoke('window:setBarExpanded', historyOpen), [historyOpen])
+  const cardHeight = BAR_SIZE.height + (historyOpen ? BAR_HISTORY_HEIGHT : 0)
+  useEffect(() => void window.api.invoke('window:setBarHeight', cardHeight + (tipRoom && !historyOpen ? TIP_ROOM : 0)), [cardHeight, tipRoom, historyOpen])
 
   const onStatus = () => {
     if (watch === 'needs-permission') void window.api.invoke('live:openScreenSettings')
@@ -123,12 +132,12 @@ export function BarApp() {
     const keys = settings ? keysFor(settings, action).join('') : ''
     return keys ? `${label} (${keys})` : label
   }
-  const toggle = (key: 'showPanel' | 'showEvalBar' | 'showBadges') => {
-    if (settings) void window.api.invoke('settings:set', { [key]: !settings[key] })
+  const toggle = (key: 'panel' | 'evalBar' | 'badges') => {
+    if (settings && view) void window.api.invoke('settings:set', setViewOption(settings, key, !view[key]))
   }
 
   return (
-    <div className={`bar-card ${historyOpen ? 'open' : ''}`}>
+    <div className={`bar-card ${historyOpen ? 'open' : ''}`} style={{ height: cardHeight }}>
       <form
         className="bar-ask"
         onSubmit={(e) => {
@@ -149,12 +158,21 @@ export function BarApp() {
           placeholder={last ? `Ask about ${last.san}` : 'Ask about the current move'}
           spellCheck={false}
         />
-        <button className="bar-send" type="submit" disabled={!question.trim()} title="Ask">
+        <button className="bar-send" type="submit" disabled={!question.trim()} data-tip="Ask">
           {ICONS.send}
         </button>
       </form>
 
-      <div className="bar-row">
+      <div
+        className="bar-row"
+        onMouseEnter={() => {
+          clearTimeout(tipTimer.current)
+          setTipRoom(true)
+        }}
+        onMouseLeave={() => {
+          tipTimer.current = window.setTimeout(() => setTipRoom(false), 250)
+        }}
+      >
         <img className="bar-logo" src={logo} alt="" draggable={false} />
         <button className={`bar-status ${clickable ? 'link' : ''}`} onClick={onStatus} disabled={!clickable}>
           <span className={`dot dot-${watch}`} />
@@ -168,43 +186,52 @@ export function BarApp() {
           </span>
         ) : null}
         <span className="bar-spacer" />
-        <button className="bar-chip" onClick={() => void window.api.invoke('ask:why')} title="Ask why about the selected move">
+        {settings ? (
+          <button
+            className="bar-mode"
+            onClick={() => void window.api.invoke('settings:set', { modeId: nextMode(settings) })}
+            data-tip="Switch mode"
+          >
+            {activeMode(settings).name}
+          </button>
+        ) : null}
+        <button className="bar-chip" onClick={() => void window.api.invoke('ask:why')} data-tip={hint('Ask why', 'askWhy')}>
           <span>Why</span>
           {settings ? <Keys keys={keysFor(settings, 'askWhy')} /> : null}
         </button>
         <span className="bar-icons">
           <button
-            className={`bar-icon ${settings?.showPanel ? 'on' : ''}`}
-            onClick={() => toggle('showPanel')}
-            title={hint('Move panel', 'togglePanel')}
+            className={`bar-icon ${view?.panel ? 'on' : ''}`}
+            onClick={() => toggle('panel')}
+            data-tip={hint('Panel', 'togglePanel')}
           >
             {ICONS.panel}
           </button>
           <button
-            className={`bar-icon ${settings?.showEvalBar ? 'on' : ''}`}
-            onClick={() => toggle('showEvalBar')}
-            title={hint('Eval bar', 'toggleEvalBar')}
+            className={`bar-icon ${view?.evalBar ? 'on' : ''}`}
+            onClick={() => toggle('evalBar')}
+            data-tip={hint('Eval bar', 'toggleEvalBar')}
           >
             {ICONS.eval}
           </button>
           <button
-            className={`bar-icon ${settings?.showBadges ? 'on' : ''}`}
-            onClick={() => toggle('showBadges')}
-            title={hint('Grade badges', 'toggleBadges')}
+            className={`bar-icon ${view?.badges ? 'on' : ''}`}
+            onClick={() => toggle('badges')}
+            data-tip={hint('Grade badges', 'toggleBadges')}
           >
             {ICONS.badges}
           </button>
           <button
             className="bar-icon"
             onClick={() => void window.api.invoke('live:toggle')}
-            title={hint(paused ? 'Start watching' : 'Pause watching', 'toggleWatching')}
+            data-tip={hint(paused ? 'Start watching' : 'Pause watching', 'toggleWatching')}
           >
             {paused ? ICONS.play : ICONS.pause}
           </button>
           <button
             className="bar-icon"
             onClick={() => void window.api.invoke('window:toggleVisibility')}
-            title={hint('Hide everything', 'toggleVisibility')}
+            data-tip={hint('Hide', 'toggleVisibility')}
           >
             {ICONS.hide}
           </button>
@@ -212,7 +239,7 @@ export function BarApp() {
         <button
           className={`bar-history-btn ${historyOpen ? 'on' : ''}`}
           onClick={() => setHistoryOpen((o) => !o)}
-          title={hint('History', 'toggleHistory')}
+          data-tip={hint('History', 'toggleHistory')}
         >
           <span>History</span>
           {ICONS.chevron}
