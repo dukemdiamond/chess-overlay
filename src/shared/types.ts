@@ -91,7 +91,8 @@ export interface GameSummary {
   id: number
   startedAt: number
   endedAt: number | null
-  source: 'screen' | 'pgn-import'
+  /** screen: watched live. pgn-import: pasted or opened PGN. chesscom: imported from the linked chess.com account. */
+  source: 'screen' | 'pgn-import' | 'chesscom'
   playerColor: Color
   result: GameResult
   white: string | null
@@ -102,6 +103,7 @@ export interface GameSummary {
   accuracyBlack: number | null
   analysisDepth: number
   hasGaps: boolean
+  externalId: string | null
   moveCount: number
   counts: Record<'w' | 'b', Partial<Record<Grade, number>>>
 }
@@ -171,6 +173,8 @@ export interface Settings {
   showPanel: boolean
   launchAtLogin: boolean
   askEffort: 'low' | 'medium'
+  /** Linked chess.com account, or empty. */
+  chesscomUsername: string
   shortcuts: Record<ShortcutAction, string>
   hasApiKey: boolean
 }

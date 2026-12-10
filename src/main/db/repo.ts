@@ -21,6 +21,7 @@ interface GameRow {
   accuracy_black: number | null
   analysis_depth: number
   has_gaps: number
+  external_id: string | null
   move_count?: number
 }
 
@@ -47,11 +48,13 @@ interface MoveRow {
 
 export interface NewGame {
   startedAt: number
-  source: 'screen' | 'pgn-import'
+  source: GameSummary['source']
   playerColor: Color
   initialFen: string
   white?: string | null
   black?: string | null
+  /** Id of the game on the site it came from. */
+  externalId?: string | null
 }
 
 export interface GameUpdate {
@@ -125,11 +128,23 @@ export class Repo {
   createGame(g: NewGame): number {
     const r = this.db
       .prepare(
-        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(this.userId, g.startedAt, g.source, g.playerColor, g.initialFen, g.white ?? null, g.black ?? null)
+      .run(this.userId, g.startedAt, g.source, g.playerColor, g.initialFen, g.white ?? null, g.black ?? null, g.externalId ?? null)
     return Number(r.lastInsertRowid)
+  }
+
+  /** Local ids of games already imported, keyed by their external id. */
+  gamesByExternalId(ids: string[]): Map<string, number> {
+    const out = new Map<string, number>()
+    if (!ids.length) return out
+    const stmt = this.db.prepare('SELECT id, external_id FROM games WHERE user_id = ? AND external_id = ?')
+    for (const ext of ids) {
+      const row = stmt.get(this.userId, ext) as { id: number; external_id: string } | undefined
+      if (row) out.set(row.external_id, row.id)
+    }
+    return out
   }
 
   updateGame(id: number, u: GameUpdate): void {
@@ -256,6 +271,7 @@ export class Repo {
       accuracyBlack: r.accuracy_black,
       analysisDepth: r.analysis_depth,
       hasGaps: Boolean(r.has_gaps),
+      externalId: r.external_id ?? null,
       moveCount: r.move_count ?? 0,
       counts: counts ?? { w: {}, b: {} }
     }

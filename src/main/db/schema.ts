@@ -58,5 +58,10 @@ export const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (game_id, ply)
   );
+  `,
+  // 2: games imported from an online account remember their id there, so they import once
+  `
+  ALTER TABLE games ADD COLUMN external_id TEXT;
+  CREATE UNIQUE INDEX games_external ON games(user_id, external_id) WHERE external_id IS NOT NULL;
   `
 ]

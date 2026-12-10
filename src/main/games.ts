@@ -26,20 +26,36 @@ export class GameService {
     private reviewDepth: () => number
   ) {}
 
-  importPgn(text: string): number[] {
+  /**
+   * Imports every game in a PGN and queues it for review. With `player`, the side
+   * that name played becomes the player's side; with `externalId`, a game already
+   * imported is returned instead of added again.
+   */
+  importPgn(
+    text: string,
+    opts: { source?: 'pgn-import' | 'chesscom'; player?: string; externalId?: string; startedAt?: number } = {}
+  ): number[] {
+    if (opts.externalId) {
+      const existing = this.repo.gamesByExternalId([opts.externalId]).get(opts.externalId)
+      if (existing !== undefined) return [existing]
+    }
     const parsed = parsePgn(text)
     if (!parsed.length) throw new Error('No games found in the text.')
     const ids: number[] = []
+    const me = opts.player?.toLowerCase()
     parsed.forEach((g, i) => {
       const date = g.headers['Date']?.replace(/\./g, '-')
-      const started = date && !date.includes('?') ? Date.parse(date) : NaN
+      const started = opts.startedAt ?? (date && !date.includes('?') ? Date.parse(date) + i : NaN)
+      const white = g.headers['White'] && g.headers['White'] !== '?' ? g.headers['White'] : null
+      const black = g.headers['Black'] && g.headers['Black'] !== '?' ? g.headers['Black'] : null
       const id = this.repo.createGame({
-        startedAt: Number.isFinite(started) ? started + i : Date.now() - i,
-        source: 'pgn-import',
-        playerColor: 'w',
+        startedAt: Number.isFinite(started) ? started : Date.now() - i,
+        source: opts.source ?? 'pgn-import',
+        playerColor: me && black?.toLowerCase() === me ? 'b' : 'w',
         initialFen: g.initialFen,
-        white: g.headers['White'] && g.headers['White'] !== '?' ? g.headers['White'] : null,
-        black: g.headers['Black'] && g.headers['Black'] !== '?' ? g.headers['Black'] : null
+        white,
+        black,
+        externalId: parsed.length === 1 ? (opts.externalId ?? null) : null
       })
       this.repo.updateGame(id, { result: g.result, endedAt: Date.now() })
       ids.push(id)
