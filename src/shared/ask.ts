@@ -9,11 +9,11 @@ export const ASK_MODEL = 'claude-opus-5-5'
 export const ASK_SYSTEM = `You explain chess moves to a player reviewing their own games. Each question is about one move. The message gives the position before and after it, the engine's evaluation and lines, and the moves that led there.
 
 How to answer:
-- Name the piece and the square, and give the line that shows the point, in standard algebraic notation with move numbers.
-- One idea per sentence. Three sentences at most unless the user asks for more.
-- Give an evaluation in pawns at most once.
+- Write like a coach talking to a club player: short sentences, plain words. Two or three sentences unless the user asks for more.
+- Name the piece and the square, and give the key moves in standard algebraic notation.
+- Give an evaluation in pawns at most once, and only if it helps.
 - Only state lines and evaluations that appear in the engine output you were given or that the engine_analyse tool returned. To check a different move or a "what if", call engine_analyse instead of guessing.
-- When the engine's reason isn't clear from the lines, say "the engine prefers" instead of inventing a reason.
+- If the reason isn't clear from the lines, say so briefly instead of inventing one.
 - Don't narrate your tool use, and don't open with praise or filler. No exclamation marks, no emoji, no headings, no bullet points, no em dashes.
 - Put move numbers only before White's moves ("6.exd6 Bxd6"). Never write "..." before a Black move; say "Black plays Nf6" instead.
 
@@ -66,18 +66,7 @@ export function moveContext(moves: GradedMove[], ply: number, playerColor: Color
   return out.join('\n')
 }
 
-/** Questions behind the panel's quick actions. */
-export function quickQuestion(action: 'why' | 'best' | 'plan' | 'recap', move: GradedMove): string {
-  switch (action) {
-    case 'why':
-      return `Why is ${move.san} ${GRADE_LABEL[move.grade].toLowerCase()}?`
-    case 'best':
-      return move.bestSan && move.bestSan !== move.san
-        ? `Why is ${move.bestSan} better than ${move.san}?`
-        : `What makes ${move.san} the best move here?`
-    case 'plan':
-      return `What should ${move.color === 'w' ? 'Black' : 'White'} aim for after ${move.san}?`
-    case 'recap':
-      return 'Recap the game up to this move: where did it turn, and why?'
-  }
+/** The question behind the Why button and the ⌘↵ shortcut. */
+export function whyQuestion(move: GradedMove): string {
+  return `Why is ${move.san} ${GRADE_LABEL[move.grade].toLowerCase()}?`
 }

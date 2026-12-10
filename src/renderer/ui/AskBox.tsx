@@ -1,17 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { quickQuestion } from '@shared/ask'
+import { whyQuestion } from '@shared/ask'
 import { formatScore } from '@shared/winprob'
 import type { ChatMessage, GradedMove } from '@shared/types'
 
-type Action = 'why' | 'best' | 'plan' | 'recap'
-const ACTIONS: [Action, string][] = [
-  ['why', 'Why?'],
-  ['best', 'Best move'],
-  ['plan', 'Plan'],
-  ['recap', 'Recap']
-]
-
-/** Quick actions, chat log and input for one move. */
+/** Questions and answers about one move, with a Why button and an input. */
 export function AskBox({
   gameId,
   move,
@@ -95,21 +87,13 @@ export function AskBox({
   useEffect(() => {
     if (!autoAsk) return
     onAutoAsked?.()
-    if (!busy) sendRef.current(autoAsk.question ?? quickQuestion('why', move))
+    if (!busy) sendRef.current(autoAsk.question ?? whyQuestion(move))
   }, [autoAsk, busy, move, onAutoAsked])
 
   useEffect(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), [messages.length, streaming])
 
   return (
     <div className="ask">
-      <div className="ask-actions">
-        {ACTIONS.map(([a, label]) => (
-          <button key={a} className="ask-chip" disabled={busy} onClick={() => send(quickQuestion(a, move))}>
-            {label}
-          </button>
-        ))}
-      </div>
-
       {messages.length || streaming || busy || error ? (
         <div className="ask-log">
           {messages.map((m, i) =>
@@ -122,7 +106,7 @@ export function AskBox({
                 <p>{m.text}</p>
                 {m.evidence?.length ? (
                   <details className="ask-evidence">
-                    <summary>Engine lines</summary>
+                    <summary>Lines checked</summary>
                     {m.evidence.map((l, j) => (
                       <div key={j}>
                         {l.san.slice(0, 8).join(' ')} <span className="dim">({formatScore(l.score)})</span>
@@ -151,13 +135,17 @@ export function AskBox({
           send(input)
         }}
       >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={askKeys?.length ? `Ask about this move, or ${askKeys.join('')} for Why` : 'Ask about this move'}
+        <button
+          type="button"
+          className="ask-why"
           disabled={busy}
-        />
-        <button type="submit" className="ask-send" disabled={busy || !input.trim()} title="Send">
+          onClick={() => send(whyQuestion(move))}
+          data-tip={askKeys?.length ? `Ask why (${askKeys.join('')})` : 'Ask why'}
+        >
+          Why
+        </button>
+        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about this move" disabled={busy} />
+        <button type="submit" className="ask-send" disabled={busy || !input.trim()} data-tip="Send">
           <svg width="14" height="14" viewBox="0 0 14 14">
             <path d="M7 12V2M7 2L2.5 6.5M7 2l4.5 4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

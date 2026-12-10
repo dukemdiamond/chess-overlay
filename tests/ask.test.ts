@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ASK_SYSTEM, moveContext, quickQuestion } from '@shared/ask'
+import { ASK_SYSTEM, moveContext, whyQuestion } from '@shared/ask'
 import { reviewMove } from '@shared/review'
 import { playMoves } from '../src/main/ask'
 import { START_FEN } from '@shared/board'
@@ -42,9 +42,7 @@ describe('ask context', () => {
 
   it('writes quick-action questions in plain words', () => {
     const [, m1] = graded()
-    expect(quickQuestion('why', m1)).toMatch(/^Why is f6 (an )?\w+\?$/)
-    expect(quickQuestion('best', m1)).toBe('Why is e5 better than f6?')
-    expect(quickQuestion('plan', m1)).toBe('What should White aim for after f6?')
+    expect(whyQuestion(m1)).toMatch(/^Why is f6 (an )?\w+\?$/)
   })
 
   it('keeps the system prompt short and fixed', () => {
