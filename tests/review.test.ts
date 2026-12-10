@@ -22,14 +22,14 @@ describe('reviewMove', () => {
     expect(m.bestSan).toBe('Nf1')
     expect(m.refutation?.san[0]).toBe('Qxf3')
     expect(m.motifs[0].kind).toBe('hanging')
-    expect(m.explanation).toBe('Leaves the knight on f3 loose. Qxf3 wins it. Best was Nf1 (0.0).')
+    expect(m.explanation).toBe('Hangs the knight on f3.')
   })
 
   it('grades the engine move as best without a second search', () => {
     const m = reviewMove({ ply: 0, fenBefore, uci: 'd2f1', before, after: null })
     expect(m.grade).toBe('best')
     expect(m.evalAfter).toEqual({ cp: 0 })
-    expect(m.explanation.startsWith("The engine's top choice.")).toBe(true)
+    expect(m.explanation.startsWith('Best move.')).toBe(true)
   })
 
   it('treats checkmate as a finished position', () => {

@@ -82,7 +82,7 @@ describe('pgn', () => {
     const m = sampleMove(0)
     const pgn = buildPgn({ initialFen: m.fenBefore, moves: [m], result: '0-1', startedAt: 0, white: 'me', black: null, openingName: null })
     expect(pgn).toContain('Nf3 $4')
-    expect(pgn).toContain('Leaves the knight on f3 loose')
+    expect(pgn).toContain('Hangs the knight on f3')
     expect(parsePgn(pgn)[0].ucis).toEqual(['d2f3'])
   })
 })
