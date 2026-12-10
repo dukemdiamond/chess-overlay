@@ -1,0 +1,120 @@
+import { describe, expect, it, afterAll } from 'vitest'
+import { resolve } from 'node:path'
+import { Chess } from 'chess.js'
+import { Repo } from '../src/main/db/repo'
+import { EngineManager, findEngine } from '../src/main/engine/manager'
+import { GameService } from '../src/main/games'
+import { LiveService } from '../src/main/live'
+import { START_FEN, START_PLACEMENT, placementFromFen } from '@shared/board'
+import type { CaptureReport } from '@shared/ipc'
+import type { BoardLocation, GradedMove, LiveState } from '@shared/types'
+
+const enginePath = findEngine('', resolve(import.meta.dirname, '../resources'))
+const withEngine = enginePath ? describe : describe.skip
+
+function report(placement: string | null, extra: Partial<CaptureReport> = {}): CaptureReport {
+  return {
+    board: { x: 400, y: 200, size: 1200 },
+    frameWidth: 3200,
+    frameHeight: 2000,
+    placement,
+    confidence: 0.9,
+    bottom: 'w',
+    hasTemplates: true,
+    ...extra
+  }
+}
+
+withEngine('LiveService', () => {
+  const engine = new EngineManager(() => ({ path: enginePath!, threads: 2, hashMb: 64 }))
+  afterAll(() => engine.shutdown())
+
+  function setup() {
+    const repo = new Repo(':memory:')
+    const games = new GameService(repo, engine, () => undefined, () => 6)
+    const states: LiveState[] = []
+    const moves: GradedMove[] = []
+    const boards: (BoardLocation | null)[] = []
+    const live = new LiveService({
+      repo,
+      engine,
+      games,
+      movetime: () => 60,
+      display: () => ({ id: 7, bounds: { x: 0, y: 0, width: 1600, height: 1000 } }),
+      emit: {
+        state: (s) => states.push(s),
+        move: (_id, m) => moves.push(m),
+        eval: () => undefined,
+        board: (b) => boards.push(b),
+        gamesChanged: () => undefined
+      }
+    })
+    const feed = (p: string) => {
+      live.onReport(report(p))
+      live.onReport(report(p))
+    }
+    const play = (sans: string[], from = START_FEN) => {
+      const c = new Chess(from)
+      for (const s of sans) {
+        c.move(s)
+        feed(placementFromFen(c.fen()))
+      }
+    }
+    return { repo, games, live, states, moves, boards, feed, play }
+  }
+
+  it('maps the board to screen coordinates and waits for templates', () => {
+    const { live, boards, states } = setup()
+    live.setWatch('searching')
+    live.onReport(report(null, { hasTemplates: false }))
+    expect(boards.at(-1)).toEqual({ rect: { x: 200, y: 100, width: 600, height: 600 }, displayId: 7, bottom: 'w' })
+    expect(states.at(-1)?.watch).toBe('waiting-for-start')
+  })
+
+  it('records and grades a game, then closes it at mate', async () => {
+    const { repo, games, live, moves, feed, play } = setup()
+    live.setWatch('searching')
+    feed(START_PLACEMENT)
+    const id = live.state().gameId!
+    expect(id).toBeGreaterThan(0)
+    play(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#'])
+    await live.close()
+    games.stop()
+
+    expect(moves.map((m) => m.san)).toEqual(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#'])
+    const nf6 = moves[5]
+    expect(['mistake', 'blunder']).toContain(nf6.grade)
+    expect(nf6.bestSan).not.toBe('Nf6')
+    expect(moves[6].grade).toBe('best')
+
+    const g = repo.getGame(id)!
+    expect(g.result).toBe('1-0')
+    expect(g.endedAt).not.toBeNull()
+    expect(g.moves.length).toBe(7)
+    expect(g.accuracyWhite).not.toBeNull()
+    expect(g.source).toBe('screen')
+  })
+
+  it('drops taken-back moves and deletes games with no moves', async () => {
+    const { repo, games, live, feed, play } = setup()
+    live.setWatch('searching')
+    feed(START_PLACEMENT)
+    const first = live.state().gameId!
+    play(['d4', 'd5', 'c4'])
+    // take back c4, then play Nf3 instead
+    const afterD5 = 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2'
+    feed(placementFromFen(afterD5))
+    play(['Nf3'], afterD5)
+    feed(START_PLACEMENT)
+    const second = live.state().gameId!
+    expect(second).not.toBe(first)
+    live.pause()
+    await live.close()
+    games.stop()
+
+    const g = repo.getGame(first)!
+    expect(g.moves.map((m) => m.san)).toEqual(['d4', 'd5', 'Nf3'])
+    expect(repo.getGame(second)).toBeNull()
+    expect(live.state().watch).toBe('paused')
+  })
+})
