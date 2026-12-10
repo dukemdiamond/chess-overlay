@@ -33,7 +33,8 @@ export function OverlayApp() {
 
   const bottom = live.playerColor
   const last = live.moves.at(-1)
-  const showBadge = last && last.fenAfter === live.fen && (settings?.badgeGrades ?? []).includes(last.grade)
+  const showBadge =
+    settings?.showBadges !== false && last && last.fenAfter === live.fen && (settings?.badgeGrades ?? []).includes(last.grade)
   const sq = h / 8
   const badge = Math.max(16, Math.min(28, Math.round(sq * 0.28)))
   const dim = live.watch !== 'watching'

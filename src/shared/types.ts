@@ -165,6 +165,10 @@ export interface Settings {
   badgeGrades: Grade[]
   panelSide: 'auto' | 'left' | 'right'
   showEvalBar: boolean
+  /** Grade badge on the board after each move. */
+  showBadges: boolean
+  /** Move review panel next to the board. */
+  showPanel: boolean
   launchAtLogin: boolean
   askEffort: 'low' | 'medium'
   shortcuts: Record<ShortcutAction, string>
@@ -182,3 +186,7 @@ export type ShortcutAction =
   | 'scrollUp'
   | 'scrollDown'
   | 'clearChat'
+  | 'togglePanel'
+  | 'toggleEvalBar'
+  | 'toggleBadges'
+  | 'toggleHistory'
