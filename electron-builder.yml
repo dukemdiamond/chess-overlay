@@ -1,5 +1,6 @@
-appId: io.github.dukemdiamond.chessoverlay
-productName: Chess Overlay
+appId: io.github.dukemdiamond.rooky
+productName: Rooky
+artifactName: Rooky-${version}-${arch}.${ext}
 directories:
   output: dist
 files:

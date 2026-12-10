@@ -1,4 +1,4 @@
-# chess-overlay
+# Rooky
 
 A desktop overlay that grades chess moves as they are played on screen, explains them, and keeps every game for review.
 

@@ -67,7 +67,7 @@ function pgnDate(ms: number): string {
 export function buildPgn(game: Pick<GameDetail, 'initialFen' | 'moves' | 'result' | 'startedAt' | 'white' | 'black' | 'openingName'>, annotate = true): string {
   const chess = new Chess(game.initialFen)
   const headers: [string, string][] = [
-    ['Event', 'chess-overlay game'],
+    ['Event', 'Rooky game'],
     ['Site', 'Screen'],
     ['Date', pgnDate(game.startedAt)],
     ['White', game.white ?? '?'],

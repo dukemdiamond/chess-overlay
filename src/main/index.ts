@@ -30,7 +30,8 @@ function listen<C extends SendChannel>(channel: C, fn: (payload: SendMap[C]) => 
   ipcMain.on(channel, (_e, payload) => fn(payload as SendMap[C]))
 }
 
-if (process.env['CHESS_OVERLAY_USER_DATA']) app.setPath('userData', process.env['CHESS_OVERLAY_USER_DATA'])
+// The app was called chess-overlay before Rooky. Keep its data folder so saved games and settings stay.
+app.setPath('userData', process.env['CHESS_OVERLAY_USER_DATA'] ?? join(app.getPath('appData'), 'chess-overlay'))
 if (!app.requestSingleInstanceLock()) app.quit()
 
 // The capture window is hidden and the app is usually in the background behind the browser.
