@@ -1,17 +1,16 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-theme-key="rooky-theme-v4">
+<html lang="en" data-theme="light" data-theme-key="rooky-theme-v5">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rooky: learn from the games you already play</title>
     <meta name="description" content="Rooky sits next to your chess board on the Mac. After each move it shows how good the move was, what was better, and why. Free and open source." />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="css/site.css" />
     <script>
       // apply the saved theme before first paint
-      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme-v4') || 'dark'
+      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme-v5') || 'light'
     </script>
   </head>
   <body>
@@ -25,6 +24,7 @@
           <a href="#how">How it helps</a>
           <a href="#practice">Practice</a>
           <a href="#review">Try it</a>
+          <a href="#fits">Features</a>
           <a href="#questions">Questions</a>
           <a href="https://github.com/dukemdiamond/chess-overlay">GitHub</a>
           <span class="nav-gap"></span>
@@ -47,9 +47,9 @@
       </header>
 
       <main id="top">
-        <!-- hero: what it is, then the app running next to a board -->
-        <section class="hero4 grain">
-          <div class="hero4-text">
+        <!-- hero: what it is, then a game with Rooky running -->
+        <section class="hero5">
+          <div class="hero5-text">
             <span class="pill"><svg class="rook rook-sm" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>Free and open source, for Mac</span>
             <h1>Learn from the games you already play.</h1>
             <p class="lede">Rooky sits next to your board on chess.com or lichess. After each move it shows how good the move was, what was better, and why.</p>
@@ -60,38 +60,64 @@
             <p class="fine">For Macs with Apple silicon.</p>
           </div>
 
-          <figure class="desk demo" aria-label="Rooky next to a chess board, grading the Opera Game move by move">
-            <div class="desk-window">
-              <div class="desk-top"><i></i><i></i><i></i><span>Morphy vs Duke of Brunswick, 1858</span>
-                <span class="demo-steps">
-                  <button data-step="-1" aria-label="Previous move"><svg viewBox="0 0 16 16"><path d="M10.4 2.6 11.6 3.8 7.4 8l4.2 4.2-1.2 1.2L5 8z" /></svg></button>
-                  <button data-step="1" aria-label="Next move"><svg viewBox="0 0 16 16"><path d="M5.6 2.6 4.4 3.8 8.6 8l-4.2 4.2 1.2 1.2L11 8z" /></svg></button>
+          <figure class="film" aria-label="Rooky following the end of Nakamura vs Carlsen, a 3-minute game from November 2026. It grades each move, marks 34...Kg8 as a blunder, then answers why.">
+            <div class="mac">
+              <div class="menubar" aria-hidden="true">
+                <span class="mbl"><b>Browser</b><span>File</span><span>Edit</span><span>View</span><span>History</span><span>Window</span><span>Help</span></span>
+                <span class="mbr">
+                  <svg class="rook" viewBox="0 0 103 144"><use href="#rook-cut" /></svg>
+                  <svg viewBox="0 0 16 16"><path d="M8 3.2c2.3 0 4.4.9 6 2.4l-1.1 1.1A6.9 6.9 0 0 0 8 4.8a6.9 6.9 0 0 0-4.9 1.9L2 5.6A8.5 8.5 0 0 1 8 3.2zm0 3.2c1.4 0 2.7.5 3.7 1.4l-1.1 1.1A3.8 3.8 0 0 0 8 8a3.8 3.8 0 0 0-2.6 1l-1.1-1.2A5.4 5.4 0 0 1 8 6.4zm0 3.2c.6 0 1.1.2 1.5.6L8 11.7l-1.5-1.5c.4-.4.9-.6 1.5-.6z" /></svg>
+                  <svg viewBox="0 0 22 12"><rect x="0.5" y="0.5" width="18" height="11" rx="3" fill="none" stroke="currentColor" /><rect x="2.5" y="2.5" width="11" height="7" rx="1.5" /><rect x="19.5" y="4" width="1.8" height="4" rx="0.9" /></svg>
+                  <span class="clock"></span>
                 </span>
               </div>
-              <div class="desk-body">
-                <div class="mock-bar">
-                  <span class="mb-logo"><svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg></span>
-                  <span class="mb-dot"></span><span class="mb-status">Watching</span>
-                  <span class="mb-move"><span class="ri-side"></span><span class="ri-san"></span><span class="mb-g"></span></span>
-                  <span class="mb-gap"></span>
-                  <span class="mb-why">Why <kbd>⌘</kbd><kbd>↵</kbd></span>
-                </div>
-                <div class="review-board">
-                  <div class="evalbar" aria-hidden="true"><div class="evalbar-fill"></div><span class="evalbar-num"></span></div>
-                  <div class="board" role="img" aria-label="Chess board"></div>
-                </div>
-                <div class="mock-panel" aria-live="polite">
-                  <div class="mp-head"><span>Move review</span></div>
-                  <div class="mp-body">
-                    <div class="ri-head"><span class="ri-side"></span><span class="ri-san"></span><span class="ri-eval mono"></span></div>
-                    <div class="ri-grade"></div>
-                    <p class="ri-better"></p>
-                    <p class="ri-text"></p>
+
+              <div class="win" aria-hidden="true">
+                <div class="win-top"><i></i><i></i><i></i><span class="url">Live game · 3 min</span></div>
+                <div class="win-body">
+                  <div class="game">
+                    <div class="player"><span class="pava b"></span><span class="pname">MagnusCarlsen <small>3381</small></span><span class="pclock" data-c="b">3:00</span></div>
+                    <div class="fwrap">
+                      <div class="f-eval"><div class="f-eval-fill"></div><span class="f-eval-num"></span></div>
+                      <div class="board fboard"></div>
+                      <div class="f-end"><b>1-0</b><span>Hikaru won by resignation</span></div>
+                    </div>
+                    <div class="player"><span class="pava w"></span><span class="pname">Hikaru <small>3477</small></span><span class="pclock" data-c="w">3:00</span></div>
                   </div>
-                  <div class="mp-ask"><b>Why</b> Ask about this move</div>
+                  <ol class="f-moves"></ol>
                 </div>
               </div>
-              <div class="demo-progress" aria-hidden="true"><i></i></div>
+
+              <div class="o-bar" aria-hidden="true">
+                <div class="ob-ask"><span class="ob-q"></span><span class="ob-ph">Ask about the current move</span><i class="caret"></i><kbd class="ob-enter">↵</kbd></div>
+                <div class="ob-row">
+                  <svg class="rook ob-logo" viewBox="0 0 103 144"><use href="#rook-cut" /></svg>
+                  <span class="ob-dot"></span><span class="ob-status">Watching</span>
+                  <span class="ob-move"><span class="side"></span><b class="ob-san"></b><span class="ob-g"></span></span>
+                  <span class="ob-gap"></span>
+                  <span class="ob-mode">All</span>
+                  <span class="ob-why">Why <kbd>⌘</kbd><kbd>↵</kbd></span>
+                </div>
+              </div>
+
+              <div class="o-panel" aria-hidden="true">
+                <div class="op-head"><span>Move review</span><span class="op-size">M</span></div>
+                <div class="op-body">
+                  <div class="op-move">
+                    <div class="op-top"><span class="side"></span><b class="op-san"></b><span class="op-eval"></span></div>
+                    <div class="op-grade"></div>
+                    <p class="op-better"></p>
+                    <p class="op-line"></p>
+                    <p class="op-text"></p>
+                  </div>
+                  <div class="op-chat">
+                    <p class="op-you"></p>
+                    <p class="op-think">Thinking…</p>
+                    <p class="op-a"></p>
+                  </div>
+                </div>
+                <div class="op-ask"><b>Why</b> Ask about this move</div>
+              </div>
             </div>
           </figure>
         </section>
@@ -126,7 +152,6 @@
               <div class="how-art art-ask" aria-hidden="true">
                 <div class="ask-box"><span class="ask-q"></span><i class="caret"></i></div>
                 <p class="ask-a"></p>
-                <p class="ask-note">Example written for this page. In the app, Claude writes the answer.</p>
               </div>
             </article>
           </div>
@@ -147,7 +172,7 @@
               <div class="p-art art-counts" aria-hidden="true">
                 <div class="counts"></div>
               </div>
-              <p><b>Go straight to your mistakes.</b> Click a count, say Black's two mistakes, and the board jumps to each one in turn.</p>
+              <p><b>Go straight to your mistakes.</b> Click a count, say Black's blunder, and the board jumps to that move.</p>
             </article>
             <article class="p-card reveal">
               <div class="p-art art-modes" aria-hidden="true">
@@ -156,16 +181,17 @@
                   <div class="mc-row"><span>Eval bar</span><i class="sw" data-k="eval"></i></div>
                   <div class="mc-row"><span>Grades for</span><b class="mc-val" data-k="grades"></b></div>
                   <div class="mc-row"><span>Panel</span><i class="sw on"></i></div>
+                  <div class="mc-row"><span>Elo cap</span><b class="mc-cap"></b></div>
                 </div>
               </div>
-              <p><b>Learn mode.</b> Hide the eval bar and see grades only for your own moves, so you still have to work out the position yourself.</p>
+              <p><b>Modes.</b> Learn hides the eval bar and grades only your moves. Give a mode an Elo cap and the better move it shows is one a player of that rating would find.</p>
             </article>
           </div>
         </section>
 
         <!-- interactive review -->
         <section class="review" id="review">
-          <h2>Try it on a real game. <span class="muted-h">Every move of the Opera Game, graded by Rooky.</span></h2>
+          <h2>Try it on a real game. <span class="muted-h">Every move of Nakamura vs Carlsen, graded by Rooky.</span></h2>
           <div class="review-card">
             <div class="review-top">
               <span class="seg" role="tablist" aria-label="Side">
@@ -173,8 +199,8 @@
                 <button role="tab" aria-selected="false" data-side="w">White</button>
                 <button role="tab" aria-selected="false" data-side="b">Black</button>
               </span>
-              <span class="mono muted">Morphy · Duke of Brunswick &amp; Count Isouard · 1858</span>
-              <span class="mono muted right">Depth 18</span>
+              <span class="mono muted">Hikaru · MagnusCarlsen · chess.com blitz · 5 Nov 2026</span>
+              <span class="mono muted right">Depth 16</span>
             </div>
             <div class="review-body">
               <div class="review-board">
@@ -187,14 +213,14 @@
                 <p class="ri-better"></p>
                 <p class="ri-text"></p>
                 <div class="ri-acc">
-                  <div><span class="big-num">98.9</span><small>White accuracy</small></div>
-                  <div><span class="big-num">79.5</span><small>Black accuracy</small></div>
+                  <div><span class="big-num">94.6</span><small>White accuracy</small></div>
+                  <div><span class="big-num">81.5</span><small>Black accuracy</small></div>
                 </div>
               </div>
             </div>
             <div class="scrub">
               <span class="mono muted">Move</span>
-              <input type="range" min="0" max="32" value="11" aria-label="Move" />
+              <input type="range" min="0" max="72" value="67" aria-label="Move" />
               <span class="mono scrub-num"></span>
             </div>
             <svg class="graph" viewBox="0 0 600 90" preserveAspectRatio="none" aria-label="Who was winning, move by move"></svg>
@@ -203,63 +229,45 @@
           <p class="foot-note">Every grade, eval and sentence above is what Rooky printed for this game.</p>
         </section>
 
-        <!-- grade scale -->
-        <section class="scale">
-          <h2>How a move gets its grade. <span class="muted-h">By the winning chance it gives up.</span></h2>
-          <div class="scale-card">
-            <div class="scale-row">
-              <span class="scale-label">Win chance lost</span>
-              <div class="scale-bar">
-                <span style="--w: 2; --c: #81b64c" title="Best or Excellent">Best</span>
-                <span style="--w: 3; --c: #95b776">Good</span>
-                <span style="--w: 5; --c: #f7c631">Inaccuracy</span>
-                <span style="--w: 10; --c: #e58f2a">Mistake</span>
-                <span style="--w: 10; --c: #ca3431">Blunder</span>
+        <!-- how it fits around your game -->
+        <section class="fits" id="fits">
+          <h2 class="center">Made to sit beside your game <span class="muted-h">and stay out of the way</span></h2>
+          <div class="fits-grid">
+            <article class="fit-card reveal">
+              <div class="fit-art art-sites" aria-hidden="true">
+                <span class="site-tab on">chess.com</span><span class="site-tab">lichess.org</span><span class="site-tab">Any 2D board</span>
+                <div class="sites-board"><i></i><i></i><i></i><i></i></div>
               </div>
-            </div>
-            <div class="scale-legend"><span style="--c: #81b64c">Best 0–2</span><span style="--c: #95b776">Good 2–5</span><span style="--c: #f7c631">Inaccuracy 5–10</span><span style="--c: #e58f2a">Mistake 10–20</span><span style="--c: #ca3431">Blunder 20+</span></div>
-            <div class="scale-ticks mono"><span style="--at: 0">0%</span><span style="--at: 2">2</span><span style="--at: 5">5</span><span style="--at: 10">10</span><span style="--at: 20">20</span><span style="--at: 30">30+</span></div>
-            <ul class="scale-special">
-              <li><i class="g g-excellent">✓</i><b>Excellent</b> under 2%, but not the engine's move</li>
-              <li><i class="g g-brilliant">!!</i><b>Brilliant</b> a sacrifice that works</li>
-              <li><i class="g g-great">!</i><b>Great</b> the only good move</li>
-              <li><i class="g g-book">≡</i><b>Book</b> still in the opening book</li>
-              <li><i class="g g-miss">×</i><b>Miss</b> let a mistake go unpunished</li>
-            </ul>
-            <p class="scale-cap mono">Winning chance from the engine score, using the same curve as Lichess.</p>
-          </div>
-        </section>
-
-        <!-- free -->
-        <section class="price">
-          <div class="price-head">
-            <h2>Free. <span class="muted-h">Your games stay on your Mac.</span></h2>
-            <div class="price-note">
-              <p class="price-big">No account, no subscription, no upload.</p>
-              <p>Stockfish runs on your Mac, so reviews work offline. When you ask a question, Rooky sends that position and your question to Claude with your own API key. Nothing else leaves your computer. <a href="#questions">More on privacy</a>.</p>
-            </div>
-          </div>
-          <div class="chips">
-            <span class="chip chip-go">Open source, MIT</span>
-            <span class="chip">No account</span>
-            <span class="chip">Works offline</span>
-            <span class="chip">Your own Claude key</span>
-          </div>
-          <div class="plans">
-            <article class="plan">
-              <h3><i class="dot dot-go"></i>Rooky</h3>
-              <p>Grades, eval bar, the better move, and full game review.</p>
-              <div class="plan-price"><span class="big go">$0</span><span class="per">no trial,<br />no limits</span></div>
-              <code class="plan-code">Stockfish 19 · on device</code>
-              <p class="plan-foot"><i class="g g-best">★</i> Every move graded, both sides</p>
+              <p><b>Works on any board you can see.</b> Rooky reads the board from your screen, so there's no browser extension and nothing to log in to.</p>
             </article>
-            <article class="plan plan-ask">
-              <h3><i class="dot dot-amber"></i>Ask <span class="tag">Claude</span></h3>
-              <p>Ask why a move works, in plain words.</p>
-              <div class="plan-price"><span class="big amber">Your key</span><span class="per">billed by<br />Anthropic</span></div>
-              <code class="plan-code">Checks its answers with Stockfish</code>
-              <p class="plan-foot"><i class="g g-great">!</i> Shows the lines it used</p>
+            <article class="fit-card reveal">
+              <div class="fit-art art-cap" aria-hidden="true">
+                <div class="cap-bar"><svg class="rook" viewBox="0 0 103 144"><use href="#rook-cut" /></svg><span>b4</span><i class="g g-mistake">?</i><span class="cap-gap"></span><span class="cap-chip">All <b>1600</b></span></div>
+                <p class="cap-line">Better at 1600: <b>Kh2</b></p>
+                <p class="cap-line dim">Engine best: <b>Ne5</b></p>
+              </div>
+              <p><b>Suggestions at your level.</b> Set an Elo cap on a mode, from 1400 to 2500. The better move then comes from Stockfish playing at that rating, and the cap shows on the bar.</p>
             </article>
+            <article class="fit-card reveal">
+              <div class="fit-art art-cc" aria-hidden="true">
+                <div class="cc-row"><span class="cc-dot w"></span><span>Hikaru</span><span class="cc-res">1-0</span><span class="cc-go">Analyze</span></div>
+                <div class="cc-row"><span class="cc-dot b"></span><span>MagnusCarlsen</span><span class="cc-res">0-1</span><span class="cc-go">Analyze</span></div>
+                <div class="cc-row"><span class="cc-dot w"></span><span>Hikaru</span><span class="cc-res">½-½</span><span class="cc-go">Analyze</span></div>
+              </div>
+              <p><b>Your chess.com games too.</b> Add your username and the Analyzer lists your recent games and ratings. It uses chess.com's public data, so there's no password.</p>
+            </article>
+            <article class="fit-card reveal">
+              <div class="fit-art art-dock" aria-hidden="true">
+                <div class="dock"><i></i><i></i><i></i><span class="dock-rook"><img src="assets/app-icon.png" alt="" /></span><i></i></div>
+                <div class="inc-row"><span>Incognito</span><i class="sw"></i></div>
+              </div>
+              <p><b>In the Dock, or not.</b> Rooky shows in the Dock like any app. Turn on Incognito and it leaves the Dock and the app switcher, while the overlay stays on your board.</p>
+            </article>
+          </div>
+          <div class="stats">
+            <div><b>10</b><span>grades, from Brilliant to Blunder</span></div>
+            <div><b>Stockfish 19</b><span>runs on your Mac, no internet needed</span></div>
+            <div><b>$0</b><span>MIT licence. Ask uses your own Claude key</span></div>
           </div>
         </section>
 
@@ -298,6 +306,14 @@
               </dd>
             </div>
             <div class="qa">
+              <dt>What does the Elo cap do?</dt>
+              <dd>Without a cap, Rooky shows the engine's best move. With one, it asks Stockfish to play at that rating and shows that move instead, so the suggestion is something you could find over the board. Grades still come from the full engine.</dd>
+            </div>
+            <div class="qa">
+              <dt>Why is it in my Dock?</dt>
+              <dd>So you can find it, quit it, and switch to the Analyzer like any other app. If you'd rather it stayed out of sight, turn on Incognito in Settings. The overlay still floats over your board.</dd>
+            </div>
+            <div class="qa">
               <dt>Is it really free?</dt>
               <dd>Yes. Rooky is open source under the MIT licence. The only cost is Claude, if you use Ask, and that goes straight to Anthropic on your own key.</dd>
             </div>
@@ -334,6 +350,22 @@
 
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
+        <mask id="rook-face" maskUnits="userSpaceOnUse" x="-4" y="0" width="111" height="144">
+          <rect x="-4" y="0" width="111" height="144" fill="#fff" />
+          <g fill="#000" stroke="#000">
+            <circle cx="34.3" cy="74.9" r="6" />
+            <circle cx="68.8" cy="74.9" r="6" />
+            <path d="M44.3 83.3Q51.6 88.6 59 83.3" fill="none" stroke-width="5" stroke-linecap="round" />
+          </g>
+        </mask>
+        <!-- the app's bar and menu bar rook: one colour, face cut out -->
+        <symbol id="rook-cut" viewBox="0 0 103 144">
+          <g fill="currentColor" mask="url(#rook-face)">
+            <path d="M12.5 0H21.5A5.5 5.5 0 0 1 27 5.5V14.5A4.5 4.5 0 0 0 31.5 19H37A4.5 4.5 0 0 0 41.5 14.5V5.5A5.5 5.5 0 0 1 47 0H56A5.5 5.5 0 0 1 61.5 5.5V14.5A4.5 4.5 0 0 0 66 19H71.5A4.5 4.5 0 0 0 76 14.5V5.5A5.5 5.5 0 0 1 81.5 0H90.5A5.5 5.5 0 0 1 96 5.5V33A5.5 5.5 0 0 1 90.5 38.5H12.5A5.5 5.5 0 0 1 7 33V5.5A5.5 5.5 0 0 1 12.5 0Z" />
+            <path d="M22.4 49.5H80.6L89.2 109.5H13.8Z" stroke="currentColor" stroke-width="8" stroke-linejoin="round" />
+            <rect x="0" y="120" width="103" height="24" rx="6" />
+          </g>
+        </symbol>
         <symbol id="rook" viewBox="0 0 103 144">
           <path fill="currentColor" d="M12.5 0H21.5A5.5 5.5 0 0 1 27 5.5V14.5A4.5 4.5 0 0 0 31.5 19H37A4.5 4.5 0 0 0 41.5 14.5V5.5A5.5 5.5 0 0 1 47 0H56A5.5 5.5 0 0 1 61.5 5.5V14.5A4.5 4.5 0 0 0 66 19H71.5A4.5 4.5 0 0 0 76 14.5V5.5A5.5 5.5 0 0 1 81.5 0H90.5A5.5 5.5 0 0 1 96 5.5V33A5.5 5.5 0 0 1 90.5 38.5H12.5A5.5 5.5 0 0 1 7 33V5.5A5.5 5.5 0 0 1 12.5 0Z" />
           <path fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round" d="M22.4 49.5H80.6L89.2 109.5H13.8Z" />

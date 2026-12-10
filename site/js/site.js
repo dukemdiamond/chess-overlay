@@ -1,4 +1,4 @@
-import { OPERA } from './opera.js'
+import { GAME } from './game.js'
 
 const $ = (s, el = document) => el.querySelector(s)
 const $$ = (s, el = document) => [...el.querySelectorAll(s)]
@@ -36,7 +36,7 @@ const COLOR = {
 const BAD = new Set(['inaccuracy', 'mistake', 'miss', 'blunder'])
 const SHOW_BETTER = new Set(['good', 'excellent', 'inaccuracy', 'mistake', 'miss', 'blunder'])
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w'
-const moves = OPERA.moves
+const moves = GAME.moves
 const badge = (grade) => `<i class="g g-${grade}">${LABEL[grade].s}</i>`
 const moveName = (i) => `${Math.floor(i / 2) + 1}${moves[i].color === 'w' ? '.' : '...'}${moves[i].san}`
 
@@ -127,7 +127,7 @@ function mountReview(root, { keys = false } = {}) {
   let side = 'all'
 
   // graph: White's winning chances, one point per position
-  const pts = [winWhite(OPERA.start), ...moves.map((m) => winWhite(m.eval))]
+  const pts = [winWhite(GAME.start), ...moves.map((m) => winWhite(m.eval))]
   const W = 600
   const H = 90
   const step = W / (pts.length - 1)
@@ -162,7 +162,7 @@ function mountReview(root, { keys = false } = {}) {
       el.className = `ri-side ${m.color}`
     })
     set('.ri-san', (el) => (el.textContent = moveName(ply)))
-    const before = ply ? moves[ply - 1].eval : OPERA.start
+    const before = ply ? moves[ply - 1].eval : GAME.start
     set('.ri-eval', (el) => (el.textContent = `${fmt(before)} → ${fmt(m.eval)}`))
     set('.ri-grade', (el) => (el.innerHTML = `${badge(m.grade)}<span style="color:${COLOR[m.grade]}">${LABEL[m.grade].l}</span>`))
     set('.mb-g', (el) => (el.innerHTML = badge(m.grade)))
@@ -220,18 +220,156 @@ function mountReview(root, { keys = false } = {}) {
 const reviewCard = $('.review-card')
 if (reviewCard) mountReview(reviewCard, { keys: true })
 
-/* the hero plays the game by itself, and pauses while you point at it */
-const demo = $('.demo')
-if (demo) {
-  const r = mountReview(demo)
-  let paused = reduceMotion
-  demo.addEventListener('mouseenter', () => (paused = true))
-  demo.addEventListener('mouseleave', () => (paused = reduceMotion))
-  setInterval(() => {
-    if (paused || document.hidden) return
-    r.go(r.ply + 1 >= moves.length ? 0 : r.ply + 1)
-  }, 1800)
-  for (const b of $$('[data-step]', demo)) b.addEventListener('click', () => r.go(r.ply + +b.dataset.step, +b.dataset.step))
+/* ---- hero film: the end of the game with Rooky running, then a question about the blunder ---- */
+const film = $('.film')
+if (film) {
+  const paint = makeBoard($('.fboard', film))
+  const FROM = 56 // 29.Rxe1
+  const BLUNDER = moves.findIndex((m) => m.grade === 'blunder')
+  const Q = `Why was ${moves[BLUNDER].san} a blunder?`
+  const A =
+    'It let the rook check on e8. After 35.Re8+ Kh7 36.Qa8, White threatens Rh8 mate, and Black has no good defence. 34...Qd1 was the only move that kept the game level.'
+  const one = (sel) => $(sel, film)
+  const bar = one('.o-bar')
+  const chat = one('.op-chat')
+
+  // the menu bar shows your own clock
+  const tick = () => {
+    const d = new Date()
+    const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')
+    one('.clock').textContent = `${day} ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+  }
+  tick()
+  setInterval(tick, 15000)
+
+  const clockAt = (color, i) => {
+    for (let k = i; k >= 0; k--) if (moves[k].color === color) return moves[k].clk
+    return 180
+  }
+  const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+  let timer = null
+  function clocks(i, ms) {
+    clearInterval(timer)
+    const toMove = moves[i].color === 'w' ? 'b' : 'w'
+    for (const c of ['w', 'b']) {
+      const el = one(`.pclock[data-c="${c}"]`)
+      el.textContent = mmss(clockAt(c, i))
+      el.classList.toggle('run', c === toMove && i < moves.length - 1)
+    }
+    // run the clock of the side to move down to the time it really had at its next move
+    const next = moves[i + 1]
+    if (!next || !ms) return
+    const from = clockAt(toMove, i)
+    const to = next.clk
+    const start = performance.now()
+    const el = one(`.pclock[data-c="${toMove}"]`)
+    timer = setInterval(() => {
+      const k = Math.min(1, (performance.now() - start) / ms)
+      el.textContent = mmss(from + (to - from) * k)
+    }, 100)
+  }
+
+  const numbered = (from, sans) =>
+    sans
+      .map((san, k) => {
+        const ply = from + k
+        const n = Math.floor(ply / 2) + 1
+        return ply % 2 === 0 ? `${n}.${san}` : k === 0 ? `${n}...${san}` : san
+      })
+      .join(' ')
+
+  function panel(i) {
+    const m = moves[i]
+    const before = i ? moves[i - 1].eval : GAME.start
+    const you = m.color === 'w'
+    for (const el of $$('.side', film)) {
+      el.textContent = you ? 'You' : 'Opponent'
+      el.className = `side${you ? '' : ' opp'}`
+    }
+    one('.ob-san').textContent = m.san
+    one('.ob-g').innerHTML = badge(m.grade)
+    one('.op-san').textContent = moveName(i)
+    one('.op-eval').textContent = `${fmt(before)} → ${fmt(m.eval)}`
+    one('.op-grade').innerHTML = `${badge(m.grade)}<span style="color:${COLOR[m.grade]}">${LABEL[m.grade].l}</span>`
+    one('.op-better').innerHTML = SHOW_BETTER.has(m.grade) && m.best && m.best !== m.san ? `Better: <b>${m.best}</b>` : ''
+    one('.op-line').textContent = BAD.has(m.grade) && m.line.length ? numbered(i + 1, m.line.slice(0, 6)) : ''
+    one('.op-text').textContent = m.text
+  }
+
+  function show(i, ms = 0) {
+    const m = moves[i]
+    paint(m.fen, m.uci, m.grade)
+    one('.f-eval-fill').style.height = `${winWhite(m.eval)}%`
+    one('.f-eval-num').textContent = fmt(m.eval).replace('+', '')
+    panel(i)
+    clocks(i, ms)
+    // the site's move list: the last few move pairs
+    const rows = []
+    for (let k = 0; k <= i; k += 2) {
+      const cls = (j) => (j === i ? ' class="now"' : '')
+      rows.push(`<li><span>${k / 2 + 1}.</span><span${cls(k)}>${moves[k].san}</span><span${cls(k + 1)}>${k + 1 <= i ? moves[k + 1].san : ''}</span></li>`)
+    }
+    one('.f-moves').innerHTML = rows.slice(-20).join('')
+  }
+
+  function reset() {
+    one('.f-end').classList.remove('on')
+    chat.className = 'op-chat'
+    one('.op-move').classList.remove('fade')
+    one('.ob-q').textContent = ''
+    one('.op-you').textContent = ''
+    one('.op-a').textContent = ''
+  }
+
+  async function ask() {
+    bar.classList.add('typing')
+    for (const ch of Q) {
+      one('.ob-q').textContent += ch
+      await wait(42)
+    }
+    await wait(450)
+    one('.ob-enter').classList.add('hit')
+    await wait(220)
+    one('.ob-enter').classList.remove('hit')
+    bar.classList.remove('typing')
+    one('.ob-q').textContent = ''
+    panel(BLUNDER)
+    one('.op-you').textContent = Q
+    chat.className = 'op-chat on thinking'
+    await wait(1400)
+    chat.className = 'op-chat on'
+    const words = A.split(' ')
+    for (let k = 0; k < words.length; k++) {
+      one('.op-a').textContent = words.slice(0, k + 1).join(' ')
+      await wait(55)
+    }
+  }
+
+  if (reduceMotion) {
+    show(moves.length - 1)
+    one('.f-end').classList.add('on')
+    panel(BLUNDER)
+    one('.op-you').textContent = Q
+    one('.op-a').textContent = A
+    chat.className = 'op-chat on'
+  } else {
+    show(FROM - 1)
+    whileVisible(film, async () => {
+      reset()
+      show(FROM - 1)
+      await wait(900)
+      for (let i = FROM; i < moves.length; i++) {
+        const hold = i === BLUNDER ? 3400 : 1500
+        show(i, hold)
+        await wait(hold)
+      }
+      clearInterval(timer)
+      one('.f-end').classList.add('on')
+      await wait(1500)
+      await ask()
+      await wait(6500)
+    })
+  }
 }
 
 /* ---- how it helps ---- */
@@ -261,11 +399,11 @@ if (watch) {
 // 2. grades: real grades from the game, one after another
 const ticket = $('.ticket')
 if (ticket) {
-  // 6...Nf6, 7.Qb3, 4...Bxf3, 15.Bxd7+, 16.Qb8+
-  const picks = [11, 12, 7, 28, 30].filter((i) => moves[i])
+  // 34...Kg8, 22.b4, 23...Nxc4, 13...Be7, 21.O-O
+  const picks = [67, 42, 45, 25, 40].filter((i) => moves[i])
   const show = (i) => {
     const m = moves[i]
-    const before = i ? moves[i - 1].eval : OPERA.start
+    const before = i ? moves[i - 1].eval : GAME.start
     ticket.classList.remove('pop')
     void ticket.offsetWidth
     ticket.classList.add('pop')
@@ -296,9 +434,9 @@ if (ticket) {
 // 3. ask: a question types itself, then the answer appears
 const ask = $('.art-ask')
 if (ask) {
-  const Q = 'Why is Nf6 a mistake?'
+  const Q = 'Why is b4 a mistake?'
   const A =
-    'Because of 7.Qb3. The queen lines up behind the bishop on f7 and also hits b7, and Black can only cover one of them. 6...Qf6 guards f7 first.'
+    "It doesn't stop Black's threat. After 22...Bxf3 23.Nxf3 the d2 knight no longer guards c4, so 23...Nxc4 wins a pawn, and the queen can't take back because the rook on c8 covers c4. 22.Ne5 moves the knight the bishop wanted to take."
   const q = $('.ask-q', ask)
   const a = $('.ask-a', ask)
   if (reduceMotion) {
@@ -329,18 +467,18 @@ if (ask) {
 
 /* ---- practice ---- */
 
-// retry: the position before 6...Nf6, then the better move
+// retry: the position before 34...Kg8, then the better move
 const retry = $('.art-retry')
 if (retry) {
-  const i = moves.findIndex((m) => m.san === 'Nf6' && m.color === 'b')
+  const i = moves.findIndex((m) => m.grade === 'blunder')
   const paint = makeBoard($('.retry-board', retry), { coords: false })
   const text = $('.retry-text', retry)
   const msg = $('.retry-msg', retry)
   const best = moves[i].best
-  // 6...Qf6: the queen goes from d8 to f6
+  // 34...Qd1: the queen goes from a1 to d1
   const grid = placement(moves[i - 1].fen)
-  grid[0][3] = null
-  grid[2][5] = 'q'
+  grid[7][0] = null
+  grid[7][3] = 'q'
   const after = grid.map((r) => r.map((p) => p || '1').join('').replace(/1+/g, (m) => String(m.length))).join('/')
   const states = [
     () => {
@@ -352,7 +490,7 @@ if (retry) {
       text.textContent = `Checking ${best}`
     },
     () => {
-      paint(after, 'd8f6', 'best')
+      paint(after, 'a1d1', 'best')
       text.textContent = `${best} is the best move.`
       msg.className = 'retry-msg right'
     }
@@ -373,10 +511,10 @@ if (retry) {
 // counts: the grade table from the Analyzer, with one row lit at a time
 const counts = $('.counts')
 if (counts) {
-  const order = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake']
+  const order = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder']
   const tally = (c, g) => moves.filter((m) => m.color === c && m.grade === g).length
   counts.innerHTML =
-    `<div class="c-acc"><span><b>${OPERA.acc.w.toFixed(1)}</b>White</span><span><b>${OPERA.acc.b.toFixed(1)}</b>Black</span></div>` +
+    `<div class="c-acc"><span><b>${GAME.acc.w.toFixed(1)}</b>White</span><span><b>${GAME.acc.b.toFixed(1)}</b>Black</span></div>` +
     order
       .map((g) => {
         const w = tally('w', g)
@@ -384,7 +522,7 @@ if (counts) {
         return `<div class="c-row" data-g="${g}"><span class="c-n${w ? '' : ' zero'}">${w}</span><span class="c-g">${badge(g)}${LABEL[g].l}</span><span class="c-n${b ? '' : ' zero'}">${b}</span></div>`
       })
       .join('')
-  const lit = ['mistake', 'inaccuracy', 'great']
+  const lit = ['blunder', 'mistake', 'great']
   if (!reduceMotion) {
     let k = 0
     whileVisible(counts, async () => {
@@ -402,6 +540,7 @@ if (modes) {
     for (const t of $$('.mc-tabs span', modes)) t.classList.toggle('on', t.dataset.m === m)
     $('.sw[data-k="eval"]', modes).classList.toggle('on', m === 'all')
     $('.mc-val', modes).textContent = m === 'all' ? 'Both sides' : 'Your moves'
+    $('.mc-cap', modes).textContent = m === 'all' ? 'Off' : '1600'
   }
   show('learn')
   if (!reduceMotion) {
@@ -412,6 +551,27 @@ if (modes) {
       show(m)
     })
   }
+}
+
+// fits: the board changes colours as the site tab changes
+const sites = $('.art-sites')
+if (sites && !reduceMotion) {
+  let k = 0
+  whileVisible(sites, async () => {
+    await wait(1800)
+    k = (k + 1) % 3
+    sites.dataset.s = String(k)
+    $$('.site-tab', sites).forEach((t, i) => t.classList.toggle('on', i === k))
+  })
+}
+
+// fits: Incognito takes Rooky out of the Dock
+const dock = $('.art-dock')
+if (dock && !reduceMotion) {
+  whileVisible(dock, async () => {
+    await wait(2200)
+    dock.classList.toggle('inc')
+  })
 }
 
 /* ---- cards rise in as they scroll into view ---- */
