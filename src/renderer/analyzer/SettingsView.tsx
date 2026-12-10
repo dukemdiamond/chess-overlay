@@ -285,6 +285,9 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               <Row icon="login" tint="#3f9b4f" title="Open at login" sub="Start when you log in.">
                 <Switch label="Open at login" on={s.launchAtLogin} onChange={(v) => void save({ launchAtLogin: v })} />
               </Row>
+              <Row icon="pawn" tint="#2c66aa" title="Review after checkmate" sub="Open the game in the Analyzer when it ends in mate.">
+                <Switch label="Review after checkmate" on={s.openReviewAfterMate} onChange={(v) => void save({ openReviewAfterMate: v })} />
+              </Row>
             </Group>
           ) : null}
 

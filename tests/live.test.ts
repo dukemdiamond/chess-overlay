@@ -1,4 +1,4 @@
-import { describe, expect, it, afterAll } from 'vitest'
+import { describe, expect, it, afterAll, vi } from 'vitest'
 import { resolve } from 'node:path'
 import { Chess } from 'chess.js'
 import { Repo } from '../src/main/db/repo'
@@ -35,6 +35,7 @@ withEngine('LiveService', () => {
     const states: LiveState[] = []
     const moves: GradedMove[] = []
     const boards: (BoardLocation | null)[] = []
+    const mates: number[] = []
     const live = new LiveService({
       repo,
       engine,
@@ -46,7 +47,8 @@ withEngine('LiveService', () => {
         move: (_id, m) => moves.push(m),
         eval: () => undefined,
         board: (b) => boards.push(b),
-        gamesChanged: () => undefined
+        gamesChanged: () => undefined,
+        mate: (id) => mates.push(id)
       }
     })
     const feed = (p: string) => {
@@ -60,7 +62,7 @@ withEngine('LiveService', () => {
         feed(placementFromFen(c.fen()))
       }
     }
-    return { repo, games, live, states, moves, boards, feed, play }
+    return { repo, games, live, states, moves, boards, mates, feed, play }
   }
 
   it('maps the board to screen coordinates and waits for templates', () => {
@@ -97,6 +99,23 @@ withEngine('LiveService', () => {
     // the finished game stays on screen until the next one starts
     expect(live.state().gameId).toBe(id)
     expect(live.state().moves).toHaveLength(7)
+  })
+
+  it('reports a checkmate once the game is saved, but not other endings', async () => {
+    const { live, games, mates, feed, play, repo } = setup()
+    live.setWatch('searching')
+    feed(START_PLACEMENT)
+    const id = live.state().gameId!
+    play(['f3', 'e5', 'g4', 'Qh4#'])
+    await vi.waitFor(() => expect(mates).toEqual([id]), { timeout: 10000 })
+    expect(repo.getGame(id)!.endedAt).not.toBeNull()
+
+    // a game that just stops is not a mate
+    feed(START_PLACEMENT)
+    play(['e4', 'e5'])
+    await live.close()
+    games.stop()
+    expect(mates).toEqual([id])
   })
 
   it('drops taken-back moves and deletes games with no moves', async () => {

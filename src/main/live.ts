@@ -31,6 +31,8 @@ export interface LiveDeps {
     eval: (fen: string, score: Score, depth: number) => void
     board: (b: BoardLocation | null) => void
     gamesChanged: () => void
+    /** A game ended in checkmate and its review is saved. */
+    mate?: (gameId: number) => void
   }
 }
 
@@ -50,6 +52,8 @@ export class LiveService {
   private lastRun: Run | null = null
   /** Ended games not yet finished, with their result if known. */
   private unfinished = new Map<number, GameResult | undefined>()
+  /** Games that ended in checkmate, until they are finished. */
+  private mated = new Set<number>()
   /** Moves played but not graded yet. */
   private backlog = 0
   private chain: Promise<void> = Promise.resolve()
@@ -133,6 +137,7 @@ export class LiveService {
     this.endRun()
     await Promise.race([this.chain, new Promise((r) => setTimeout(r, timeoutMs))])
     // Grading still queued is dropped; finish games with the moves saved so far.
+    this.mated.clear()
     for (const id of [...this.unfinished.keys()]) this.finish(id, false)
   }
 
@@ -199,6 +204,7 @@ export class LiveService {
     this.unfinished.delete(id)
     const { repo, games } = this.deps
     if (repo.deleteEmptyGame(id)) {
+      this.mated.delete(id)
       if (this.lastRun?.id === id) this.lastRun = null
       this.deps.emit.gamesChanged()
       this.push()
@@ -208,6 +214,7 @@ export class LiveService {
     games.finalize(id, 0)
     if (refine) games.refine(id)
     this.deps.emit.gamesChanged()
+    if (this.mated.delete(id)) this.deps.emit.mate?.(id)
   }
 
   private onMove(ev: Extract<TrackerEvent, { type: 'move' }>): void {
@@ -226,7 +233,10 @@ export class LiveService {
         .catch((e) => console.error('live grading failed', e))
         .finally(() => this.backlog--)
     )
-    if (terminal) this.endRun(terminal)
+    if (terminal) {
+      if (new Chess(ev.fenAfter).isCheckmate()) this.mated.add(run.id)
+      this.endRun(terminal)
+    }
   }
 
   private onTakeback(toPly: number): void {
