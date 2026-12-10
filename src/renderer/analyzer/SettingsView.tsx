@@ -4,7 +4,7 @@ import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
 import { ConnectChessCom } from './ChessComView'
 import type { Settings, ShortcutAction } from '@shared/types'
-import { activeMode, addMode, allModes, deleteMode, isBuiltin, renameMode, setViewOption, VIEW_LABELS, type ModeView } from '@shared/modes'
+import { activeMode, addMode, allModes, deleteMode, ELO_CAPS, isBuiltin, renameMode, setEloCap, setViewOption, VIEW_LABELS, type ModeView } from '@shared/modes'
 
 type Section = 'general' | 'modes' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'about'
 
@@ -193,8 +193,22 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
             <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => void save(setViewOption(s, key, v))} />
           </Row>
         ))}
+        <Row title="Elo cap" sub={mode.eloCap ? `Suggests what Stockfish playing at ${mode.eloCap} would play, not the engine's best move.` : "Suggest moves a player at this rating would find. Grades don't change."}>
+          <select
+            aria-label="Elo cap"
+            value={mode.eloCap ?? ''}
+            onChange={(e) => void save(setEloCap(s, e.target.value ? Number(e.target.value) : null))}
+          >
+            <option value="">Off</option>
+            {ELO_CAPS.map((e) => (
+              <option key={e} value={e}>
+                {e}
+              </option>
+            ))}
+          </select>
+        </Row>
       </Group>
-      {builtin ? <p className="st-note">Changing a switch here makes a new mode, so {mode.name} stays as it is.</p> : null}
+      {builtin ? <p className="st-note">Changing anything here makes a new mode, so {mode.name} stays as it is.</p> : null}
     </>
   )
 }

@@ -15,6 +15,21 @@ export interface Mode {
   id: string
   name: string
   view: ModeView
+  /**
+   * Suggest moves a player of this rating would find, from Stockfish playing at
+   * that strength, instead of the engine's best. Null shows the best move.
+   */
+  eloCap?: number | null
+}
+
+/** Ratings offered for the Elo cap. Stockfish can play from 1320 to 3190. */
+export const ELO_CAPS = [1400, 1600, 1800, 2000, 2200, 2500] as const
+export const ELO_MIN = 1320
+export const ELO_MAX = 3190
+
+export function eloCapOf(s: ModeSettings): number | null {
+  const cap = activeMode(s).eloCap
+  return typeof cap === 'number' && cap >= ELO_MIN && cap <= ELO_MAX ? Math.round(cap) : null
 }
 
 export const VIEW_LABELS: Record<keyof ModeView, { title: string; sub: string }> = {
@@ -90,9 +105,19 @@ export function setViewOption(s: ModeSettings, key: keyof ModeView, value: boole
   }
 }
 
+/** Sets the active mode's Elo cap; a built-in mode is copied first, as with switches. */
+export function setEloCap(s: ModeSettings, cap: number | null): ModeSettings {
+  const mode = activeMode(s)
+  if (isBuiltin(mode.id)) {
+    const copy: Mode = { id: newId(), name: nextName(s), view: { ...mode.view }, eloCap: cap }
+    return { modeId: copy.id, customModes: [...s.customModes, copy] }
+  }
+  return { modeId: mode.id, customModes: s.customModes.map((m) => (m.id === mode.id ? { ...m, eloCap: cap } : m)) }
+}
+
 /** A new custom mode copied from the active one, made active. */
 export function addMode(s: ModeSettings): ModeSettings {
-  const copy: Mode = { id: newId(), name: nextName(s), view: { ...activeMode(s).view } }
+  const copy: Mode = { id: newId(), name: nextName(s), view: { ...activeMode(s).view }, eloCap: activeMode(s).eloCap ?? null }
   return { modeId: copy.id, customModes: [...s.customModes, copy] }
 }
 
@@ -119,7 +144,12 @@ export function cleanModes(list: unknown): Mode[] {
   if (!Array.isArray(list)) return []
   return list
     .filter((m): m is Mode => Boolean(m) && typeof m.id === 'string' && typeof m.name === 'string' && !isBuiltin(m.id))
-    .map((m) => ({ id: m.id, name: m.name, view: { ...ALL, ...(m.view ?? {}) } }))
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      view: { ...ALL, ...(m.view ?? {}) },
+      eloCap: typeof m.eloCap === 'number' && m.eloCap >= ELO_MIN && m.eloCap <= ELO_MAX ? m.eloCap : null
+    }))
 }
 
 /**

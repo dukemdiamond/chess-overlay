@@ -84,6 +84,11 @@ export interface GradedMove {
   motifs: Motif[]
   explanation: string
   depth: number
+  /**
+   * Live only, under a mode with an Elo cap: the move Stockfish playing at that
+   * rating chose instead. Not saved; the Analyzer shows the engine's best.
+   */
+  capped?: { elo: number; uci: string; san: string }
 }
 
 /** A game being reviewed by the engine, or waiting its turn. */

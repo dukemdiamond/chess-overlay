@@ -2,8 +2,9 @@ import { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
 import { LiveLog } from './livelog'
+import { CappedEngine } from './engine/capped'
 import { ChessComClient } from './chesscom'
-import { activeMode, setViewOption } from '../shared/modes'
+import { activeMode, eloCapOf, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
 import { WindowManager } from './windows'
 import { registerShortcuts, type ShortcutHandlers } from './shortcuts'
@@ -65,6 +66,10 @@ app.whenReady().then(() => {
     return path ? { path, threads: s.engineThreads, hashMb: s.engineHashMb } : null
   })
   void engine.ensureStarted()
+  const capped = new CappedEngine(() => {
+    const path = enginePath()
+    return path ? { path, threads: 1, hashMb: 16 } : null
+  })
 
   let notifyTimer: NodeJS.Timeout | null = null
   const notifyGames = (): void => {
@@ -134,6 +139,8 @@ app.whenReady().then(() => {
     engine,
     games,
     movetime: () => settings.get().liveMovetimeMs,
+    eloCap: () => eloCapOf(settings.get()),
+    cappedMove: (fen, elo) => capped.pick(fen, elo),
     display: () => ({ id: captureDisplay.id, bounds: captureDisplay.bounds }),
     emit: {
       state: (s) => {
@@ -423,7 +430,7 @@ app.whenReady().then(() => {
         shutDown = true
         BrowserWindow.getAllWindows().forEach((w) => w.destroy())
       }
-      for (const step of [closeWindows, () => games.stop(), () => engine.shutdown(), () => repo.close()]) {
+      for (const step of [closeWindows, () => games.stop(), () => engine.shutdown(), () => capped.shutdown(), () => repo.close()]) {
         try {
           step()
         } catch (err) {

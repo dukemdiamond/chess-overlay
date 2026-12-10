@@ -7,7 +7,9 @@ import {
   deleteMode,
   fromOldSwitches,
   nextMode,
+  eloCapOf,
   renameMode,
+  setEloCap,
   setViewOption,
   type ModeSettings
 } from '@shared/modes'
@@ -80,5 +82,22 @@ describe('modes', () => {
     expect(fromOldSwitches({ showPanel: true, showEvalBar: true })).toBeNull()
     const s = fromOldSwitches({ showEvalBar: false })!
     expect(activeMode(s).view).toMatchObject({ evalBar: false, panel: true, badges: true })
+  })
+
+  it('sets an Elo cap on a copy of a built-in mode, and on a custom mode in place', () => {
+    expect(eloCapOf(start)).toBeNull()
+    const a = setEloCap(start, 1600)
+    expect(a.customModes).toHaveLength(1)
+    expect(eloCapOf(a)).toBe(1600)
+    const b = setEloCap(a, null)
+    expect(b.customModes).toHaveLength(1)
+    expect(eloCapOf(b)).toBeNull()
+  })
+
+  it('drops an Elo cap Stockfish cannot play at', () => {
+    const [m] = cleanModes([{ id: 'x', name: 'X', view: {}, eloCap: 800 }])
+    expect(m.eloCap).toBeNull()
+    const [n] = cleanModes([{ id: 'y', name: 'Y', view: {}, eloCap: 1800 }])
+    expect(n.eloCap).toBe(1800)
   })
 })

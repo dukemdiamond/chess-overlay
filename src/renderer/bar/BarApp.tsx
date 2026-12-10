@@ -5,7 +5,7 @@ import { SideTag } from '../ui/SideTag'
 import { keysFor, latestOwnPly, useLive, useSettings } from '../ui/useLive'
 import { sideToMove } from '@shared/board'
 import type { ShortcutAction, WatchState } from '@shared/types'
-import { activeMode, nextMode, setViewOption } from '@shared/modes'
+import { activeMode, eloCapOf, nextMode, setViewOption } from '@shared/modes'
 import { BAR_HISTORY_HEIGHT, BAR_SIZE } from '@shared/layout'
 
 const TIP_ROOM = 34
@@ -197,9 +197,10 @@ export function BarApp() {
           <button
             className="bar-mode"
             onClick={() => void window.api.invoke('settings:set', { modeId: nextMode(settings) })}
-            data-tip="Switch mode"
+            data-tip={eloCapOf(settings) ? `Switch mode. Moves suggested at ${eloCapOf(settings)}` : 'Switch mode'}
           >
             {activeMode(settings).name}
+            {eloCapOf(settings) ? <span className="bar-mode-cap">{eloCapOf(settings)}</span> : null}
           </button>
         ) : null}
         <button className="bar-chip" onClick={() => void window.api.invoke('ask:why')} data-tip={hint('Ask why', 'askWhy')}>
