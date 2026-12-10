@@ -1,31 +1,11 @@
 import { Menu, Tray, nativeImage, type NativeImage } from 'electron'
+import tray1x from '../../resources/icons/trayTemplate.png?inline'
+import tray2x from '../../resources/icons/trayTemplate@2x.png?inline'
 
-/** 18x18 template icon: a 3x3 checker inside a rounded square, drawn in code. */
+/** The rook, as a menu-bar template image so macOS tints it for light and dark bars. */
 function trayIcon(): NativeImage {
-  const scale = 2
-  const size = 18 * scale
-  const buf = Buffer.alloc(size * size * 4)
-  const inset = 2 * scale
-  const cell = (size - inset * 2) / 3
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4
-      const inside = x >= inset && x < size - inset && y >= inset && y < size - inset
-      if (!inside) continue
-      const border =
-        x < inset + scale || x >= size - inset - scale || y < inset + scale || y >= size - inset - scale
-      const cx = Math.floor((x - inset) / cell)
-      const cy = Math.floor((y - inset) / cell)
-      const filled = border || (cx + cy) % 2 === 0
-      if (filled) {
-        buf[i] = 0
-        buf[i + 1] = 0
-        buf[i + 2] = 0
-        buf[i + 3] = 255
-      }
-    }
-  }
-  const img = nativeImage.createFromBitmap(buf, { width: size, height: size, scaleFactor: scale })
+  const img = nativeImage.createFromDataURL(tray1x)
+  img.addRepresentation({ scaleFactor: 2, dataURL: tray2x })
   img.setTemplateImage(true)
   return img
 }
