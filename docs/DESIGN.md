@@ -52,7 +52,7 @@ The overlay follows Cluely's conventions: an ask bar at the top of the screen, d
 
 | Surface | Window | What it shows | Mouse |
 |---|---|---|---|
-| Bar | `bar` | Ask input, rook logo, status, last move with side and grade, Why, toggles (panel, eval bar, badges, pause, hide), History with this game's moves and past games | Interactive; drag anywhere to move |
+| Bar | `bar` | Ask input, bishop logo, status, last move with side and grade, Why, toggles (panel, eval bar, badges, pause, hide), History with this game's moves and past games | Interactive; drag anywhere to move |
 | Overlay | `overlay` | Eval bar to the left of the board, grade badge on the last move's square | Click-through |
 | Panel | `panel` | Explanation of the selected move, best move now, animated line, quick actions, Ask input, chat | Interactive; drag the header to move |
 | Analyzer | `analyzer` | Game library, full review, settings | Normal window |
@@ -64,6 +64,7 @@ Taken from Cluely's overlay, measured from its help-centre screenshots.
 
 | Token | Value |
 |---|---|
+| Fonts | Google Sans Flex for headings, Inter for everything else. Both bundled (SIL OFL) |
 | Overlay surface | `rgba(33, 33, 40, 0.82)`, no native blur. macOS vibrancy fills the whole window rectangle and can't follow the bar's rounded corners, so the surface is more opaque than Cluely's to stay readable over any page |
 | Inner control | `#3b3d42`, 1 px border `rgba(255,255,255,0.08)` |
 | Border | 1 px `rgba(255,255,255,0.10)` |
@@ -132,14 +133,13 @@ The app can only learn a board theme from a starting position, so a new theme ne
 
 ### 3.6 Panel content
 
-1. A header with a You/Opponent chip (White/Black for imported games), the move, its move number, grade chip and eval change. Move numbers only go before White's moves and Black's moves never get a `...` prefix.
-2. `Best was Qd2 (+1.1)`, shown when the move wasn't the best.
-3. A mini board (220 px) that plays the line on a loop at 1.2 s per ply with arrows and a progress bar. It pauses on hover, and clicking the board pauses or plays it.
-4. One to three sentences from the motif templates.
-5. The best move in the position now ("Your best move now" or "Their best reply") with a short line.
-6. Quick action chips: **Why**, **Best move**, **Plan**, **Recap**. Each sends a fixed prompt to Ask.
-7. A chat log for the selected move, if there is one.
-8. An input with the placeholder `Ask about this move, or ⌘↵ for Why`, and a blue round send button.
+1. A header with a You/Opponent chip (White/Black for imported games), the move and the eval change. Move numbers only go before White's moves and Black's moves never get a `...` prefix.
+2. The grade chip.
+3. `Better: X` when the move wasn't the best (not for book or top moves).
+4. A mini board (220 px) that plays the line on a loop at 0.9 s per ply with arrows and a progress bar, with the moves written under it and a Copy button. It pauses on hover, and clicking the board pauses or plays it.
+5. One short sentence from the motif templates, in plain words: "Hangs the knight on f3.", "Mate in 3.", "Missed a fork." No move numbers, no talk of "the engine".
+6. Questions and answers for the selected move as a plain thread: the question in small grey text, the answer under it. No chat bubbles.
+7. An input row: a **Why** button, the field (`Ask about this move`) and a send arrow.
 
 ### 3.7 Analyzer
 

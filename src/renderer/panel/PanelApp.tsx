@@ -40,7 +40,7 @@ export function PanelApp() {
 
   return (
     <div className={`panel ${expanded ? '' : 'collapsed'}`}>
-      <div className="panel-head" onDoubleClick={() => void window.api.invoke('window:resetPanel')} title="Drag to move. Double-click to put it back next to the board.">
+      <div className="panel-head" onDoubleClick={() => void window.api.invoke('window:resetPanel')} title="Drag to move. Double-click to reset.">
         <button className="icon-btn" disabled={!move || ply <= 0} onClick={() => select(ply - 1)} title="Previous move">
           ‹
         </button>
@@ -85,8 +85,8 @@ export function PanelApp() {
             ) : (
               <p className="panel-hint">
                 {live.watch === 'waiting-for-start'
-                  ? 'Start a new game. The overlay learns what this board’s pieces look like from the starting position.'
-                  : 'Moves show up here as they are played.'}
+                  ? 'Start a new game so the overlay can learn this board.'
+                  : 'Moves show up here.'}
               </p>
             )}
             {move ? (

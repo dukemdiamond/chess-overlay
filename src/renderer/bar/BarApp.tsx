@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import rook from '../../../resources/icons/rook.png'
+import logo from '../../../resources/icons/logo.png'
 import { GradeBadge } from '../ui/GradeBadge'
 import { SideTag } from '../ui/SideTag'
 import { keysFor, useLive, useSettings } from '../ui/useLive'
@@ -146,7 +146,7 @@ export function BarApp() {
               input.current?.blur()
             }
           }}
-          placeholder={last ? `Ask about ${last.san}, or anything about this position` : 'Ask about the current move'}
+          placeholder={last ? `Ask about ${last.san}` : 'Ask about the current move'}
           spellCheck={false}
         />
         <button className="bar-send" type="submit" disabled={!question.trim()} title="Ask">
@@ -155,7 +155,7 @@ export function BarApp() {
       </form>
 
       <div className="bar-row">
-        <img className="bar-logo" src={rook} alt="" draggable={false} />
+        <img className="bar-logo" src={logo} alt="" draggable={false} />
         <button className={`bar-status ${clickable ? 'link' : ''}`} onClick={onStatus} disabled={!clickable}>
           <span className={`dot dot-${watch}`} />
           <span>{notice || STATUS[watch]}</span>
