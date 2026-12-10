@@ -189,7 +189,7 @@ Board detection, piece reading and the tracker sit in `shared/` as pure function
 | Licence | MIT | Open source now; Stockfish stays a separate GPL program |
 | Piece reading v1 | Background-subtracted templates learned from the starting position | Works on any 2D theme with no training data |
 | Live grading | Search ahead: if the played move is one of the current position's top 3 lines, grade at once from that line; otherwise wait for the search of the next position | Most moves are graded in about 200 ms (see `PLAN.md` §5.1) |
-| LLM | `claude-opus-5-5`, effort `low`, streamed, server-side fallbacks on | Fast answers; the engine tool keeps claims honest |
+| LLM | `claude-opus-5-5`, effort `low` (Settings can raise it to `medium`), streamed, cached system prompt | Fast answers; the engine tool keeps claims honest |
 
 ## 5. Key algorithms
 
