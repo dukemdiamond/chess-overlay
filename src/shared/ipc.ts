@@ -59,6 +59,7 @@ export interface InvokeMap {
   'games:setResult': { args: [number, GameDetail['result']]; result: void }
   'games:exportPgn': { args: [number]; result: string }
   'engine:analyse': { args: [string, { depth?: number; multipv?: number }]; result: Analysis }
+  'engine:status': { args: []; result: { available: boolean; name: string; path: string | null } }
   'ask:send': { args: [AskRequest]; result: void }
   'ask:history': { args: [AskKey]; result: ChatMessage[] }
   'ask:clear': { args: [AskKey]; result: void }
@@ -117,6 +118,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'games:setResult',
   'games:exportPgn',
   'engine:analyse',
+  'engine:status',
   'ask:send',
   'ask:history',
   'ask:clear',
