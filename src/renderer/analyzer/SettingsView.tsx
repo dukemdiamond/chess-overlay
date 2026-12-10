@@ -1,10 +1,85 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { acceleratorKeys, SHORTCUT_LABELS, DEFAULT_SHORTCUTS } from '@shared/settings'
 import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
 import type { Settings, ShortcutAction } from '@shared/types'
 
-type Section = 'general' | 'engine' | 'keybinds' | 'ai' | 'about'
+type Section = 'general' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'about'
+
+const ICON: Record<string, ReactNode> = {
+  gear: (
+    <path
+      fillRule="evenodd"
+      d="M6.9 1.5h2.2l.3 1.8 1.2.5 1.5-1 1.5 1.5-1 1.5.5 1.2 1.8.3v2.2l-1.8.3-.5 1.2 1 1.5-1.5 1.5-1.5-1-1.2.5-.3 1.8H6.9l-.3-1.8-1.2-.5-1.5 1-1.5-1.5 1-1.5-.5-1.2-1.8-.3V6.9l1.8-.3.5-1.2-1-1.5 1.5-1.5 1.5 1 1.2-.5zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"
+    />
+  ),
+  layers: <path d="M8 2 1.8 5.3 8 8.6l6.2-3.3zM3.3 7.6 1.8 8.4 8 11.7l6.2-3.3-1.5-.8L8 10.1zm0 3L1.8 11.4 8 14.7l6.2-3.3-1.5-.8L8 13.1z" />,
+  bolt: <path d="M9.2 1.5 3.5 9h3.6l-.8 5.5L12.5 7H8.8z" />,
+  keyboard: (
+    <path d="M2.5 4h11A1.5 1.5 0 0 1 15 5.5v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 10.5v-5A1.5 1.5 0 0 1 2.5 4zm1 2v1.3h1.3V6zm2.4 0v1.3h1.3V6zm2.4 0v1.3h1.3V6zm2.4 0v1.3H12V6zM4.5 8.7V10h7V8.7z" />
+  ),
+  sparkle: <path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5zm4.6 8.6c.2 1.4.8 2 2.1 2.2-1.3.2-1.9.8-2.1 2.1-.2-1.3-.8-1.9-2.1-2.1 1.3-.2 1.9-.8 2.1-2.2z" />,
+  info: <path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm-.8 5.6v4.6h1.6V7.1zM8 4.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" />,
+  login: <path d="M7 2.5h5.5A1.5 1.5 0 0 1 14 4v8a1.5 1.5 0 0 1-1.5 1.5H7V12h5.4V4H7zM6.2 4.9 9.3 8l-3.1 3.1-1.1-1.1 1.2-1.2H1.8V7.2h4.5L5.1 6z" />,
+  panel: <path d="M3 2.5h10A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12V4A1.5 1.5 0 0 1 3 2.5zm6.5 1.6v7.8H13V4.1z" />,
+  side: <path d="M1.5 8 5 4.5v2.4h6V4.5L14.5 8 11 11.5V9.1H5v2.4z" />,
+  evalbar: <path d="M6 1.5h4A1.5 1.5 0 0 1 11.5 3v10a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 13V3A1.5 1.5 0 0 1 6 1.5zm0 1.6v4.6h4V3.1z" />,
+  badge: <path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm2.9 4-3.6 3.8-1.6-1.6-1.1 1.1 2.7 2.7 4.7-4.9z" />,
+  folder: <path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3.2l1.5 1.6H13A1.5 1.5 0 0 1 14.5 5.6V12A1.5 1.5 0 0 1 13 13.5H3A1.5 1.5 0 0 1 1.5 12z" />,
+  cpu: <path d="M5 1.5h1.3v1.8h1.1V1.5h1.2v1.8h1.1V1.5H11v1.8h.5a1.2 1.2 0 0 1 1.2 1.2V5h1.8v1.3h-1.8v1.1h1.8v1.2h-1.8v1.1h1.8V11h-1.8v.5a1.2 1.2 0 0 1-1.2 1.2H11v1.8H9.7v-1.8H8.6v1.8H7.4v-1.8H6.3v1.8H5v-1.8h-.5a1.2 1.2 0 0 1-1.2-1.2V11H1.5V9.7h1.8V8.6H1.5V7.4h1.8V6.3H1.5V5h1.8v-.5a1.2 1.2 0 0 1 1.2-1.2H5zm.8 4.3v4.4h4.4V5.8z" />,
+  clock: <path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm-.8 3v4.1l3.2 2 .8-1.3-2.4-1.5V4.5z" />,
+  key: <path d="M10.5 1.5a4 4 0 1 1-1.4 7.8L8 10.4H6.5V12H5v1.5H1.5v-2.6l5.2-5.2a4 4 0 0 1 3.8-4.2zm.7 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z" />,
+  dial: <path d="M8 3a6.5 6.5 0 0 1 6.5 6.5c0 1.2-.3 2.3-.9 3.3H2.4a6.5 6.5 0 0 1 5.6-9.8zm2.8 2.8L7.4 9.1a.9.9 0 1 0 1.3 1.3z" />
+}
+
+const NAV: { id: Section; label: string; icon: string; tint: string; blurb: string }[] = [
+  { id: 'general', label: 'General', icon: 'gear', tint: '#8e8e93', blurb: 'How the app starts.' },
+  { id: 'overlay', label: 'Overlay', icon: 'layers', tint: '#2c66aa', blurb: 'What shows on and around the board while you play.' },
+  { id: 'engine', label: 'Engine', icon: 'bolt', tint: '#3f9b4f', blurb: 'Stockfish, which grades every move.' },
+  { id: 'keybinds', label: 'Keyboard Shortcuts', icon: 'keyboard', tint: '#6e5bd8', blurb: 'Global shortcuts work while any app is in front. Click one, then press the new keys.' },
+  { id: 'ai', label: 'AI', icon: 'sparkle', tint: '#d9772b', blurb: 'Claude answers questions about moves and can run Stockfish to check its claims.' },
+  { id: 'about', label: 'About', icon: 'info', tint: '#8e8e93', blurb: 'Open source under the MIT licence.' }
+]
+
+function Tile({ icon, tint, size = 24 }: { icon: string; tint: string; size?: number }) {
+  return (
+    <span className="st-tile" style={{ background: tint, width: size, height: size, borderRadius: size * 0.27 }}>
+      <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 16 16" fill="#fff">
+        {ICON[icon]}
+      </svg>
+    </span>
+  )
+}
+
+function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} className={`st-switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)}>
+      <span />
+    </button>
+  )
+}
+
+function Row({ icon, tint, title, sub, children }: { icon?: string; tint?: string; title: string; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="st-row">
+      {icon ? <Tile icon={icon} tint={tint ?? '#8e8e93'} size={28} /> : null}
+      <div className="st-row-text">
+        <div className="st-row-title">{title}</div>
+        {sub ? <div className="st-row-sub">{sub}</div> : null}
+      </div>
+      <div className="st-row-control">{children}</div>
+    </div>
+  )
+}
+
+function Group({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="st-group">
+      {title ? <h4>{title}</h4> : null}
+      <div className="st-card">{children}</div>
+    </section>
+  )
+}
 
 function Keys({ accel }: { accel: string }) {
   return (
@@ -34,7 +109,9 @@ function toAccelerator(e: KeyboardEvent): string | null {
     ' ': 'Space',
     Escape: 'Escape'
   }
-  const k = map[key] ?? (key.length === 1 ? key.toUpperCase() : key)
+  // with ⌥ held, e.key is the composed character (⌥P is π), so read the physical key instead
+  const fromCode = /^Key([A-Z])$/.exec(e.code)?.[1] ?? /^Digit(\d)$/.exec(e.code)?.[1]
+  const k = map[key] ?? fromCode ?? (key.length === 1 ? key.toUpperCase() : key)
   if (!parts.length) return null
   parts.push(k === '|' ? '\\' : k)
   return parts.join('+')
@@ -44,6 +121,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<Section>('general')
   const [s, setS] = useState<Settings | null>(null)
   const [engine, setEngine] = useState<{ available: boolean; name: string; path: string | null } | null>(null)
+  const [version, setVersion] = useState('')
   const [recording, setRecording] = useState<ShortcutAction | null>(null)
   const [keyInput, setKeyInput] = useState('')
   const [keyError, setKeyError] = useState<string | null>(null)
@@ -51,6 +129,8 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void window.api.invoke('settings:get').then(setS)
     void window.api.invoke('engine:status').then(setEngine)
+    void window.api.invoke('app:info').then((i) => setVersion(i.version))
+    return window.api.on('settings:changed', setS)
   }, [])
 
   useEffect(() => {
@@ -76,171 +156,204 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
   }
 
   if (!s) return null
-  const nav: [Section, string][] = [
-    ['general', 'General'],
-    ['engine', 'Engine'],
-    ['keybinds', 'Keybinds'],
-    ['ai', 'AI'],
-    ['about', 'About']
-  ]
+  const current = NAV.find((n) => n.id === section)!
+  const num = (value: number, min: number, max: number, step: number, apply: (n: number) => Partial<Settings>, fallback: number) => (
+    <input
+      type="number"
+      className="st-input st-num"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => void save(apply(Number(e.target.value) || fallback))}
+    />
+  )
 
   return (
-    <div className="settings">
-      <nav className="settings-nav drag">
-        <div className="settings-title">Settings</div>
-        {nav.map(([id, label]) => (
-          <button key={id} className={`no-drag ${section === id ? 'active' : ''}`} onClick={() => setSection(id)}>
-            {label}
+    <div className="st">
+      <nav className="st-nav drag">
+        {NAV.map((n) => (
+          <button key={n.id} className={`st-nav-item ${section === n.id ? 'active' : ''}`} onClick={() => setSection(n.id)}>
+            <Tile icon={n.icon} tint={n.tint} size={22} />
+            <span>{n.label}</span>
           </button>
         ))}
-        <span style={{ flex: 1 }} />
-        <button className="no-drag" onClick={onClose}>
-          Back to games
+        <span className="st-nav-spacer" />
+        <button className="st-nav-item" onClick={onClose}>
+          <span className="st-back">‹</span>
+          <span>Back to games</span>
         </button>
       </nav>
-      <div className="settings-body">
-        {section === 'general' ? (
-          <>
-            <h3>Overlay</h3>
-            <label className="row">
-              <span>Show the eval bar next to the board</span>
-              <input type="checkbox" checked={s.showEvalBar} onChange={(e) => void save({ showEvalBar: e.target.checked })} />
-            </label>
-            <label className="row">
-              <span>Panel position</span>
-              <select value={s.panelSide} onChange={(e) => void save({ panelSide: e.target.value as Settings['panelSide'] })}>
-                <option value="auto">Right if there is room</option>
-                <option value="right">Right</option>
-                <option value="left">Left</option>
-              </select>
-            </label>
-            <label className="row">
-              <span>Open at login</span>
-              <input type="checkbox" checked={s.launchAtLogin} onChange={(e) => void save({ launchAtLogin: e.target.checked })} />
-            </label>
-            <h3>Badges on the board</h3>
-            <div className="grade-toggles">
-              {GRADE_ORDER.map((g) => (
-                <label key={g} className="grade-toggle">
-                  <input
-                    type="checkbox"
-                    checked={s.badgeGrades.includes(g)}
-                    onChange={(e) =>
-                      void save({
-                        badgeGrades: e.target.checked ? [...s.badgeGrades, g] : s.badgeGrades.filter((x) => x !== g)
-                      })
-                    }
-                  />
-                  <GradeBadge grade={g} size={16} /> {GRADE_LABEL[g]}
-                </label>
-              ))}
+
+      <div className="st-body">
+        <div className="st-content">
+          <header className="st-header st-card">
+            <Tile icon={current.icon} tint={current.tint} size={44} />
+            <div className="st-header-text">
+              <h2>{current.label}</h2>
+              <p>{current.blurb}</p>
             </div>
-          </>
-        ) : null}
+            {section === 'keybinds' ? (
+              <button className="btn" onClick={() => void save({ shortcuts: { ...DEFAULT_SHORTCUTS } })}>
+                Reset to defaults
+              </button>
+            ) : null}
+          </header>
 
-        {section === 'engine' ? (
-          <>
-            <h3>Stockfish</h3>
-            <p className={engine?.available ? 'ok' : 'error'}>
-              {engine?.available ? `${engine.name}, ${engine.path}` : 'Stockfish not found. Install it (brew install stockfish) or set the path below.'}
-            </p>
-            <label className="row">
-              <span>Path to the binary</span>
-              <input
-                type="text"
-                placeholder="Found automatically"
-                defaultValue={s.enginePath}
-                onBlur={(e) => void save({ enginePath: e.target.value.trim() })}
-              />
-            </label>
-            <label className="row">
-              <span>Threads</span>
-              <input type="number" min={1} max={64} value={s.engineThreads} onChange={(e) => void save({ engineThreads: Number(e.target.value) || 1 })} />
-            </label>
-            <label className="row">
-              <span>Hash (MB)</span>
-              <input type="number" min={16} max={4096} step={16} value={s.engineHashMb} onChange={(e) => void save({ engineHashMb: Number(e.target.value) || 64 })} />
-            </label>
-            <label className="row">
-              <span>Time per move while watching (ms)</span>
-              <input type="number" min={100} max={5000} step={50} value={s.liveMovetimeMs} onChange={(e) => void save({ liveMovetimeMs: Number(e.target.value) || 600 })} />
-            </label>
-            <label className="row">
-              <span>Depth for the full review after a game</span>
-              <input type="number" min={10} max={30} value={s.refineDepth} onChange={(e) => void save({ refineDepth: Number(e.target.value) || 16 })} />
-            </label>
-          </>
-        ) : null}
+          {section === 'general' ? (
+            <Group>
+              <Row icon="login" tint="#3f9b4f" title="Open at login" sub="Start the overlay when you log in to this computer.">
+                <Switch label="Open at login" on={s.launchAtLogin} onChange={(v) => void save({ launchAtLogin: v })} />
+              </Row>
+            </Group>
+          ) : null}
 
-        {section === 'keybinds' ? (
-          <>
-            <h3>Keybinds</h3>
-            <p className="muted small">Click a shortcut, then press the new keys. Esc cancels.</p>
-            {(Object.keys(SHORTCUT_LABELS) as ShortcutAction[]).map((a) => (
-              <div key={a} className="row">
-                <span>{SHORTCUT_LABELS[a]}</span>
-                <button className={`key-btn ${recording === a ? 'recording' : ''}`} onClick={() => setRecording(a)}>
-                  {recording === a ? 'Press keys' : <Keys accel={s.shortcuts[a]} />}
-                </button>
-              </div>
-            ))}
-            <button className="btn" onClick={() => void save({ shortcuts: { ...DEFAULT_SHORTCUTS } })}>
-              Reset to defaults
-            </button>
-          </>
-        ) : null}
+          {section === 'overlay' ? (
+            <>
+              <Group title="Around the board">
+                <Row icon="panel" tint="#2c66aa" title="Move panel" sub="Explanation of the selected move. Drag its header to move it.">
+                  <Switch label="Move panel" on={s.showPanel} onChange={(v) => void save({ showPanel: v })} />
+                </Row>
+                <Row icon="side" tint="#2c66aa" title="Panel side" sub="Where the panel goes until you drag it somewhere else.">
+                  <select value={s.panelSide} onChange={(e) => void save({ panelSide: e.target.value as Settings['panelSide'] })}>
+                    <option value="auto">Right if there is room</option>
+                    <option value="right">Right</option>
+                    <option value="left">Left</option>
+                  </select>
+                </Row>
+                <Row icon="evalbar" tint="#4b4b52" title="Eval bar" sub="To the left of the board, from your side.">
+                  <Switch label="Eval bar" on={s.showEvalBar} onChange={(v) => void save({ showEvalBar: v })} />
+                </Row>
+                <Row icon="badge" tint="#81b64c" title="Grade badges" sub="On the square a move landed on.">
+                  <Switch label="Grade badges" on={s.showBadges} onChange={(v) => void save({ showBadges: v })} />
+                </Row>
+              </Group>
+              <Group title="Badges for">
+                <div className="st-grades">
+                  {GRADE_ORDER.map((g) => {
+                    const on = s.badgeGrades.includes(g)
+                    return (
+                      <button
+                        key={g}
+                        className={`st-grade ${on ? 'on' : ''}`}
+                        onClick={() =>
+                          void save({ badgeGrades: on ? s.badgeGrades.filter((x) => x !== g) : [...s.badgeGrades, g] })
+                        }
+                      >
+                        <GradeBadge grade={g} size={16} />
+                        <span>{GRADE_LABEL[g]}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </Group>
+            </>
+          ) : null}
 
-        {section === 'ai' ? (
-          <>
-            <h3>Ask why</h3>
-            <p className="muted small">
-              Questions about moves are answered by Claude, which can run Stockfish to check its claims. Add an Anthropic API key to turn it on. The key is stored encrypted on this computer.
-            </p>
-            <div className="row">
-              <span>{s.hasApiKey ? 'API key saved' : 'No API key'}</span>
-              <span className="key-entry">
-                <input type="password" placeholder="sk-ant-" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} />
-                <button
-                  className="btn primary"
-                  disabled={!keyInput.trim()}
-                  onClick={async () => {
-                    try {
-                      setS(await window.api.invoke('settings:setApiKey', keyInput.trim()))
-                      setKeyInput('')
-                      setKeyError(null)
-                    } catch (e) {
-                      setKeyError((e as Error).message)
-                    }
-                  }}
+          {section === 'engine' ? (
+            <>
+              <Group>
+                <Row
+                  icon="bolt"
+                  tint={engine?.available ? '#3f9b4f' : '#ca3431'}
+                  title={engine?.available ? engine.name : 'Stockfish not found'}
+                  sub={engine?.available ? engine.path : 'Install it with brew install stockfish, or set the path below.'}
                 >
-                  Save
-                </button>
-                {s.hasApiKey ? (
-                  <button className="btn" onClick={async () => setS(await window.api.invoke('settings:setApiKey', null))}>
-                    Remove
-                  </button>
-                ) : null}
-              </span>
-            </div>
-            {keyError ? <p className="error">{keyError}</p> : null}
-            <label className="row">
-              <span>Answer depth</span>
-              <select value={s.askEffort} onChange={(e) => void save({ askEffort: e.target.value as Settings['askEffort'] })}>
-                <option value="low">Fast</option>
-                <option value="medium">Thorough</option>
-              </select>
-            </label>
-          </>
-        ) : null}
+                  <span className={`st-status ${engine?.available ? 'ok' : 'bad'}`}>{engine?.available ? 'Ready' : 'Missing'}</span>
+                </Row>
+                <Row icon="folder" tint="#8e8e93" title="Path to the binary" sub="Leave empty to find it automatically.">
+                  <input
+                    type="text"
+                    className="st-input st-path"
+                    placeholder="Found automatically"
+                    defaultValue={s.enginePath}
+                    onBlur={(e) => void save({ enginePath: e.target.value.trim() })}
+                  />
+                </Row>
+              </Group>
+              <Group title="Performance">
+                <Row icon="cpu" tint="#4b4b52" title="Threads" sub="CPU cores Stockfish may use.">
+                  {num(s.engineThreads, 1, 64, 1, (n) => ({ engineThreads: n }), 1)}
+                </Row>
+                <Row icon="cpu" tint="#4b4b52" title="Hash" sub="Memory for the search, in MB.">
+                  {num(s.engineHashMb, 16, 4096, 16, (n) => ({ engineHashMb: n }), 64)}
+                </Row>
+                <Row icon="clock" tint="#2c66aa" title="Time per move while watching" sub="In milliseconds. Longer is more accurate and slower.">
+                  {num(s.liveMovetimeMs, 100, 5000, 50, (n) => ({ liveMovetimeMs: n }), 600)}
+                </Row>
+                <Row icon="dial" tint="#2c66aa" title="Review depth" sub="Depth for the full review after a game ends.">
+                  {num(s.refineDepth, 10, 30, 1, (n) => ({ refineDepth: n }), 16)}
+                </Row>
+              </Group>
+            </>
+          ) : null}
 
-        {section === 'about' ? (
-          <>
-            <h3>chess-overlay</h3>
-            <p className="muted">
-              Open source under the MIT licence. Uses Stockfish (GPL-3), which runs as a separate program. Opening names come from the lichess chess-openings dataset (CC0).
-            </p>
-          </>
-        ) : null}
+          {section === 'keybinds' ? (
+            <Group>
+              {(Object.keys(SHORTCUT_LABELS) as ShortcutAction[]).map((a) => (
+                <Row key={a} title={SHORTCUT_LABELS[a]}>
+                  <button className={`key-btn ${recording === a ? 'recording' : ''}`} onClick={() => setRecording(a)}>
+                    {recording === a ? 'Press keys' : <Keys accel={s.shortcuts[a]} />}
+                  </button>
+                </Row>
+              ))}
+            </Group>
+          ) : null}
+
+          {section === 'ai' ? (
+            <Group>
+              <Row icon="key" tint="#d9772b" title="Anthropic API key" sub={s.hasApiKey ? 'Saved and encrypted on this computer.' : 'Needed for Ask. Stored encrypted on this computer.'}>
+                <span className="key-entry">
+                  <input
+                    type="password"
+                    className="st-input"
+                    placeholder={s.hasApiKey ? 'Replace key' : 'sk-ant-'}
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value)}
+                  />
+                  <button
+                    className="btn primary"
+                    disabled={!keyInput.trim()}
+                    onClick={async () => {
+                      try {
+                        setS(await window.api.invoke('settings:setApiKey', keyInput.trim()))
+                        setKeyInput('')
+                        setKeyError(null)
+                      } catch (e) {
+                        setKeyError((e as Error).message)
+                      }
+                    }}
+                  >
+                    Save
+                  </button>
+                  {s.hasApiKey ? (
+                    <button className="btn" onClick={async () => setS(await window.api.invoke('settings:setApiKey', null))}>
+                      Remove
+                    </button>
+                  ) : null}
+                </span>
+              </Row>
+              {keyError ? <p className="error st-note">{keyError}</p> : null}
+              <Row icon="dial" tint="#d9772b" title="Answer depth" sub="Thorough answers take longer and check more lines.">
+                <select value={s.askEffort} onChange={(e) => void save({ askEffort: e.target.value as Settings['askEffort'] })}>
+                  <option value="low">Fast</option>
+                  <option value="medium">Thorough</option>
+                </select>
+              </Row>
+            </Group>
+          ) : null}
+
+          {section === 'about' ? (
+            <Group>
+              <Row title="chess-overlay" sub={version ? `Version ${version}` : undefined} />
+              <Row title="Source" sub="github.com/dukemdiamond/chess-overlay" />
+              <Row
+                title="Credits"
+                sub="Stockfish (GPL-3) runs as a separate program. Opening names come from the lichess chess-openings dataset (CC0)."
+              />
+            </Group>
+          ) : null}
+        </div>
       </div>
     </div>
   )

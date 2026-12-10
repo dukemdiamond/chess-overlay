@@ -389,71 +389,238 @@ select {
   align-items: center;
 }
 
-.settings {
+.st {
   display: grid;
-  grid-template-columns: 200px 1fr;
-  height: 100%;
+  grid-template-columns: 230px 1fr;
+  height: 100vh;
 }
 
-.settings-nav {
+.st-nav {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 46px 10px 12px;
+  padding: 52px 10px 12px;
+  background: var(--side);
   border-right: 1px solid var(--line);
 }
 
-.settings-title {
-  font-weight: 700;
-  font-size: 15px;
-  padding: 0 10px 10px;
-}
-
-.settings-nav button {
-  text-align: left;
-  padding: 6px 10px;
+.st-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
   border-radius: 8px;
+  text-align: left;
+  font-weight: 500;
 }
 
-.settings-nav button:hover,
-.settings-nav button.active {
+.st-nav-item:hover {
   background: var(--hover);
 }
 
-.settings-body {
-  padding: 40px 32px;
-  overflow-y: auto;
-  max-width: 720px;
+.st-nav-item.active {
+  background: var(--selected);
 }
 
-.settings-body h3 {
-  margin: 18px 0 8px;
-  font-size: 14px;
+.st-nav-spacer {
+  flex: 1;
 }
 
-.settings-body .row {
-  display: flex;
-  justify-content: space-between;
+.st-back {
+  width: 22px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.st-tile {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+  flex: none;
 }
 
-.settings-body input[type='text'],
-.settings-body input[type='password'],
-.settings-body input[type='number'] {
+.st-body {
+  overflow-y: auto;
+}
+
+.st-content {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 44px 32px 40px;
+}
+
+.st-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.st-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 22px;
+}
+
+.st-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.st-header p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+
+.st-group {
+  margin-bottom: 22px;
+}
+
+.st-group h4 {
+  margin: 0 0 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+}
+
+.st-row + .st-row {
+  border-top: 1px solid var(--line);
+}
+
+.st-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-row-title {
+  font-weight: 500;
+}
+
+.st-row-sub {
+  color: var(--text-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.st-row-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-note {
+  margin: 0;
+  padding: 0 14px 10px;
+}
+
+.st-input {
   font: inherit;
   padding: 5px 8px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--card);
+  background: var(--bg);
   color: var(--text);
-  min-width: 120px;
 }
 
-.settings-body input[type='text'] {
-  min-width: 300px;
+.st-num {
+  width: 90px;
+  text-align: right;
+}
+
+.st-path {
+  width: 260px;
+}
+
+.st-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  transition: background 150ms ease;
+}
+
+.st-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 150ms ease;
+}
+
+.st-switch.on {
+  background: #2c66aa;
+  border-color: transparent;
+}
+
+.st-switch.on span {
+  transform: translateX(16px);
+}
+
+.st-status {
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.st-status.ok {
+  background: rgba(63, 155, 79, 0.16);
+  color: #3f9b4f;
+}
+
+.st-status.bad {
+  background: rgba(202, 52, 49, 0.14);
+  color: #ca3431;
+}
+
+.st-grades {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 10px;
+}
+
+.st-grade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  text-align: left;
+}
+
+.st-grade.on {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.st-grade:not(.on) .grade-badge {
+  opacity: 0.35;
 }
 
 .key-entry {
@@ -487,18 +654,6 @@ select {
 .key-btn.recording {
   padding: 3px 10px;
   background: var(--selected);
-}
-
-.grade-toggles {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-
-.grade-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .az-meta {

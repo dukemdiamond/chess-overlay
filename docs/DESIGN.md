@@ -152,7 +152,7 @@ A normal window with an inset title bar that follows the system light or dark se
   - Eval graph.
   - Summary card.
   - The same explanation and Ask components as the panel.
-- **Settings view:** a sidebar with General, Engine, Keybinds, AI and About. Shortcut rows show grey key-cap chips, as in Cluely.
+- **Settings view:** takes the whole window, laid out like Cluely's settings. A sidebar lists General, Overlay, Engine, Keyboard Shortcuts, AI and About, each with a coloured icon tile. Each page opens with a header card (large tile, title, one line of description), followed by grouped cards whose rows have an icon tile, a title, a subtitle and a switch, menu or field on the right. Shortcut rows show grey key-cap chips.
 
 ## 4. Architecture
 
