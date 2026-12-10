@@ -1739,3 +1739,247 @@ h2 {
     gap: 14px;
   }
 }
+
+/* ============ v3: mascot hero, checkerboard, grade stickers ============ */
+
+.hero-mascot {
+  --hero-bg: #f3f0e9;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--hero-bg);
+  color: #0e1726;
+  min-height: 560px;
+}
+
+[data-theme='light'] .hero-mascot {
+  --hero-bg: #e8e1d2;
+}
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] .hero-mascot {
+    --hero-bg: #e8e1d2;
+  }
+}
+
+/* checkerboard, strongest behind the mascot */
+.hero-mascot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: conic-gradient(rgba(14, 23, 38, 0.06) 25%, transparent 0 50%, rgba(14, 23, 38, 0.06) 0 75%, transparent 0) 0 0 / 80px 80px;
+  mask-image: radial-gradient(70% 90% at 80% 55%, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(70% 90% at 80% 55%, #000 20%, transparent 75%);
+}
+
+.hero-mascot .pill {
+  border-color: rgba(14, 23, 38, 0.2);
+  background: rgba(255, 255, 255, 0.5);
+  color: #0e1726;
+}
+
+.hero-mascot .pill .rook {
+  --rook-face: #f3f0e9;
+  color: #0e1726;
+}
+
+.hero-mascot .lede {
+  color: #3f4a5c;
+}
+
+.hero-mascot .fine {
+  color: #6a7385;
+}
+
+.hero-mascot .cta-pair {
+  background: #0e1726;
+  color: #f3f0e9;
+  box-shadow: 0 6px 20px rgba(14, 23, 38, 0.25);
+}
+
+.hero-mascot .cta-pair a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hero-mascot .cta-side::before {
+  background: rgba(243, 240, 233, 0.2);
+}
+
+.stage {
+  position: relative;
+  height: 420px;
+}
+
+.mascot {
+  --rook-face: #f3f0e9;
+  position: absolute;
+  left: 50%;
+  bottom: 54px;
+  width: 170px;
+  height: auto;
+  aspect-ratio: 103 / 144;
+  margin-left: -85px;
+  color: #0e1726;
+  animation: bob 3.2s ease-in-out infinite;
+}
+
+.floor {
+  position: absolute;
+  left: 50%;
+  bottom: 38px;
+  width: 200px;
+  height: 22px;
+  margin-left: -100px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(14, 23, 38, 0.28), transparent);
+  animation: shadow 3.2s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes shadow {
+  50% {
+    transform: scale(0.88);
+    opacity: 0.7;
+  }
+}
+
+.sticker {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 9px;
+  align-items: center;
+  width: max-content;
+  max-width: 236px;
+  padding: 9px 13px 9px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(14, 23, 38, 0.08);
+  box-shadow: 0 1px 0 rgba(14, 23, 38, 0.04), 0 10px 24px rgba(14, 23, 38, 0.14);
+  font-size: 13px;
+  line-height: 1.3;
+  color: #3f4a5c;
+  transform: rotate(var(--r));
+  animation: sway 6s ease-in-out var(--d) infinite;
+}
+
+.sticker .g {
+  grid-row: span 2;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+.sticker b {
+  font: 600 15px/1.2 var(--head);
+  color: #0e1726;
+}
+
+@keyframes sway {
+  50% {
+    transform: rotate(calc(var(--r) * -0.4)) translateY(-4px);
+  }
+}
+
+/* navy checkerboard card, used where v1 has a painting */
+.checker {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0e1726;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: #f1ede4;
+}
+
+[data-theme='dark'] .checker {
+  background: #131e33;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] .checker {
+    background: #131e33;
+  }
+}
+
+.checker::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: conic-gradient(rgba(255, 255, 255, 0.04) 25%, transparent 0 50%, rgba(255, 255, 255, 0.04) 0 75%, transparent 0) 0 0 / 88px 88px;
+  mask-image: linear-gradient(160deg, #000 0%, transparent 80%);
+  -webkit-mask-image: linear-gradient(160deg, #000 0%, transparent 80%);
+}
+
+.end-mascot {
+  --rook-face: var(--bg-deep);
+  width: 64px;
+  height: auto;
+  aspect-ratio: 103 / 144;
+  margin: 0 auto 28px;
+  color: #ece8df;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .floor,
+  .sticker {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero-mascot {
+    padding-bottom: 0;
+  }
+  .stage {
+    height: 360px;
+    margin: 0 -10px;
+  }
+  .mascot {
+    width: 130px;
+    margin-left: -65px;
+  }
+  .sticker {
+    max-width: 170px;
+    font-size: 12px;
+  }
+  /* the two on the right side: pin them to the edge */
+  .sticker:nth-of-type(3),
+  .sticker:nth-of-type(4) {
+    left: auto;
+    right: 0;
+  }
+}
+
+/* the mascot peeking up from the bottom of the navy card */
+.peek {
+  --rook-face: #131e33;
+  position: absolute;
+  left: calc(50% - 68px);
+  bottom: -52px;
+  width: 92px;
+  height: auto;
+  aspect-ratio: 103 / 144;
+  color: #ece8df;
+  transform: rotate(-8deg);
+  transition: transform 400ms var(--ease);
+}
+
+.checker:hover .peek {
+  transform: rotate(-4deg) translateY(-14px);
+}
+
+@media (max-width: 1240px) {
+  .peek {
+    display: none;
+  }
+}

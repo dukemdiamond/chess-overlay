@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="system">
+<html lang="en" data-theme="dark" data-theme-key="rooky-theme-v3">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="css/site.css" />
     <script>
       // apply the saved theme before first paint
-      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme') || 'system'
+      document.documentElement.dataset.theme = localStorage.getItem('rooky-theme-v3') || 'dark'
     </script>
   </head>
   <body>
@@ -47,8 +47,8 @@
 
       <main id="top">
         <!-- hero -->
-        <section class="hero painting" style="--art: url(../assets/paintings/anguissola.jpg); --focus: 50% 40%">
-          <div class="hero-text">
+        <section class="hero hero-mascot">
+<div class="hero-text">
             <span class="pill">
               <svg class="rook rook-sm" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
               Free and open source
@@ -65,19 +65,14 @@
             <p class="fine">For Macs with Apple silicon.</p>
           </div>
 
-          <figure class="diff" aria-label="Rooky's note on a mistake from the Opera Game">
-            <figcaption>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3zm6.3 1.4V5.2h2.3z" /></svg>
-              Morphy vs Duke of Brunswick, 1858
-            </figcaption>
-            <div class="diff-body">
-              <div class="d-line"><span class="d-n">5.</span>Qxf3 <span class="d-dim">dxe5</span></div>
-              <div class="d-line"><span class="d-n">6.</span>Bc4</div>
-              <div class="d-line del"><span class="d-sign">−</span><span class="d-n"></span><s>Nf6</s> <i class="g g-mistake">?</i> <span class="d-why">Loses a pawn.</span></div>
-              <div class="d-line add"><span class="d-sign">+</span><span class="d-n"></span>Qf6 <i class="g g-best">★</i> <span class="d-why">Better</span></div>
-              <div class="d-line"><span class="d-n">7.</span>Qb3 <span class="d-dim">Qe7</span></div>
-            </div>
-          </figure>
+          <div class="stage" aria-label="Grades Rooky gave in Morphy vs Duke of Brunswick, 1858">
+            <svg class="mascot" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
+            <span class="floor" aria-hidden="true"></span>
+            <span class="sticker" style="--x: 0%; --y: 6%; --r: -7deg; --d: 0s"><i class="g g-great">!</i><b>16.Qb8+</b>Mate in 2.</span>
+            <span class="sticker" style="--x: 58%; --y: 0%; --r: 5deg; --d: -1.2s"><i class="g g-mistake">?</i><b>6...Nf6</b>Loses a pawn.</span>
+            <span class="sticker" style="--x: 68%; --y: 70%; --r: -4deg; --d: -2.1s"><i class="g g-best">★</i><b>15.Bxd7+</b>Forks king and queen.</span>
+            <span class="sticker" style="--x: -8%; --y: 78%; --r: 6deg; --d: -0.6s"><i class="g g-inaccuracy">?!</i><b>4...Bxf3</b>Hangs the bishop.</span>
+          </div>
         </section>
 
         <!-- marquee -->
@@ -109,7 +104,8 @@
         </section>
 
         <!-- follows the game -->
-        <section class="feature painting" style="--art: url(../assets/paintings/eakins.jpg); --focus: 50% 55%">
+        <section class="feature checker">
+          <svg class="peek" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
           <h2>Follows the game<br />on your screen.</h2>
           <div class="chips-row">
             <span class="chip-dark">chess.com</span>
@@ -147,14 +143,14 @@
             <span class="chip">Your own Claude key</span>
           </div>
           <div class="plans">
-            <article class="plan" style="--art: url(../assets/paintings/leyden.jpg)">
+            <article class="plan">
               <h3><i class="dot dot-go"></i>Rooky</h3>
               <p>Grades, eval bar, the better move, and full game review.</p>
               <div class="plan-price"><span class="big go">$0</span><span class="per">no trial,<br />no limits</span></div>
               <code class="plan-code">Stockfish 19 · on device</code>
               <p class="plan-foot"><i class="g g-best">★</i> Every move graded, both sides</p>
             </article>
-            <article class="plan plan-ask" style="--art: url(../assets/paintings/anguissola.jpg)">
+            <article class="plan plan-ask">
               <h3><i class="dot dot-amber"></i>Ask <span class="tag">Claude</span></h3>
               <p>Ask why a move works, in plain words.</p>
               <div class="plan-price"><span class="big amber">Your key</span><span class="per">billed by<br />Anthropic</span></div>
@@ -276,6 +272,7 @@
 
     <footer class="end">
       <section class="end-cta">
+        <svg class="end-mascot" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
         <h2>Good game.</h2>
         <p>Free, open source, and on your Mac.</p>
         <a class="cta-solo" href="https://github.com/dukemdiamond/chess-overlay/releases/latest">
@@ -295,9 +292,6 @@
       <div class="end-credits">
         <span>Rooky 0.1</span>
         <span class="nav-gap"></span>
-        <a href="https://commons.wikimedia.org/wiki/File:The_Chess_Game_(Sofonisba_Anguissola)_1555_(4096x3236px).jpg">Painting: Anguissola, 1555 ↗</a>
-        <a href="https://commons.wikimedia.org/wiki/File:The_Chess_Players_MET_DT1506.jpg">Eakins, 1876 ↗</a>
-        <a href="https://commons.wikimedia.org/wiki/File:Lucas_van_Leyden_-_The_Game_of_Chess_-_WGA12919.jpg">van Leyden, 1508 ↗</a>
         <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Pieces: Cburnett, CC BY-SA ↗</a>
       </div>
     </footer>
