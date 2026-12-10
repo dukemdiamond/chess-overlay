@@ -50,6 +50,24 @@ app.whenReady().then(() => {
   }
   const games = new GameService(repo, engine, notifyGames, () => settings.get().refineDepth)
 
+  // Selected move in the panel; null follows the latest move.
+  let selected: number | null = null
+  let selectedGame: number | null = null
+  const select = (ply: number | null): void => {
+    const n = live.state().moves.length
+    selected = ply === null || ply >= n - 1 ? null : Math.max(0, ply)
+    windows.broadcast('live:select', { ply: selected ?? -1 })
+  }
+  const step = (delta: number): void => {
+    const n = live.state().moves.length
+    if (!n) return
+    select((selected ?? n - 1) + delta)
+  }
+  const askWhy = (): void => {
+    windows.setPanelExpanded(true)
+    windows.sendTo('panel', 'ask:trigger', { question: 'Why?' })
+  }
+
   const logLive = Boolean(process.env['CHESS_OVERLAY_LOG_LIVE'])
   let lastWatch = ''
   let captureDisplay: Display = screen.getPrimaryDisplay()
@@ -62,6 +80,10 @@ app.whenReady().then(() => {
     emit: {
       state: (s) => {
         if (logLive && s.watch !== lastWatch) console.log('[live] watch', (lastWatch = s.watch))
+        if (s.gameId !== selectedGame) {
+          selectedGame = s.gameId
+          selected = null
+        }
         windows.broadcast('live:state', s)
       },
       move: (gameId, move) => {
@@ -140,6 +162,7 @@ app.whenReady().then(() => {
   }
 
   let lastPlacement: string | null = null
+  listen('panel:select', ({ ply }) => select(ply < 0 ? null : ply))
   listen('capture:report', (r) => {
     if (logLive && r.placement !== lastPlacement) {
       lastPlacement = r.placement
@@ -156,12 +179,12 @@ app.whenReady().then(() => {
 
   const handlers: ShortcutHandlers = {
     toggleVisibility: () => windows.toggleVisibility(),
-    askWhy: () => windows.sendTo('panel', 'ask:trigger', { question: 'Why?' }),
+    askWhy,
     toggleWatching,
     relocate,
     openAnalyzer: () => windows.openAnalyzer(),
-    prevMove: () => undefined,
-    nextMove: () => undefined,
+    prevMove: () => step(-1),
+    nextMove: () => step(1),
     scrollUp: () => windows.sendTo('panel', 'panel:scroll', { direction: 'up' }),
     scrollDown: () => windows.sendTo('panel', 'panel:scroll', { direction: 'down' }),
     clearChat: () => undefined
@@ -226,6 +249,7 @@ app.whenReady().then(() => {
     return { available: ok, name: engine.engineName, path: enginePath() }
   })
 
+  handle('ask:why', () => askWhy())
   handle('window:openAnalyzer', (payload) => windows.openAnalyzer(payload ?? {}))
   handle('window:toggleVisibility', () => {
     windows.toggleVisibility()
