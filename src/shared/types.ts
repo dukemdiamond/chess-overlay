@@ -115,6 +115,11 @@ export interface GameSummary {
   result: GameResult
   white: string | null
   black: string | null
+  /** Ratings at the time of the game, when the source gave them (chess.com, PGN headers). */
+  whiteElo: number | null
+  blackElo: number | null
+  /** The game's page on the site it was played on, if known. */
+  url: string | null
   openingEco: string | null
   openingName: string | null
   accuracyWhite: number | null
@@ -191,7 +196,7 @@ export interface Settings {
   /** Width the user dragged the panel to, in points; 0 means use panelSize. */
   panelWidth: number
   launchAtLogin: boolean
-  /** Open the finished game in the Analyzer when it ends in checkmate. */
+  /** When a game ends, the bar offers to review it. (Name kept from when it opened the Analyzer after mate.) */
   openReviewAfterMate: boolean
   askEffort: 'low' | 'medium'
   /** Linked chess.com account, or empty. */

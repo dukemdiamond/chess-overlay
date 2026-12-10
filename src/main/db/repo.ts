@@ -22,6 +22,10 @@ interface GameRow {
   analysis_depth: number
   has_gaps: number
   external_id: string | null
+  white_elo: number | null
+  black_elo: number | null
+  url: string | null
+  players_checked_at: number | null
   move_count?: number
 }
 
@@ -55,6 +59,9 @@ export interface NewGame {
   black?: string | null
   /** Id of the game on the site it came from. */
   externalId?: string | null
+  whiteElo?: number | null
+  blackElo?: number | null
+  url?: string | null
 }
 
 export interface GameUpdate {
@@ -68,6 +75,14 @@ export interface GameUpdate {
   analysisDepth?: number
   hasGaps?: boolean
   playerColor?: Color
+  white?: string | null
+  black?: string | null
+  whiteElo?: number | null
+  blackElo?: number | null
+  url?: string | null
+  /** When a live game was last looked up on chess.com, ms. */
+  playersCheckedAt?: number | null
+  externalId?: string | null
 }
 
 /** All database access. Synchronous, backed by the built-in node:sqlite module. */
@@ -128,10 +143,22 @@ export class Repo {
   createGame(g: NewGame): number {
     const r = this.db
       .prepare(
-        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id, white_elo, black_elo, url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(this.userId, g.startedAt, g.source, g.playerColor, g.initialFen, g.white ?? null, g.black ?? null, g.externalId ?? null)
+      .run(
+        this.userId,
+        g.startedAt,
+        g.source,
+        g.playerColor,
+        g.initialFen,
+        g.white ?? null,
+        g.black ?? null,
+        g.externalId ?? null,
+        g.whiteElo ?? null,
+        g.blackElo ?? null,
+        g.url ?? null
+      )
     return Number(r.lastInsertRowid)
   }
 
@@ -158,7 +185,14 @@ export class Repo {
       accuracyBlack: 'accuracy_black',
       analysisDepth: 'analysis_depth',
       hasGaps: 'has_gaps',
-      playerColor: 'player_color'
+      playerColor: 'player_color',
+      white: 'white',
+      black: 'black',
+      whiteElo: 'white_elo',
+      blackElo: 'black_elo',
+      url: 'url',
+      playersCheckedAt: 'players_checked_at',
+      externalId: 'external_id'
     }
     const sets: string[] = []
     const vals: (string | number | null)[] = []
@@ -265,6 +299,9 @@ export class Repo {
       result: r.result as GameResult,
       white: r.white,
       black: r.black,
+      whiteElo: r.white_elo ?? null,
+      blackElo: r.black_elo ?? null,
+      url: r.url ?? null,
       openingEco: r.opening_eco,
       openingName: r.opening_name,
       accuracyWhite: r.accuracy_white,
@@ -301,6 +338,14 @@ export class Repo {
       pgn: r.pgn,
       moves: this.getMoves(id)
     }
+  }
+
+  /** When this game was last looked up on chess.com, or null. */
+  playersCheckedAt(id: number): number | null {
+    const r = this.db.prepare('SELECT players_checked_at FROM games WHERE id = ?').get(id) as
+      | { players_checked_at: number | null }
+      | undefined
+    return r?.players_checked_at ?? null
   }
 
   deleteGame(id: number): void {

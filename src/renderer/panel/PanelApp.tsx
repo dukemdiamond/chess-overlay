@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { MoveExplain } from '../ui/MoveExplain'
-import { keysFor, latestOwnPly, useLive, useSelectedPly, useSettings } from '../ui/useLive'
+import { keysFor, latestShownPly, useLive, useSelectedPly, useSettings } from '../ui/useLive'
 import { activeMode, eloCapOf } from '@shared/modes'
 import { SideTag } from '../ui/SideTag'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
@@ -59,7 +59,7 @@ export function PanelApp() {
   const live = useLive()
   const settings = useSettings()
   const view = settings ? activeMode(settings).view : null
-  const ply = useSelectedPly(live, view?.ownMovesOnly)
+  const ply = useSelectedPly(live, view)
   const [expanded, setExpanded] = useState(true)
   const scroller = useRef<HTMLDivElement>(null)
   const width = useWindowWidth()
@@ -86,7 +86,7 @@ export function PanelApp() {
   if (!live || !settings || !view) return null
   const moves = live.moves
   const move = ply >= 0 ? moves[ply] : undefined
-  const latest = view.ownMovesOnly ? latestOwnPly(live) : moves.length - 1
+  const latest = latestShownPly(live, view)
   const select = (p: number) => window.api.send('panel:select', { ply: p })
   const size = settings.panelSize ?? 'medium'
   const custom = (settings.panelWidth ?? 0) > 0
@@ -147,7 +147,15 @@ export function PanelApp() {
             </ErrorBoundary>
           ) : (
             <p className="panel-hint">
-              {live.watch === 'waiting-for-start' ? 'Start a new game so the overlay can learn this board.' : 'Moves show up here.'}
+              {live.watch === 'waiting-for-start'
+                ? 'Start a new game so the overlay can learn this board.'
+                : view.side === 'white'
+                  ? "White's moves show up here."
+                  : view.side === 'black'
+                    ? "Black's moves show up here."
+                    : view.side === 'mine'
+                      ? 'Your moves show up here.'
+                      : 'Moves show up here.'}
             </p>
           )}
           {move && view.ask ? (

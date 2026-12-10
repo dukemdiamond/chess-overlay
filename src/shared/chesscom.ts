@@ -1,4 +1,6 @@
-import type { Color } from './types'
+import { Chess } from 'chess.js'
+import { parsePgn } from './pgn'
+import type { Color, GameResult } from './types'
 
 /** Parsing for the chess.com published-data API (https://www.chess.com/news/view/published-data-api). */
 
@@ -39,6 +41,9 @@ export interface ChessComGame {
   /** The player's rating after the game. */
   rating: number
   opponent: { username: string; rating: number }
+  /** Both players as chess.com spells them, with their ratings after the game. */
+  white: { username: string; rating: number }
+  black: { username: string; rating: number }
   pgn: string
   /** Local game id once imported into the library. */
   gameId: number | null
@@ -51,6 +56,8 @@ export interface ChessComHistory {
   series: Record<TimeClass, { t: number; rating: number }[]>
   /** Start of the period covered, ms. */
   since: number | null
+  /** The account has games in months before `since`. */
+  hasOlder: boolean
 }
 
 type Json = any
@@ -117,6 +124,8 @@ export function parseArchive(archive: Json, username: string): ChessComGame[] {
       how: HOW[code] ?? String(code ?? ''),
       rating: Number(mine.rating ?? 0),
       opponent: { username: String(theirs.username ?? '?'), rating: Number(theirs.rating ?? 0) },
+      white: { username: String(white.username ?? '?'), rating: Number(white.rating ?? 0) },
+      black: { username: String(black.username ?? '?'), rating: Number(black.rating ?? 0) },
       pgn: g.pgn,
       gameId: null
     })
@@ -136,4 +145,90 @@ export function ratingSeries(games: ChessComGame[]): ChessComHistory['series'] {
 /** chess.com usernames: 3 to 25 letters, digits, - and _. */
 export function validUsername(name: string): boolean {
   return /^[A-Za-z0-9_-]{3,25}$/.test(name)
+}
+
+/** The game's result in PGN form, from the player's side and outcome. */
+export function resultOf(g: Pick<ChessComGame, 'color' | 'outcome'>): GameResult {
+  if (g.outcome === 'draw') return '1/2-1/2'
+  const whiteWon = (g.outcome === 'win') === (g.color === 'w')
+  return whiteWon ? '1-0' : '0-1'
+}
+
+/** A game the overlay recorded from the screen. */
+export interface RecordedGame {
+  initialFen: string
+  ucis: string[]
+  startedAt: number
+  endedAt: number | null
+}
+
+/** How many moves at the end of a game may differ: capture can miss the last move or two. */
+export const MATCH_TAIL = 2
+/** Below this many matching moves, the whole game has to match exactly. */
+const MATCH_SHORT = 10
+/** A chess.com game must end within this window around the recorded one. */
+const MATCH_BEFORE_MS = 2 * 60_000
+const MATCH_AFTER_MS = 30 * 60_000
+
+/** Position part of a FEN: placement, side to move, castling, en passant. */
+function positionKey(fen: string): string {
+  return fen.split(' ').slice(0, 4).join(' ')
+}
+
+/**
+ * How many moves of `recorded` agree with `candidate`, or -1 when the two are
+ * not the same game. Both are UCI lists from the same position. Up to
+ * MATCH_TAIL moves at the end of either may be missing or different; short
+ * games must match exactly.
+ */
+export function compareMoves(recorded: string[], candidate: string[]): number {
+  let common = 0
+  while (common < recorded.length && common < candidate.length && recorded[common] === candidate[common]) common++
+  if (common === 0) return -1
+  const tail = common >= MATCH_SHORT ? MATCH_TAIL : 0
+  if (recorded.length - common > tail || candidate.length - common > tail) return -1
+  return common
+}
+
+/** UCI moves of a chess.com game from the position `fromFen` on, or null if that position never came up. */
+function candidateMoves(pgn: string, fromFen: string): string[] | null {
+  let parsed
+  try {
+    parsed = parsePgn(pgn)[0]
+  } catch {
+    return null
+  }
+  if (!parsed) return null
+  const target = positionKey(fromFen)
+  if (positionKey(parsed.initialFen) === target) return parsed.ucis
+  // The recording may start mid-game (it began with a gap): find that position.
+  const chess = new Chess(parsed.initialFen)
+  for (let i = 0; i < parsed.ucis.length; i++) {
+    const u = parsed.ucis[i]
+    chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })
+    if (positionKey(chess.fen()) === target) return parsed.ucis.slice(i + 1)
+  }
+  return null
+}
+
+/**
+ * The chess.com game that a recorded game was, from a list of candidates
+ * (usually one monthly archive). Moves must agree as `compareMoves` says and the
+ * game must have ended near when the recording did. When several fit, the one
+ * with the most moves in common wins, then the one that ended closest in time.
+ */
+export function matchRecordedGame(rec: RecordedGame, candidates: ChessComGame[]): ChessComGame | null {
+  if (!rec.ucis.length) return null
+  const end = rec.endedAt ?? rec.startedAt
+  let best: { game: ChessComGame; common: number; gap: number } | null = null
+  for (const g of candidates) {
+    if (g.endTime && (g.endTime < rec.startedAt - MATCH_BEFORE_MS || g.endTime > end + MATCH_AFTER_MS)) continue
+    const moves = candidateMoves(g.pgn, rec.initialFen)
+    if (!moves) continue
+    const common = compareMoves(rec.ucis, moves)
+    if (common < 0) continue
+    const gap = Math.abs(g.endTime - end)
+    if (!best || common > best.common || (common === best.common && gap < best.gap)) best = { game: g, common, gap }
+  }
+  return best?.game ?? null
 }

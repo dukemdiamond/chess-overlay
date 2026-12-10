@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSettings } from '../ui/useLive'
 import { RatingChart } from './RatingChart'
 import {
@@ -13,6 +13,10 @@ import {
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const fmtMonth = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 const OUTCOME = { win: 'Won', loss: 'Lost', draw: 'Draw' } as const
+const PAGE_SIZE = 20
+const MONTH_CHOICES = [3, 6, 12]
+/** Months added by "Load older months". Past months are cached, so only the new ones are fetched. */
+const MONTH_STEP = 3
 
 /** Connects a chess.com username; used here and in Settings. */
 export function ConnectChessCom({ onConnected, initial = '' }: { onConnected?: (name: string) => void; initial?: string }) {
@@ -70,6 +74,9 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [importing, setImporting] = useState<Set<string>>(new Set())
+  const [page, setPage] = useState(0)
+  /** Number of games listed before "Load older months", to jump to the first older one. */
+  const olderFrom = useRef<number | null>(null)
 
   const load = useCallback(async () => {
     if (!username) return
@@ -80,6 +87,11 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
       setOverview(o)
       const h = await window.api.invoke('chesscom:history', username, months)
       setHistory(h)
+      if (olderFrom.current !== null) {
+        const from = olderFrom.current
+        olderFrom.current = null
+        setPage(Math.floor(from / PAGE_SIZE))
+      }
       setTc((cur) => {
         if (cur && o.ratings.some((r) => r.timeClass === cur)) return cur
         // the time class played most in this period
@@ -88,6 +100,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
         return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? o.ratings[0]?.timeClass ?? null
       })
     } catch (e) {
+      olderFrom.current = null
       setError(cleanError(e))
     } finally {
       setLoading(false)
@@ -95,6 +108,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
   }, [username, months])
 
   useEffect(() => void load(), [load])
+  useEffect(() => setPage(0), [username, tc, onlyTc])
 
   const importGames = async (list: ChessComGame[], open: boolean) => {
     const todo = list.filter((g) => g.gameId === null)
@@ -136,6 +150,13 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
   const series = tc && history ? history.series[tc] : []
   const shown = (history?.games ?? []).filter((g) => !onlyTc || !tc || g.timeClass === tc)
   const periodStart = history?.since ? fmtMonth(history.since) : null
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
+  const current = Math.min(page, pages - 1)
+  const pageGames = shown.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)
+  const loadOlder = () => {
+    olderFrom.current = shown.length
+    setMonths((m) => m + MONTH_STEP)
+  }
 
   return (
     <div className="cc">
@@ -149,9 +170,13 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
         </div>
         <span className="cc-spacer" />
         <select value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-          <option value={3}>Last 3 months</option>
-          <option value={6}>Last 6 months</option>
-          <option value={12}>Last 12 months</option>
+          {[...new Set([...MONTH_CHOICES, months])]
+            .sort((a, b) => a - b)
+            .map((m) => (
+              <option key={m} value={m}>
+                Last {m} months
+              </option>
+            ))}
         </select>
         <button className="btn" onClick={() => void load()} disabled={loading}>
           {loading ? 'Loading' : 'Refresh'}
@@ -209,7 +234,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
         {history ? (
           <section className="cc-section">
             <div className="cc-section-head">
-              <h3>Recent games</h3>
+              <h3>Games</h3>
               <span className="cc-spacer" />
               {tc ? (
                 <label className="cc-check">
@@ -226,7 +251,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
             ) : (
               <table className="cc-games">
                 <tbody>
-                  {shown.slice(0, 100).map((g) => (
+                  {pageGames.map((g) => (
                     <tr key={g.id}>
                       <td className="muted">{fmtDate(g.endTime)}</td>
                       <td className="muted">{TIME_CLASS_LABEL[g.timeClass]}</td>
@@ -255,6 +280,40 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
                 </tbody>
               </table>
             )}
+            {shown.length > PAGE_SIZE || history.hasOlder ? (
+              <div className="cc-pager">
+                <span className="muted small">
+                  {shown.length
+                    ? `${current * PAGE_SIZE + 1} to ${current * PAGE_SIZE + pageGames.length} of ${shown.length}`
+                    : null}
+                </span>
+                <span className="cc-spacer" />
+                {history.hasOlder && current === pages - 1 ? (
+                  <button className="btn-ghost" disabled={loading} onClick={loadOlder}>
+                    {loading ? 'Loading' : 'Load older months'}
+                  </button>
+                ) : null}
+                {pages > 1 ? (
+                  <div className="cc-pages">
+                    <button className="btn" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Newer games">
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M9.8 3.2 5 8l4.8 4.8-1.1 1.1L2.8 8l5.9-5.9z" />
+                      </svg>
+                      Newer
+                    </button>
+                    <span className="cc-page-num">
+                      Page {current + 1} of {pages}
+                    </span>
+                    <button className="btn" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} aria-label="Older games">
+                      Older
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M6.2 3.2 11 8l-4.8 4.8 1.1 1.1L13.2 8 7.3 2.1z" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </section>
         ) : loading ? (
           <p className="muted">Loading games from chess.com</p>

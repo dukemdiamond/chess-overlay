@@ -1,9 +1,19 @@
+/** Whose moves the badges, the bar and the panel show: both sides, the player's, or one colour. */
+export type SideFilter = 'both' | 'mine' | 'white' | 'black'
+
+export const SIDE_FILTERS: { id: SideFilter; label: string }[] = [
+  { id: 'both', label: 'Both' },
+  { id: 'mine', label: 'Mine' },
+  { id: 'white', label: 'White' },
+  { id: 'black', label: 'Black' }
+]
+
 /** What the overlay shows. A mode is a named set of these switches. */
 export interface ModeView {
   evalBar: boolean
   badges: boolean
-  /** Grade only the player's own moves: badges, the bar and the panel skip the opponent's. */
-  ownMovesOnly: boolean
+  /** Whose moves get graded on screen. The game is still recorded and graded in full. */
+  side: SideFilter
   panel: boolean
   better: boolean
   line: boolean
@@ -32,10 +42,27 @@ export function eloCapOf(s: ModeSettings): number | null {
   return typeof cap === 'number' && cap >= ELO_MIN && cap <= ELO_MAX ? Math.round(cap) : null
 }
 
+/** True if a move by `color` is shown under this view, when the player has `player`. */
+export function showsMove(view: Pick<ModeView, 'side'>, color: 'w' | 'b', player: 'w' | 'b'): boolean {
+  switch (view.side) {
+    case 'mine':
+      return color === player
+    case 'white':
+      return color === 'w'
+    case 'black':
+      return color === 'b'
+    default:
+      return true
+  }
+}
+
+/** The switches of a mode; `side` is a choice, not a switch, and has its own control. */
+export type ViewSwitch = Exclude<keyof ModeView, 'side'>
+
 export const VIEW_LABELS: Record<keyof ModeView, { title: string; sub: string }> = {
   evalBar: { title: 'Eval bar', sub: 'Next to the board.' },
   badges: { title: 'Grade badges', sub: 'On the board after each move.' },
-  ownMovesOnly: { title: 'Only grade my moves', sub: "Skip the opponent's moves." },
+  side: { title: 'Moves to grade', sub: 'Show grades for both sides, only yours, or only White or Black.' },
   panel: { title: 'Move panel', sub: 'The card next to the board.' },
   better: { title: 'Better move', sub: "When a move wasn't the best." },
   line: { title: 'Line', sub: 'The moves played out on a small board.' },
@@ -46,7 +73,7 @@ export const VIEW_LABELS: Record<keyof ModeView, { title: string; sub: string }>
 const ALL: ModeView = {
   evalBar: true,
   badges: true,
-  ownMovesOnly: false,
+  side: 'both',
   panel: true,
   better: true,
   line: true,
@@ -57,7 +84,9 @@ const ALL: ModeView = {
 export const BUILTIN_MODES: Mode[] = [
   { id: 'all', name: 'All', view: ALL },
   // think for yourself: no eval bar, only your own moves graded, then see what was better and why
-  { id: 'learn', name: 'Learn', view: { ...ALL, evalBar: false, ownMovesOnly: true } }
+  { id: 'learn', name: 'Learn', view: { ...ALL, evalBar: false, side: 'mine' } },
+  { id: 'white', name: 'White', view: { ...ALL, side: 'white' } },
+  { id: 'black', name: 'Black', view: { ...ALL, side: 'black' } }
 ]
 
 export interface ModeSettings {
@@ -93,7 +122,7 @@ function newId(): string {
  * Changes one switch of the active mode. A built-in mode never changes: the
  * change goes into a new custom mode copied from it, which becomes active.
  */
-export function setViewOption(s: ModeSettings, key: keyof ModeView, value: boolean): ModeSettings {
+export function setViewOption<K extends keyof ModeView>(s: ModeSettings, key: K, value: ModeView[K]): ModeSettings {
   const mode = activeMode(s)
   if (isBuiltin(mode.id)) {
     const copy: Mode = { id: newId(), name: nextName(s), view: { ...mode.view, [key]: value } }
@@ -139,6 +168,13 @@ export function nextMode(s: ModeSettings): string {
   return modes[(i + 1) % modes.length].id
 }
 
+function cleanView(saved: unknown): ModeView {
+  const v = (saved && typeof saved === 'object' ? saved : {}) as Partial<ModeView> & { ownMovesOnly?: boolean }
+  const { ownMovesOnly, ...rest } = v
+  const side: SideFilter = SIDE_FILTERS.some((f) => f.id === v.side) ? (v.side as SideFilter) : ownMovesOnly ? 'mine' : 'both'
+  return { ...ALL, ...rest, side }
+}
+
 /** Fills in switches missing from saved modes (added in a later version). */
 export function cleanModes(list: unknown): Mode[] {
   if (!Array.isArray(list)) return []
@@ -147,7 +183,7 @@ export function cleanModes(list: unknown): Mode[] {
     .map((m) => ({
       id: m.id,
       name: m.name,
-      view: { ...ALL, ...(m.view ?? {}) },
+      view: cleanView(m.view),
       eloCap: typeof m.eloCap === 'number' && m.eloCap >= ELO_MIN && m.eloCap <= ELO_MAX ? m.eloCap : null
     }))
 }

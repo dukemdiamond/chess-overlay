@@ -110,7 +110,9 @@ export function reviewMove(input: ReviewInput): GradedMove {
     bestMotifs,
     best: playedIsTop ? null : best,
     openingName: openingAt(fenAfter)?.name ?? null,
-    secondBestLoss
+    secondBestLoss,
+    fenBefore,
+    recapture
   })
 
   return {

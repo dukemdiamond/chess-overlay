@@ -148,8 +148,31 @@ select {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 46px 8px 10px;
+  padding: 0 8px 10px;
   border-bottom: 1px solid var(--line);
+}
+
+/* Sits in the title bar strip, right of the traffic lights (x16 y16), centred on them. */
+.az-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  /* clears the lights on every macOS version, including the larger Tahoe ones */
+  padding: 2px 0 0 88px;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.az-brand-mark {
+  flex: none;
+  opacity: 0.9;
+}
+
+.az-brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .az-back {
@@ -394,21 +417,65 @@ select {
   flex: none;
 }
 
-.acc {
+/* Players, accuracy and game rating: White left, label in the middle, Black right, like .counts. */
+.az-sum {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 0 4px 10px;
   margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
 }
 
-.acc > div {
+.az-sum-player {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 2px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.az-sum-player.right {
+  justify-content: flex-end;
+}
+
+.az-sum-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.az-sum-label {
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: center;
 }
 
 .acc-num {
   font-size: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.az-sum-rating {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.az-sum .right {
+  text-align: right;
+}
+
+.az-sum-note {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 11px;
 }
 
 .counts {
@@ -1039,6 +1106,90 @@ select {
   margin-left: 6px;
   font-weight: 600;
   color: var(--text-2);
+}
+
+.az-game-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.az-player-elo {
+  margin-left: 5px;
+  font-weight: 500;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.az-vs {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.az-link {
+  color: var(--accent-b);
+  font-size: 12px;
+}
+
+.az-link:hover {
+  text-decoration: underline;
+}
+
+.az-blank {
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.az-blank-mark {
+  color: var(--text-2);
+  opacity: 0.35;
+  margin-bottom: 8px;
+}
+
+.az-blank strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+/* ---- chess.com paging ---- */
+.cc-pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.cc-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-pages .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cc-pages .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cc-pages svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+.cc-page-num {
+  min-width: 84px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- modes ---- */

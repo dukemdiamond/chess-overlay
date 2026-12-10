@@ -127,31 +127,27 @@ h4,
   font-family: var(--font-head);
 }
 
-/* Hover labels: data-tip="Copy". Native tooltips don't show in windows that never take focus. */
-[data-tip] {
-  position: relative;
-}
-
-[data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+/* Hover labels: data-tip="Copy", drawn by ui/tooltip.ts so they stay inside the window. */
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  width: max-content;
   padding: 3px 7px;
   border-radius: 6px;
   background: #111114;
   color: #fff;
   font: 500 11px/1.4 var(--font);
-  white-space: nowrap;
+  white-space: normal;
   pointer-events: none;
-  z-index: 50;
-  animation: tip-in 120ms ease-out 350ms both;
+  opacity: 0;
+  visibility: hidden;
 }
 
-[data-tip].tip-up:hover::after {
-  top: auto;
-  bottom: calc(100% + 6px);
+.tip.show {
+  visibility: visible;
+  animation: tip-in 120ms ease-out both;
 }
 
 @keyframes tip-in {

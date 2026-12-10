@@ -1,6 +1,6 @@
 import { BrowserWindow, powerMonitor, screen, type BrowserWindowConstructorOptions } from 'electron'
 import { preloadPath, rendererUrl } from './paths'
-import { BAR_HISTORY_HEIGHT, BAR_SIZE, PANEL_MAX_WIDTH, PANEL_MIN_HEIGHT, PANEL_MIN_WIDTH, PANEL_WIDTH, barOffBoard, computeLayout, defaultBarPosition, panelWidthOf } from '../shared/layout'
+import { BAR_HISTORY_HEIGHT, BAR_MAX_WIDTH, BAR_SIZE, PANEL_MAX_WIDTH, PANEL_MIN_HEIGHT, PANEL_MIN_WIDTH, PANEL_WIDTH, barOffBoard, computeLayout, defaultBarPosition, panelWidthOf } from '../shared/layout'
 import { activeMode } from '../shared/modes'
 import type { EventChannel, EventMap } from '../shared/ipc'
 import type { BoardLocation, Settings } from '../shared/types'
@@ -251,11 +251,16 @@ export class WindowManager {
     this.place()
   }
 
-  /** Grows the bar downwards (history list, hover labels) or shrinks it back. */
-  setBarHeight(height: number): void {
+  /**
+   * Grows the bar downwards (history list, hover labels) or shrinks it back, and
+   * widens it when its row needs more room. Width changes keep the bar's centre.
+   */
+  setBarHeight(height: number, width?: number): void {
     const h = Math.round(Math.min(Math.max(Number(height) || 0, BAR_SIZE.height), BAR_SIZE.height + BAR_HISTORY_HEIGHT + 40))
-    const [x, y] = this.bar.getPosition()
-    this.bar.setBounds({ x, y, width: BAR_SIZE.width, height: h })
+    const b = this.bar.getBounds()
+    const w = Math.round(Math.min(Math.max(Number(width) || BAR_SIZE.width, BAR_SIZE.width), BAR_MAX_WIDTH))
+    const x = w === b.width ? b.x : Math.round(b.x + (b.width - w) / 2)
+    this.bar.setBounds({ x, y: b.y, width: w, height: h })
   }
 
   /** Closes the Analyzer; the bar and panel come back. */

@@ -22,6 +22,8 @@ export const PANEL_GAP = 12
 export const PANEL_MIN_HEIGHT = 520
 /** The ask bar: an input row over a controls row. */
 export const BAR_SIZE = { width: 740, height: 96 }
+/** The bar grows up to this width when its row needs more room (a long mode name, a long status). */
+export const BAR_MAX_WIDTH = 940
 /** Extra height while the history list is open. */
 export const BAR_HISTORY_HEIGHT = 340
 export const BAR_TOP_OFFSET = 54

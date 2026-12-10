@@ -4,7 +4,7 @@ import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
 import { ConnectChessCom } from './ChessComView'
 import type { Settings, ShortcutAction } from '@shared/types'
-import { activeMode, addMode, allModes, deleteMode, ELO_CAPS, isBuiltin, renameMode, setEloCap, setViewOption, VIEW_LABELS, type ModeView } from '@shared/modes'
+import { activeMode, addMode, allModes, deleteMode, ELO_CAPS, isBuiltin, renameMode, setEloCap, setViewOption, SIDE_FILTERS, VIEW_LABELS, type SideFilter, type ViewSwitch } from '@shared/modes'
 
 type Section = 'general' | 'modes' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'about'
 
@@ -37,8 +37,8 @@ const ICON: Record<string, ReactNode> = {
   dial: <path d="M8 3a6.5 6.5 0 0 1 6.5 6.5c0 1.2-.3 2.3-.9 3.3H2.4a6.5 6.5 0 0 1 5.6-9.8zm2.8 2.8L7.4 9.1a.9.9 0 1 0 1.3 1.3z" />
 }
 
-const VIEW_ORDER: (keyof ModeView)[] = ['evalBar', 'badges', 'ownMovesOnly', 'panel', 'better', 'line', 'explanation', 'ask']
-const PANEL_PARTS = new Set<keyof ModeView>(['better', 'line', 'explanation', 'ask'])
+const VIEW_ORDER: ViewSwitch[] = ['evalBar', 'badges', 'panel', 'better', 'line', 'explanation', 'ask']
+const PANEL_PARTS = new Set<ViewSwitch>(['better', 'line', 'explanation', 'ask'])
 
 const NAV: { id: Section; label: string; icon: string; tint: string; blurb: string }[] = [
   { id: 'general', label: 'General', icon: 'gear', tint: '#8e8e93', blurb: 'How the app starts.' },
@@ -193,6 +193,15 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
             <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => void save(setViewOption(s, key, v))} />
           </Row>
         ))}
+        <Row title={VIEW_LABELS.side.title} sub={VIEW_LABELS.side.sub}>
+          <select aria-label={VIEW_LABELS.side.title} value={mode.view.side} onChange={(e) => void save(setViewOption(s, 'side', e.target.value as SideFilter))}>
+            {SIDE_FILTERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </Row>
         <Row title="Elo cap" sub={mode.eloCap ? `Suggests what Stockfish playing at ${mode.eloCap} would play, not the engine's best move.` : "Suggest moves a player at this rating would find. Grades don't change."}>
           <select
             aria-label="Elo cap"
@@ -301,8 +310,8 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               <Row icon="login" tint="#3f9b4f" title="Open at login" sub="Start when you log in.">
                 <Switch label="Open at login" on={s.launchAtLogin} onChange={(v) => void save({ launchAtLogin: v })} />
               </Row>
-              <Row icon="pawn" tint="#2c66aa" title="Review after checkmate" sub="Open the game in the Analyzer when it ends in mate.">
-                <Switch label="Review after checkmate" on={s.openReviewAfterMate} onChange={(v) => void save({ openReviewAfterMate: v })} />
+              <Row icon="pawn" tint="#2c66aa" title="Offer a review" sub="When a game ends, the bar shows a Review game button.">
+                <Switch label="Offer a review" on={s.openReviewAfterMate} onChange={(v) => void save({ openReviewAfterMate: v })} />
               </Row>
               {window.api.platform === 'darwin' ? (
                 <Row icon="eye" tint="#5b5f6b" title="Incognito" sub="Hide Rooky from the Dock and the app switcher. It stays in the menu bar.">

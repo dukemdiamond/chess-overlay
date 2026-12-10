@@ -7,6 +7,9 @@ const alias = { '@shared': resolve(__dirname, 'src/shared') }
 export default defineConfig({
   main: {
     resolve: { alias },
+    // Only packages under `dependencies` stay external and get copied into app.asar. The runtime
+    // packages (Anthropic SDK, chess.js, zod) are devDependencies so they are bundled into
+    // out/main instead, which keeps ~25 MB of node_modules out of the app.
     build: { externalizeDeps: true }
   },
   preload: {

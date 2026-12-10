@@ -1,0 +1,84 @@
+{
+  "games": [
+    {
+      "url": "https://www.chess.com/game/live/1001",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.20\"]\n[Round \"?\"]\n[White \"SomeoneElse\"]\n[Black \"TestPlayer\"]\n[Result \"0-1\"]\n[WhiteElo \"1312\"]\n[BlackElo \"1288\"]\n[Link \"https://www.chess.com/game/live/1001\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb6 7. d5 Ne7 8. e5 Ng4 9. d6 cxd6 10. exd6 Ng6 0-1",
+      "time_control": "600",
+      "end_time": 1795172400,
+      "rated": true,
+      "uuid": "uuid-1001",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1305,
+        "result": "resigned",
+        "username": "SomeoneElse"
+      },
+      "black": {
+        "rating": 1290,
+        "result": "win",
+        "username": "TestPlayer"
+      }
+    },
+    {
+      "url": "https://www.chess.com/game/live/1002",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.20\"]\n[Round \"?\"]\n[White \"TestPlayer\"]\n[Black \"RivalOne\"]\n[Result \"1-0\"]\n[WhiteElo \"1312\"]\n[BlackElo \"1288\"]\n[Link \"https://www.chess.com/game/live/1002\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5 9. exd5 Nxd5 10. Qb3 Nce7 11. O-O O-O 12. Rfe1 c6 13. a4 Qb6 1-0",
+      "time_control": "600",
+      "end_time": 1795176000,
+      "rated": true,
+      "uuid": "uuid-1002",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1312,
+        "result": "win",
+        "username": "TestPlayer"
+      },
+      "black": {
+        "rating": 1288,
+        "result": "resigned",
+        "username": "RivalOne"
+      }
+    },
+    {
+      "url": "https://www.chess.com/game/live/1003",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.20\"]\n[Round \"?\"]\n[White \"RivalTwo\"]\n[Black \"TestPlayer\"]\n[Result \"0-1\"]\n[WhiteElo \"1312\"]\n[BlackElo \"1288\"]\n[Link \"https://www.chess.com/game/live/1003\"]\n\n1. f3 e5 2. g4 Qh4# 0-1",
+      "time_control": "600",
+      "end_time": 1795177200,
+      "rated": true,
+      "uuid": "uuid-1003",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1400,
+        "result": "checkmated",
+        "username": "RivalTwo"
+      },
+      "black": {
+        "rating": 1296,
+        "result": "win",
+        "username": "TestPlayer"
+      }
+    },
+    {
+      "url": "https://www.chess.com/game/live/1004",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.11.20\"]\n[Round \"?\"]\n[White \"TestPlayer\"]\n[Black \"RivalOne\"]\n[Result \"1-0\"]\n[WhiteElo \"1312\"]\n[BlackElo \"1288\"]\n[Link \"https://www.chess.com/game/live/1004\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5 9. exd5 Nxd5 10. Qb3 Nce7 11. O-O O-O 12. Rfe1 c6 13. a4 Qb6 1-0",
+      "time_control": "600",
+      "end_time": 1795176600,
+      "rated": true,
+      "uuid": "uuid-1004",
+      "time_class": "rapid",
+      "rules": "chess960",
+      "white": {
+        "rating": 1312,
+        "result": "win",
+        "username": "TestPlayer"
+      },
+      "black": {
+        "rating": 1288,
+        "result": "resigned",
+        "username": "RivalOne"
+      }
+    }
+  ]
+}

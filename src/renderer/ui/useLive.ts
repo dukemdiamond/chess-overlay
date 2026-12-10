@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { acceleratorKeys } from '@shared/settings'
 import type { LiveState, Settings, ShortcutAction } from '@shared/types'
+import { showsMove, type ModeView } from '@shared/modes'
 
 /** Live state from main, kept current by live:state and live:eval events. */
 export function useLive(): LiveState | null {
@@ -45,18 +46,21 @@ export function keysFor(settings: Settings | null, action: ShortcutAction): stri
  * The move the panel and overlay focus on. Follows the latest move until the
  * user picks another with the prev/next shortcuts or the panel.
  */
-export function useSelectedPly(state: LiveState | null, ownMovesOnly = false): number {
+export function useSelectedPly(state: LiveState | null, view?: Pick<ModeView, 'side'> | null): number {
   const count = state?.moves.length ?? 0
   const [picked, setPicked] = useState<number | null>(null)
   const gameId = state?.gameId ?? null
   useEffect(() => setPicked(null), [gameId])
   useEffect(() => window.api.on('live:select', ({ ply }) => setPicked(ply < 0 ? null : ply)), [])
   if (picked !== null && picked < count) return picked
-  return ownMovesOnly && state ? latestOwnPly(state) : count - 1
+  return state && view ? latestShownPly(state, view) : count - 1
 }
 
-/** Index of the player's latest move, or the latest move if they haven't moved. */
-export function latestOwnPly(state: LiveState): number {
-  for (let i = state.moves.length - 1; i >= 0; i--) if (state.moves[i].color === state.playerColor) return i
-  return state.moves.length - 1
+/**
+ * Index of the latest move the mode shows (say, White's latest in a White-only
+ * mode), or -1 if it shows none yet.
+ */
+export function latestShownPly(state: LiveState, view: Pick<ModeView, 'side'>): number {
+  for (let i = state.moves.length - 1; i >= 0; i--) if (showsMove(view, state.moves[i].color, state.playerColor)) return i
+  return -1
 }

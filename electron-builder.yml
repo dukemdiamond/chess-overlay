@@ -6,19 +6,24 @@ directories:
 files:
   - out/**
   - package.json
+# English only: the UI has no translations, so Chromium's other locales are dead weight (~9 MB).
+electronLanguages:
+  - en
 extraResources:
-  # Stockfish binaries from `npm run fetch:stockfish`, found at runtime under resources/stockfish/<platform>-<arch>
-  - from: resources/stockfish
-    to: stockfish
-    filter:
-      - "**/*"
-      - "!README.md"
+  # Stockfish from `npm run fetch:stockfish`, found at runtime under resources/stockfish/<platform>-<arch>.
+  # Only the folder for the platform and arch being built is copied. ${platform} is darwin/win32/linux,
+  # matching process.platform. A mac `universal` build would need a darwin-universal folder.
+  - from: resources/stockfish/${platform}-${arch}
+    to: stockfish/${platform}-${arch}
 mac:
   icon: resources/icons/icon.png
   category: public.app-category.board-games
   target:
     - dmg
     - zip
+dmg:
+  # bzip2 instead of the default zlib: ~10 MB smaller download, same installed size.
+  format: UDBZ
 win:
   icon: resources/icons/icon.png
   target: nsis

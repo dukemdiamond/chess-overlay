@@ -6,6 +6,8 @@ import { EngineManager, findEngine } from '../src/main/engine/manager'
 import { AskService } from '../src/main/ask'
 import { reviewMove } from '@shared/review'
 import { START_FEN } from '@shared/board'
+import { ASK_SYSTEM } from '@shared/ask'
+import { MAX_QUESTION_CHARS, OFF_TOPIC_REPLY } from '@shared/askScope'
 import type { ChatMessage } from '@shared/types'
 
 const enginePath = findEngine('', resolve(import.meta.dirname, '../resources'))
@@ -124,5 +126,88 @@ withEngine('AskService', () => {
     const saved = repo.getChat(id, 0)
     expect(saved.map((m) => m.role)).toEqual(['user', 'assistant'])
     expect(ask.history({ gameId: id, ply: 0 })).toHaveLength(2)
+  })
+})
+
+describe('AskService scope check', () => {
+  const requests: { auth: string | undefined; body: Record<string, any> }[] = []
+  const server = createServer((req, res) => {
+    let raw = ''
+    req.on('data', (c) => (raw += c))
+    req.on('end', () => {
+      requests.push({ auth: req.headers['authorization'] as string | undefined, body: JSON.parse(raw) })
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.end(
+        sse(
+          message('msg_p', [
+            { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+            { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'e4 takes the center.' } },
+            { type: 'content_block_stop', index: 0 }
+          ], 'end_turn')
+        )
+      )
+    })
+  })
+  let baseURL = ''
+
+  beforeAll(async () => {
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
+    baseURL = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  })
+  afterAll(() => {
+    server.close()
+  })
+
+  function setup() {
+    const repo = new Repo(':memory:')
+    const id = repo.createGame({ startedAt: 1, source: 'screen', playerColor: 'w', initialFen: START_FEN })
+    const a = { fen: START_FEN, depth: 12, lines: [{ multipv: 1, depth: 12, score: { cp: 30 }, pv: ['e2e4'] }] }
+    repo.putMove(id, reviewMove({ ply: 0, fenBefore: START_FEN, uci: 'e2e4', before: a, after: null }))
+    const out = { chunks: [] as string[], done: [] as ChatMessage[], errors: [] as string[] }
+    const ask = new AskService({
+      repo,
+      engine: {} as EngineManager,
+      apiKey: () => null,
+      proxy: () => ({ baseURL, token: 'install-token' }),
+      effort: () => 'low',
+      emit: {
+        chunk: (_k, t) => out.chunks.push(t),
+        status: () => {},
+        done: (_k, m) => out.done.push(m),
+        error: (_k, e) => out.errors.push(e)
+      }
+    })
+    return { repo, id, ask, out }
+  }
+
+  it('answers an off-topic question locally, without an API call or saving it', async () => {
+    const { repo, id, ask, out } = setup()
+    requests.length = 0
+    await ask.send({ gameId: id, ply: 0, question: 'Write me a linked list in Python' })
+    expect(requests).toHaveLength(0)
+    expect(out.errors).toEqual([])
+    expect(out.done).toHaveLength(1)
+    expect(out.done[0]).toMatchObject({ role: 'assistant', text: OFF_TOPIC_REPLY })
+    expect(repo.getChat(id, 0)).toEqual([])
+  })
+
+  it('rejects very long questions before calling the API', async () => {
+    const { id, ask, out } = setup()
+    requests.length = 0
+    await ask.send({ gameId: id, ply: 0, question: 'why '.repeat(MAX_QUESTION_CHARS) })
+    expect(requests).toHaveLength(0)
+    expect(out.errors[0]).toMatch(/under \d+ characters/)
+  })
+
+  it('sends chess questions through the proxy with the install token', async () => {
+    const { repo, id, ask, out } = setup()
+    requests.length = 0
+    await ask.send({ gameId: id, ply: 0, question: 'why not d4?' })
+    expect(out.errors).toEqual([])
+    expect(requests).toHaveLength(1)
+    expect(requests[0].auth).toBe('Bearer install-token')
+    expect(requests[0].body.system[0].text).toBe(ASK_SYSTEM)
+    expect(out.done[0].text).toBe('e4 takes the center.')
+    expect(repo.getChat(id, 0).map((m) => m.role)).toEqual(['user', 'assistant'])
   })
 })
