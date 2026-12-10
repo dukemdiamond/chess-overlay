@@ -86,7 +86,7 @@ Environment variables for development:
 | `CHESS_OVERLAY_FAKE_SCREEN=<dir>` | Feed the PNGs in `<dir>` to the capture window instead of the screen |
 | `CHESS_OVERLAY_NO_WATCH=1` | Don't start watching at launch |
 | `CHESS_OVERLAY_NO_SHORTCUTS=1` | Don't register global shortcuts |
-| `CHESS_OVERLAY_LOG_LIVE=1` | Log watch states and graded moves |
+| `CHESS_OVERLAY_LOG_LIVE=1` | Also print the live log (watch states, board readings, moves) to the terminal. It is always written to `live.log` in the data folder |
 | `CHESS_OVERLAY_SNAPSHOT_DIR=<dir>` | Save PNGs of every window after a delay, then quit |
 
 Design and plan: [docs/DESIGN.md](docs/DESIGN.md), [docs/PLAN.md](docs/PLAN.md).

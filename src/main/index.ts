@@ -1,8 +1,10 @@
 import { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain, powerSaveBlocker, screen, session, shell, systemPreferences, type Display } from 'electron'
 import { join } from 'node:path'
 import { SettingsStore } from './settings-store'
+import { LiveLog } from './livelog'
+import { CappedEngine } from './engine/capped'
 import { ChessComClient } from './chesscom'
-import { activeMode, setViewOption } from '../shared/modes'
+import { activeMode, eloCapOf, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
 import { WindowManager } from './windows'
 import { registerShortcuts, type ShortcutHandlers } from './shortcuts'
@@ -47,6 +49,15 @@ app.whenReady().then(() => {
   const repo = new Repo(join(app.getPath('userData'), 'chess.db'))
   const windows = new WindowManager(settings)
   windows.createAll()
+  // Rooky shows in the Dock like any app, unless Incognito is on
+  let incognito: boolean | null = null
+  const applyDock = (on: boolean): void => {
+    if (on === incognito || !app.dock) return
+    incognito = on
+    if (on) app.dock.hide()
+    else void app.dock.show()
+  }
+  applyDock(settings.get().incognito)
 
   const enginePath = (): string | null => findEngine(settings.get().enginePath, resourcesDir())
   const engine = new EngineManager(() => {
@@ -55,6 +66,10 @@ app.whenReady().then(() => {
     return path ? { path, threads: s.engineThreads, hashMb: s.engineHashMb } : null
   })
   void engine.ensureStarted()
+  const capped = new CappedEngine(() => {
+    const path = enginePath()
+    return path ? { path, threads: 1, hashMb: 16 } : null
+  })
 
   let notifyTimer: NodeJS.Timeout | null = null
   const notifyGames = (): void => {
@@ -116,7 +131,7 @@ app.whenReady().then(() => {
     settings.set(setViewOption(s, key, !activeMode(s).view[key]))
   }
 
-  const logLive = Boolean(process.env['CHESS_OVERLAY_LOG_LIVE'])
+  const log = new LiveLog(join(app.getPath('userData'), 'live.log'), Boolean(process.env['CHESS_OVERLAY_LOG_LIVE']))
   let lastWatch = ''
   let captureDisplay: Display = screen.getPrimaryDisplay()
   const live = new LiveService({
@@ -124,10 +139,12 @@ app.whenReady().then(() => {
     engine,
     games,
     movetime: () => settings.get().liveMovetimeMs,
+    eloCap: () => eloCapOf(settings.get()),
+    cappedMove: (fen, elo) => capped.pick(fen, elo),
     display: () => ({ id: captureDisplay.id, bounds: captureDisplay.bounds }),
     emit: {
       state: (s) => {
-        if (logLive && s.watch !== lastWatch) console.log('[live] watch', (lastWatch = s.watch))
+        if (s.watch !== lastWatch) log.line('[live] watch', (lastWatch = s.watch))
         if (s.gameId !== selectedGame) {
           selectedGame = s.gameId
           selected = null
@@ -135,12 +152,12 @@ app.whenReady().then(() => {
         windows.broadcast('live:state', s)
       },
       move: (gameId, move) => {
-        if (logLive) console.log('[live] move', gameId, move.ply, move.san, move.grade)
+        log.line('[live] move', gameId, move.ply, move.san, move.grade)
         windows.broadcast('live:move', { gameId, move })
       },
       eval: (fen, score, depth) => windows.broadcast('live:eval', { fen, eval: score, depth }),
       mate: (gameId) => {
-        if (logLive) console.log('[live] mate', gameId)
+        log.line('[live] mate', gameId)
         if (settings.get().openReviewAfterMate) windows.openAnalyzer({ gameId })
       },
       board: (b) => {
@@ -239,9 +256,9 @@ app.whenReady().then(() => {
   let lastPlacement: string | null = null
   listen('panel:select', ({ ply }) => select(ply < 0 ? null : ply))
   listen('capture:report', (r) => {
-    if (logLive && r.placement !== lastPlacement) {
+    if (r.placement !== lastPlacement) {
       lastPlacement = r.placement
-      console.log('[capture]', JSON.stringify(r.board), r.confidence.toFixed(2), r.bottom, r.placement)
+      log.line('[capture]', r.board, r.confidence.toFixed(2), r.bottom, r.placement)
     }
     live.onReport(r)
   })
@@ -288,6 +305,7 @@ app.whenReady().then(() => {
   let lastEngineKey = ''
   settings.onChange((s) => {
     windows.broadcast('settings:changed', s)
+    applyDock(s.incognito)
     applyShortcuts()
     if (s.launchAtLogin !== app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin })
     const key = `${s.enginePath}|${s.engineThreads}|${s.engineHashMb}`
@@ -296,6 +314,7 @@ app.whenReady().then(() => {
       void engine.reconfigure()
     }
     windows.place()
+    windows.invalidate()
   })
 
   const tray = createTray({
@@ -411,7 +430,7 @@ app.whenReady().then(() => {
         shutDown = true
         BrowserWindow.getAllWindows().forEach((w) => w.destroy())
       }
-      for (const step of [closeWindows, () => games.stop(), () => engine.shutdown(), () => repo.close()]) {
+      for (const step of [closeWindows, () => games.stop(), () => engine.shutdown(), () => capped.shutdown(), () => repo.close()]) {
         try {
           step()
         } catch (err) {

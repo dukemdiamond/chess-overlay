@@ -22,13 +22,16 @@ export function MoveExplain({
   orientation,
   idPrefix,
   player,
-  show = {}
+  show = {},
+  eloCap = null
 }: {
   move: GradedMove
   orientation: Color
   idPrefix: string
   player?: Color | null
   show?: ExplainParts
+  /** The mode's Elo cap: suggest the capped engine's move, never the best one. */
+  eloCap?: number | null
 }) {
   const { better = true, line: showLine = true, text = true } = show
   const bad = isBad(move.grade)
@@ -50,7 +53,13 @@ export function MoveExplain({
         </span>
       </div>
       <GradeChip grade={move.grade} />
-      {showBetter ? (
+      {eloCap ? (
+        better && move.capped ? (
+          <div className="mx-better">
+            Better at {move.capped.elo}: <strong>{move.capped.san}</strong>
+          </div>
+        ) : null
+      ) : showBetter ? (
         <div className="mx-better">
           Better: <strong>{best.san[0]}</strong>
         </div>

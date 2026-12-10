@@ -23,6 +23,10 @@ export interface LiveDeps {
   engine: EngineManager
   games: GameService
   movetime: () => number
+  /** The active mode's Elo cap, or null. */
+  eloCap: () => number | null
+  /** The move Stockfish at `elo` would play from `fen`. */
+  cappedMove: (fen: string, elo: number) => Promise<string | null>
   /** Display the capture runs on. */
   display: () => { id: number; bounds: Rect }
   emit: {
@@ -307,5 +311,24 @@ export class LiveService {
     this.deps.emit.move(run.id, move)
     if (run === this.run || run === this.lastRun) this.push()
     this.deps.emit.gamesChanged()
+    void this.suggestCapped(run, ev, move)
+  }
+
+  /** Under an Elo cap, finds the move a player at that rating would play, when the played one wasn't the best. */
+  private async suggestCapped(run: Run, ev: Extract<TrackerEvent, { type: 'move' }>, move: GradedMove): Promise<void> {
+    const elo = this.deps.eloCap()
+    if (!elo || ['book', 'best', 'brilliant', 'great'].includes(move.grade) || new Chess(ev.fenAfter).isGameOver()) return
+    const uci = await this.deps.cappedMove(ev.fenBefore, elo)
+    if (!uci || uci === move.uci || run.moves[ev.ply] !== move || !this.current(run, ev)) return
+    let san: string
+    try {
+      san = new Chess(ev.fenBefore).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
+    } catch {
+      return
+    }
+    const next = { ...move, capped: { elo, uci, san } }
+    run.moves[ev.ply] = next
+    this.deps.emit.move(run.id, next)
+    if (run === this.run || run === this.lastRun) this.push()
   }
 }

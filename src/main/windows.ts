@@ -19,7 +19,9 @@ const floating: BrowserWindowConstructorOptions = {
   skipTaskbar: true,
   hasShadow: false,
   show: false,
-  backgroundColor: '#00000000'
+  backgroundColor: '#00000000',
+  // an NSPanel floats over full-screen apps without hiding the Dock icon
+  ...(process.platform === 'darwin' ? { type: 'panel' } : {})
 }
 
 function load(win: BrowserWindow, page: Page): void {
@@ -41,7 +43,7 @@ function webPreferences(extra: BrowserWindowConstructorOptions['webPreferences']
 /** The bar follows you to every desktop. */
 function pinOnTop(win: BrowserWindow): void {
   win.setAlwaysOnTop(true, 'screen-saver')
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
 }
 
 /**
@@ -51,7 +53,7 @@ function pinOnTop(win: BrowserWindow): void {
  */
 function pinToBoard(win: BrowserWindow): void {
   win.setAlwaysOnTop(true, 'screen-saver')
-  win.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: true })
+  win.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: true, skipTransformProcessType: true })
 }
 
 /**
@@ -81,6 +83,20 @@ function repaint(win: BrowserWindow): void {
   win.setBounds(b)
 }
 
+/**
+ * Shows a floating window without focusing it. A transparent window shown again
+ * can come back blank on macOS, so ask for a fresh paint once it is up.
+ */
+function reveal(win: BrowserWindow): void {
+  if (win.isDestroyed() || win.isVisible()) return
+  win.showInactive()
+  for (const ms of [60, 300]) {
+    setTimeout(() => {
+      if (!win.isDestroyed() && win.isVisible()) win.webContents.invalidate()
+    }, ms)
+  }
+}
+
 /** Moves a rect so at least its top 44 px stay on some display. */
 function clampToDisplays(pos: { x: number; y: number }, width: number, height: number): { x: number; y: number } {
   const d = screen.getDisplayMatching({ x: Math.round(pos.x), y: Math.round(pos.y), width, height }).workArea
@@ -107,6 +123,7 @@ export class WindowManager {
   private lastPanelPos: { x: number; y: number } | null = null
   private panelHeight = PANEL_MIN_HEIGHT
   private analyzerFocused = false
+  private evalSide: 'left' | 'right' = 'left'
 
   constructor(private settings: SettingsStore) {}
 
@@ -149,6 +166,7 @@ export class WindowManager {
     this.overlay.setIgnoreMouseEvents(true)
     pinToBoard(this.overlay)
     load(this.overlay, 'overlay')
+    this.overlay.webContents.on('did-finish-load', () => this.overlay.webContents.send('overlay:layout', { evalSide: this.evalSide }))
     recoverOnCrash(this.overlay, 'overlay')
 
     this.panel = new BrowserWindow({
@@ -299,7 +317,11 @@ export class WindowManager {
         screen.getAllDisplays().find((d) => d.id === this.board?.displayId) ?? screen.getDisplayMatching(this.board.rect)
       const layout = computeLayout(this.board.rect, display.workArea, s.panelSide, PANEL_WIDTHS[s.panelSize] ?? PANEL_WIDTH)
       this.overlay.setBounds(layout.overlay)
-      this.overlay.showInactive()
+      if (layout.evalSide !== this.evalSide) {
+        this.evalSide = layout.evalSide
+        this.overlay.webContents.send('overlay:layout', { evalSide: layout.evalSide })
+      }
+      reveal(this.overlay)
       auto = { x: layout.panel.x, y: layout.panel.y }
       this.panelHeight = layout.panel.height
       this.panelShown = true
@@ -319,7 +341,14 @@ export class WindowManager {
     pos = clampToDisplays(pos, width, height)
     this.lastPanelPos = pos
     this.panel.setBounds({ x: Math.round(pos.x), y: Math.round(pos.y), width, height: Math.round(height) })
-    if (!this.panel.isVisible()) this.panel.showInactive()
+    reveal(this.panel)
+  }
+
+  /** Repaints the overlay and panel, after a change to what they show. */
+  invalidate(): void {
+    for (const w of [this.overlay, this.panel]) {
+      if (!w.isDestroyed() && w.isVisible()) setTimeout(() => !w.isDestroyed() && w.webContents.invalidate(), 60)
+    }
   }
 
   broadcast<C extends EventChannel>(channel: C, payload: EventMap[C]): void {

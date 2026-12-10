@@ -2,6 +2,7 @@ import { describe, expect, it, afterAll, vi } from 'vitest'
 import { resolve } from 'node:path'
 import { Chess } from 'chess.js'
 import { Repo } from '../src/main/db/repo'
+import { CappedEngine } from '../src/main/engine/capped'
 import { EngineManager, findEngine } from '../src/main/engine/manager'
 import { GameService } from '../src/main/games'
 import { LiveService } from '../src/main/live'
@@ -29,7 +30,10 @@ withEngine('LiveService', () => {
   const engine = new EngineManager(() => ({ path: enginePath!, threads: 2, hashMb: 64 }))
   afterAll(() => engine.shutdown())
 
-  function setup() {
+  const capped = new CappedEngine(() => ({ path: enginePath!, threads: 1, hashMb: 16 }))
+  afterAll(() => capped.shutdown())
+
+  function setup(eloCap: number | null = null) {
     const repo = new Repo(':memory:')
     const games = new GameService(repo, engine, () => undefined, () => 6)
     const states: LiveState[] = []
@@ -41,6 +45,8 @@ withEngine('LiveService', () => {
       engine,
       games,
       movetime: () => 60,
+      eloCap: () => eloCap,
+      cappedMove: (fen, elo) => capped.pick(fen, elo),
       display: () => ({ id: 7, bounds: { x: 0, y: 0, width: 1600, height: 1000 } }),
       emit: {
         state: (s) => states.push(s),
@@ -99,6 +105,20 @@ withEngine('LiveService', () => {
     // the finished game stays on screen until the next one starts
     expect(live.state().gameId).toBe(id)
     expect(live.state().moves).toHaveLength(7)
+  })
+
+  it('under an Elo cap, suggests the move Stockfish at that rating plays', async () => {
+    const { live, games, moves, feed, play } = setup(1400)
+    live.setWatch('searching')
+    feed(START_PLACEMENT)
+    play(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6'])
+    await vi.waitFor(() => expect(moves.find((m) => m.san === 'Nf6' && m.capped)).toBeTruthy(), { timeout: 15000 })
+    const nf6 = moves.find((m) => m.san === 'Nf6' && m.capped)!
+    expect(nf6.capped!.elo).toBe(1400)
+    expect(nf6.capped!.uci).not.toBe(nf6.uci)
+    expect(nf6.capped!.san).toMatch(/^[A-Za-z]/)
+    await live.close()
+    games.stop()
   })
 
   it('reports a checkmate once the game is saved, but not other endings', async () => {

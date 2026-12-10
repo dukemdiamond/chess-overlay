@@ -4,7 +4,7 @@ import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
 import { ConnectChessCom } from './ChessComView'
 import type { Settings, ShortcutAction } from '@shared/types'
-import { activeMode, addMode, allModes, deleteMode, isBuiltin, renameMode, setViewOption, VIEW_LABELS, type ModeView } from '@shared/modes'
+import { activeMode, addMode, allModes, deleteMode, ELO_CAPS, isBuiltin, renameMode, setEloCap, setViewOption, VIEW_LABELS, type ModeView } from '@shared/modes'
 
 type Section = 'general' | 'modes' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'about'
 
@@ -32,6 +32,8 @@ const ICON: Record<string, ReactNode> = {
   clock: <path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm-.8 3v4.1l3.2 2 .8-1.3-2.4-1.5V4.5z" />,
   key: <path d="M10.5 1.5a4 4 0 1 1-1.4 7.8L8 10.4H6.5V12H5v1.5H1.5v-2.6l5.2-5.2a4 4 0 0 1 3.8-4.2zm.7 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z" />,
   pawn: <path d="M8 1.8a2.3 2.3 0 0 1 1.4 4.1c.9.4 1.4 1 1.4 1.6H5.2c0-.6.5-1.2 1.4-1.6A2.3 2.3 0 0 1 8 1.8zM6.4 8.6h3.2c0 1.6.6 2.8 1.6 3.6H4.8c1-.8 1.6-2 1.6-3.6zM3.5 13.2h9v1.6h-9z" />,
+  eye: <path d="M2.2 2.9 3.3 1.8l10.5 10.5-1.1 1.1-2-2A7.2 7.2 0 0 1 8 12C4.6 12 2.2 9.6 1 8a10 10 0 0 1 2.6-2.8zm2.6 2.6A2.6 2.6 0 0 0 8.5 9.2zM8 4c3.4 0 5.8 2.4 7 4a10.6 10.6 0 0 1-1.9 2.2L11 8.1a3 3 0 0 0-3.1-3.1L6.6 3.7C7 3.6 7.5 4 8 4z" />,
+  board: <path d="M2.5 2.5h11v11h-11zm1.4 1.4v2.75h2.75V3.9zm2.75 2.75v2.7h2.7v-2.7zm2.7 0h2.75V3.9H9.35zm0 2.7v2.75h2.75V9.35zm-2.7 2.75V9.35H3.9v2.75z" />,
   dial: <path d="M8 3a6.5 6.5 0 0 1 6.5 6.5c0 1.2-.3 2.3-.9 3.3H2.4a6.5 6.5 0 0 1 5.6-9.8zm2.8 2.8L7.4 9.1a.9.9 0 1 0 1.3 1.3z" />
 }
 
@@ -49,7 +51,7 @@ const NAV: { id: Section; label: string; icon: string; tint: string; blurb: stri
   { id: 'about', label: 'About', icon: 'info', tint: '#8e8e93', blurb: 'Open source under the MIT licence.' }
 ]
 
-function Tile({ icon, tint, size = 24 }: { icon: string; tint: string; size?: number }) {
+export function Tile({ icon, tint, size = 24 }: { icon: string; tint: string; size?: number }) {
   return (
     <span className="st-tile" style={{ background: tint, width: size, height: size, borderRadius: size * 0.27 }}>
       <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 16 16" fill="#fff">
@@ -191,8 +193,22 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
             <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => void save(setViewOption(s, key, v))} />
           </Row>
         ))}
+        <Row title="Elo cap" sub={mode.eloCap ? `Suggests what Stockfish playing at ${mode.eloCap} would play, not the engine's best move.` : "Suggest moves a player at this rating would find. Grades don't change."}>
+          <select
+            aria-label="Elo cap"
+            value={mode.eloCap ?? ''}
+            onChange={(e) => void save(setEloCap(s, e.target.value ? Number(e.target.value) : null))}
+          >
+            <option value="">Off</option>
+            {ELO_CAPS.map((e) => (
+              <option key={e} value={e}>
+                {e}
+              </option>
+            ))}
+          </select>
+        </Row>
       </Group>
-      {builtin ? <p className="st-note">Changing a switch here makes a new mode, so {mode.name} stays as it is.</p> : null}
+      {builtin ? <p className="st-note">Changing anything here makes a new mode, so {mode.name} stays as it is.</p> : null}
     </>
   )
 }
@@ -288,6 +304,11 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               <Row icon="pawn" tint="#2c66aa" title="Review after checkmate" sub="Open the game in the Analyzer when it ends in mate.">
                 <Switch label="Review after checkmate" on={s.openReviewAfterMate} onChange={(v) => void save({ openReviewAfterMate: v })} />
               </Row>
+              {window.api.platform === 'darwin' ? (
+                <Row icon="eye" tint="#5b5f6b" title="Incognito" sub="Hide Rooky from the Dock and the app switcher. It stays in the menu bar.">
+                  <Switch label="Incognito" on={s.incognito} onChange={(v) => void save({ incognito: v })} />
+                </Row>
+              ) : null}
             </Group>
           ) : null}
 

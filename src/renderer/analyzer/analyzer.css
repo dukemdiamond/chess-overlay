@@ -109,16 +109,45 @@ select {
   min-height: 0;
 }
 
+.az-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 46px 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.az-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.az-nav-item:hover {
+  background: var(--hover);
+}
+
+.az-nav-item.active {
+  background: var(--selected);
+}
+
 .az-side-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 46px 12px 10px 16px;
+  padding: 12px 12px 8px 16px;
 }
 
 .az-title {
-  font-weight: 700;
-  font-size: 15px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-2);
 }
 
 .az-list {
@@ -202,11 +231,6 @@ select {
 
 .dot.black {
   background: #2b2b30;
-}
-
-.az-side-foot {
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
 }
 
 .az-main {

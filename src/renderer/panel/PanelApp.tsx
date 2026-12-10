@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MoveExplain } from '../ui/MoveExplain'
 import { keysFor, latestOwnPly, useLive, useSelectedPly, useSettings } from '../ui/useLive'
-import { activeMode } from '@shared/modes'
+import { activeMode, eloCapOf } from '@shared/modes'
 import { SideTag } from '../ui/SideTag'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { AskBox } from '../ui/AskBox'
@@ -94,6 +94,7 @@ export function PanelApp() {
                 idPrefix="panel"
                 player={live.playerColor}
                 show={{ better: view.better, line: view.line, text: view.explanation }}
+                eloCap={eloCapOf(settings)}
               />
             </ErrorBoundary>
           ) : (

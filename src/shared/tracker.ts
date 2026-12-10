@@ -23,6 +23,8 @@ export interface TrackerOptions {
   lostMs?: number
   /** How many plies back a takeback may go. */
   takebackDepth?: number
+  /** Identical readings needed before a move is accepted from a reading that is one square off. */
+  nearFrames?: number
 }
 
 function uciOf(m: Move): string {
@@ -61,6 +63,42 @@ function twoMoves(fen: string, placement: string): [Move, Move] | null {
     if (m2) return [m1, m2]
   }
   return null
+}
+
+function squareIndex(sq: string): number {
+  return (8 - Number(sq[1])) * 8 + 'abcdefgh'.indexOf(sq[0])
+}
+
+function distance(a: string, b: string): number {
+  let d = 0
+  for (let i = 0; i < 64; i++) if (a[i] !== b[i]) d++
+  return d
+}
+
+/**
+ * The one legal move from `fen` that `placement` shows, allowing a single
+ * misread square elsewhere on the board. A highlight, an arrow or a hover can
+ * spoil one square for the rest of a game; without this the game is lost from
+ * then on. The move's own squares must read exactly, and the reading must
+ * differ from the position in at least two squares, so a piece being dragged
+ * never counts.
+ */
+function nearMove(fen: string, placement: string): Move | null {
+  if (distance(placementFromFen(fen), placement) < 2) return null
+  let best: Move | null = null
+  let bestD = 2
+  let tie = false
+  for (const m of legal(fen)) {
+    const p = placementFromFen(after(fen, m))
+    if (p[squareIndex(m.from)] !== placement[squareIndex(m.from)] || p[squareIndex(m.to)] !== placement[squareIndex(m.to)]) continue
+    const d = distance(p, placement)
+    if (d < bestD) {
+      best = m
+      bestD = d
+      tie = false
+    } else if (d === bestD) tie = true
+  }
+  return best && !tie ? best : null
 }
 
 /** Castling rights that the piece placement still allows. */
@@ -125,12 +163,14 @@ export class GameTracker {
   private readonly lostFrames: number
   private readonly lostMs: number
   private readonly takebackDepth: number
+  private readonly nearFrames: number
 
   constructor(opts: TrackerOptions = {}) {
     this.stableFrames = opts.stableFrames ?? 2
     this.lostFrames = opts.lostFrames ?? 6
     this.lostMs = opts.lostMs ?? 2500
     this.takebackDepth = opts.takebackDepth ?? 8
+    this.nearFrames = opts.nearFrames ?? 3
   }
 
   get started(): boolean {
@@ -168,6 +208,13 @@ export class GameTracker {
     if (events) {
       this.current = placement
       return events
+    }
+    if (this.pendingCount >= this.nearFrames && this.started && !this.floating.length) {
+      const m = nearMove(this.fen!, placement)
+      if (m) {
+        this.current = placement
+        return [this.addMove(m)]
+      }
     }
     if (this.pendingCount >= this.lostFrames && now - this.pendingSince >= this.lostMs) {
       this.current = placement

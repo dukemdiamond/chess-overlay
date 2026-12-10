@@ -115,6 +115,8 @@ export interface EventMap {
   'panel:scroll': { direction: 'up' | 'down' }
   'analyzer:open': { gameId?: number; view?: 'settings' | 'chesscom' }
   'capture:command': CaptureCommand
+  /** Which side of the board the overlay draws the eval bar on. */
+  'overlay:layout': { evalSide: 'left' | 'right' }
 }
 
 /** One-way messages from renderers to main. */
@@ -190,7 +192,8 @@ export const EVENT_CHANNELS: EventChannel[] = [
   'bar:notice',
   'panel:scroll',
   'analyzer:open',
-  'capture:command'
+  'capture:command',
+  'overlay:layout'
 ]
 
 export const SEND_CHANNELS: SendChannel[] = ['capture:report', 'capture:error', 'capture:templates', 'panel:select']

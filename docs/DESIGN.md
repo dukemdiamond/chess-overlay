@@ -64,7 +64,7 @@ Taken from Cluely's overlay, measured from its help-centre screenshots.
 
 | Token | Value |
 |---|---|
-| Fonts | Google Sans Flex for headings, Inter for everything else. Both bundled (SIL OFL) |
+| Font | Google Sans Flex for all text, bundled (SIL OFL) |
 | Overlay surface | `rgba(33, 33, 40, 0.82)`, no native blur. macOS vibrancy fills the whole window rectangle and can't follow the bar's rounded corners, so the surface is more opaque than Cluely's to stay readable over any page |
 | Inner control | `#3b3d42`, 1 px border `rgba(255,255,255,0.08)` |
 | Border | 1 px `rgba(255,255,255,0.10)` |
