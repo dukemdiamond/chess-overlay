@@ -102,13 +102,10 @@ export function AskBox({
   return (
     <div className="ask">
       <div className="ask-actions">
-        {ACTIONS.map(([a, label], i) => (
-          <span key={a}>
-            {i > 0 ? <span className="ask-sep">•</span> : null}
-            <button disabled={busy} onClick={() => send(quickQuestion(a, move))}>
-              {label}
-            </button>
-          </span>
+        {ACTIONS.map(([a, label]) => (
+          <button key={a} className="ask-chip" disabled={busy} onClick={() => send(quickQuestion(a, move))}>
+            {label}
+          </button>
         ))}
       </div>
 
@@ -140,7 +137,7 @@ export function AskBox({
               <p>{streaming}</p>
             </div>
           ) : null}
-          {busy && !streaming ? <div className="ask-status">{status || 'Thinking'}…</div> : null}
+          {busy && !streaming ? <div className="ask-status">{status || 'Thinking'}</div> : null}
           {error ? <div className="ask-error">{error}</div> : null}
           <div ref={end} />
         </div>

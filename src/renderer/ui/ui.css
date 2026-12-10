@@ -211,24 +211,66 @@
   cursor: pointer;
 }
 
-.mini-dots {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 0 2px;
+.mini-progress {
+  height: 2px;
+  margin: 8px 0 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
 }
 
-.mini-dots span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+.mini-progress span {
+  display: block;
+  height: 100%;
   background: var(--text-2);
-  opacity: 0.4;
+  transition: width 300ms var(--ease);
 }
 
-.mini-dots span.on {
-  opacity: 1;
-  background: var(--text);
+.side-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  flex: none;
+}
+
+.side-tag.side-w {
+  background: #f0f0f0;
+  color: #1d1d22;
+}
+
+.side-tag.side-b {
+  background: #1d1d22;
+  color: #f0f0f0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.mx-num {
+  color: var(--text-2);
+}
+
+.mx-grade {
+  margin-top: -2px;
+}
+
+.mx-next {
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-soft);
+}
+
+.mx-next-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 2px;
 }
 
 /* ---- ask ---- */
@@ -246,25 +288,28 @@
   color: var(--text-2);
 }
 
-.ask-actions button {
+.ask-actions {
+  gap: 6px;
+}
+
+.ask-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--control);
+  border: 1px solid var(--border-soft);
   color: var(--text);
+  font-size: 12px;
   font-weight: 500;
-  padding: 2px 0;
 }
 
-.ask-actions button:hover:not(:disabled) {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.ask-chip:hover:not(:disabled) {
+  background: var(--control-hover);
 }
 
-.ask-actions button:disabled {
+.ask-chip:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.ask-sep {
-  margin: 0 8px;
-  color: var(--text-2);
 }
 
 .ask-log {

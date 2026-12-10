@@ -10,14 +10,14 @@ interface Frame {
   to?: string
 }
 
-/** Plays a line on a small board in a loop: 700 ms per ply, pause on hover, click to toggle. */
+/** Plays a line on a small board in a loop: 1.2 s per ply, pause on hover, click to toggle. */
 export function MiniLine({
   id,
   fen,
   uci,
   orientation,
   firstColor = '#ca3431',
-  msPerPly = 700
+  msPerPly = 1200
 }: {
   id: string
   fen: string
@@ -66,10 +66,8 @@ export function MiniLine({
       tabIndex={0}
     >
       <Board id={id} fen={f.fen} orientation={orientation} lastMove={f.from ? { from: f.from, to: f.to! } : null} arrows={arrows} showNotation={false} animationMs={220} />
-      <div className="mini-dots">
-        {frames.map((_, k) => (
-          <span key={k} className={k === i ? 'on' : ''} />
-        ))}
+      <div className="mini-progress">
+        <span style={{ width: `${frames.length > 1 ? (i / (frames.length - 1)) * 100 : 0}%` }} />
       </div>
     </div>
   )
