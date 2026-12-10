@@ -147,6 +147,7 @@ svg {
 
 /* the page sheet sits over the darker footer, with a grain on top */
 .sheet {
+  display: flow-root;
   position: relative;
   z-index: 1;
   background: var(--bg);
