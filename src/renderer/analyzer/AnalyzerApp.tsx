@@ -11,10 +11,12 @@ import { outcome } from '@shared/outcome'
 import { ChessComView } from './ChessComView'
 import { ImportDialog } from './ImportDialog'
 import { AskBox } from '../ui/AskBox'
-import { GRADE_LABEL } from '@shared/grading'
-import { formatLine, uciLineToSan, uciToMove } from '@shared/board'
-import { formatScore } from '@shared/winprob'
-import type { Analysis, GameDetail, GameSummary, Grade } from '@shared/types'
+import { GRADE_LABEL, isBad } from '@shared/grading'
+import { judgeRetry, nextMatching, type RetryVerdict } from '@shared/retry'
+import { BoardControls, EngineLines, ReviewSplash, ReviewStrip } from './ReviewParts'
+import { PawnSpinner } from '../ui/PawnSpinner'
+import { formatLine, uciToMove } from '@shared/board'
+import type { Analysis, GameDetail, GameSummary, Grade, ReviewProgress } from '@shared/types'
 import './analyzer.css'
 
 const SUMMARY_GRADES: Grade[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder']
@@ -43,6 +45,23 @@ export function AnalyzerApp() {
   const [explore, setExplore] = useState<{ fen: string; san: string[]; lastMove: { from: string; to: string } | null } | null>(null)
   const [exploreAnalysis, setExploreAnalysis] = useState<Analysis | null>(null)
   const [flipped, setFlipped] = useState(false)
+  const [reviews, setReviews] = useState<ReviewProgress[]>([])
+  const [playing, setPlaying] = useState(false)
+  const [showLines, setShowLines] = useState(() => localStorage.getItem('az-lines') !== 'off')
+  /** Trying to find a better move than a mistake. */
+  const [retry, setRetry] = useState<{
+    ply: number
+    fen: string
+    lastMove: { from: string; to: string } | null
+    verdict: RetryVerdict | 'checking' | 'same' | 'shown' | null
+    san: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    void window.api.invoke('games:progress').then(setReviews)
+    return window.api.on('games:review', setReviews)
+  }, [])
+  useEffect(() => localStorage.setItem('az-lines', showLines ? 'on' : 'off'), [showLines])
 
   const refreshList = useCallback(() => {
     void window.api.invoke('games:list').then(setGames)
@@ -85,6 +104,8 @@ export function AnalyzerApp() {
       return
     }
     setExplore(null)
+    setRetry(null)
+    setPlaying(false)
     loadGame(selectedId, false)
   }, [selectedId, loadGame])
 
@@ -100,24 +121,50 @@ export function AnalyzerApp() {
   const current = ply >= 0 ? moves[ply] : null
   const orientation = (flipped ? (game?.playerColor === 'w' ? 'b' : 'w') : game?.playerColor) ?? 'w'
   const baseFen = current ? current.fenAfter : (game?.initialFen ?? new Chess().fen())
-  const fen = explore?.fen ?? baseFen
+  const fen = retry?.fen ?? explore?.fen ?? baseFen
+  const review = game ? (reviews.find((r) => r.gameId === game.id) ?? null) : null
+
+  const go = useCallback((p: number) => {
+    setExplore(null)
+    setRetry(null)
+    setPly(p)
+  }, [])
+
+  // Autoplay steps forward once a second and stops at the end.
+  useEffect(() => {
+    if (!playing) return
+    if (ply >= moves.length - 1) {
+      setPlaying(false)
+      return
+    }
+    const t = setTimeout(() => go(ply + 1), 1000)
+    return () => clearTimeout(t)
+  }, [playing, ply, moves.length, go])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (view !== 'game' || (e.target as HTMLElement).closest('input, textarea')) return
       if (e.key === 'ArrowLeft') {
         setExplore(null)
+        setRetry(null)
+        setPlaying(false)
         setPly((p) => Math.max(-1, p - 1))
       } else if (e.key === 'ArrowRight') {
         setExplore(null)
+        setRetry(null)
+        setPlaying(false)
         setPly((p) => Math.min(moves.length - 1, p + 1))
-      } else if (e.key === 'Home') setPly(-1)
-      else if (e.key === 'End') setPly(moves.length - 1)
+      } else if (e.key === 'Home') go(-1)
+      else if (e.key === 'End') go(moves.length - 1)
       else if (e.key === 'f') setFlipped((f) => !f)
+      else if (e.key === ' ') {
+        e.preventDefault()
+        setPlaying((p) => !p)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [moves.length, view])
+  }, [moves.length, view, go])
 
   useEffect(() => {
     if (!explore) {
@@ -134,7 +181,57 @@ export function AnalyzerApp() {
     }
   }, [explore])
 
+  const tryMove = (from: string, to: string, piece: string): boolean => {
+    if (!retry || retry.verdict === 'checking' || retry.verdict === 'best' || retry.verdict === 'good') return false
+    const target = moves[retry.ply]
+    const chess = new Chess(target.fenBefore)
+    let m
+    try {
+      const promo = piece[1]?.toLowerCase() === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined
+      m = chess.move({ from, to, promotion: promo })
+    } catch {
+      return false
+    }
+    const uci = m.from + m.to + (m.promotion ?? '')
+    const after = chess.fen()
+    const lastMove = { from: m.from, to: m.to }
+    const settle = (verdict: RetryVerdict | 'same') => {
+      setRetry((r) => (r && r.ply === target.ply ? { ...r, verdict, san: m.san } : r))
+      // a wrong try goes back so you can try again
+      if (verdict === 'worse' || verdict === 'same') {
+        setTimeout(() => setRetry((r) => (r && r.ply === target.ply && r.fen === after ? { ...r, fen: target.fenBefore, lastMove: null } : r)), 900)
+      }
+    }
+    setRetry({ ply: target.ply, fen: after, lastMove, verdict: 'checking', san: m.san })
+    if (uci === target.uci) settle('same')
+    else if (uci === target.bestUci || chess.isCheckmate()) settle('best')
+    else {
+      void window.api
+        .invoke('engine:analyse', after, { depth: 16, multipv: 1 })
+        .then((a) => settle(a.lines[0] ? judgeRetry(target.color, target.evalBefore, a.lines[0].score, false) : 'worse'))
+        .catch(() => settle('worse'))
+    }
+    return true
+  }
+
+  const startRetry = () => {
+    if (!current) return
+    setExplore(null)
+    setPlaying(false)
+    setRetry({ ply: current.ply, fen: current.fenBefore, lastMove: null, verdict: null, san: null })
+  }
+
+  const showBest = () => {
+    if (!retry) return
+    const target = moves[retry.ply]
+    if (!target.bestUci) return
+    const c = new Chess(target.fenBefore)
+    const m = c.move(uciToMove(target.bestUci))
+    setRetry({ ...retry, fen: c.fen(), lastMove: { from: m.from, to: m.to }, verdict: 'shown', san: m.san })
+  }
+
   const onMove = (from: string, to: string, piece: string): boolean => {
+    if (retry) return tryMove(from, to, piece)
     const chess = new Chess(fen)
     try {
       const promo = piece[1]?.toLowerCase() === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined
@@ -152,9 +249,25 @@ export function AnalyzerApp() {
     }
   }
 
-  const evalScore = explore ? (exploreAnalysis?.lines[0]?.score ?? null) : current ? current.evalAfter : (moves[0]?.evalBefore ?? null)
-  const lastMove = explore ? explore.lastMove : current ? uciToMove(current.uci) : null
-  const badge = !explore && current ? { square: current.uci.slice(2, 4), grade: current.grade } : null
+  const evalScore = retry
+    ? moves[retry.ply].evalBefore
+    : explore
+      ? (exploreAnalysis?.lines[0]?.score ?? null)
+      : current
+        ? current.evalAfter
+        : (moves[0]?.evalBefore ?? null)
+  const lastMove = retry ? retry.lastMove : explore ? explore.lastMove : current ? uciToMove(current.uci) : null
+  const badge = !explore && !retry && current ? { square: current.uci.slice(2, 4), grade: current.grade } : null
+  // the move the engine wanted, drawn on the board when the played one fell short
+  const arrows =
+    !explore && !retry && current && current.bestUci && current.bestUci !== current.uci && isBad(current.grade)
+      ? [{ startSquare: current.bestUci.slice(0, 2), endSquare: current.bestUci.slice(2, 4), color: 'rgba(129, 182, 76, 0.85)' }]
+      : []
+
+  const jumpTo = (color: 'w' | 'b', grade: Grade) => {
+    const i = nextMatching(moves, ply, color, [grade])
+    if (i >= 0) go(i)
+  }
   const mate = useMemo(() => {
     try {
       return new Chess(fen).isCheckmate()
@@ -210,7 +323,12 @@ export function AnalyzerApp() {
               <div className="az-item-sub">
                 <span>{fmtDate(g.startedAt)}</span>
                 <span>
-                  {g.accuracyWhite === null && g.accuracyBlack === null ? 'Analysing' : `${fmtAcc(g.accuracyWhite)} / ${fmtAcc(g.accuracyBlack)}`}
+                  {(() => {
+                    const r = reviews.find((x) => x.gameId === g.id)
+                    if (r) return r.ahead > 0 ? 'Waiting' : `Reviewing ${r.total ? Math.floor((r.done / r.total) * 100) : 0}%`
+                    if (g.endedAt === null) return 'Live'
+                    return g.accuracyWhite === null && g.accuracyBlack === null ? 'Not reviewed' : `${fmtAcc(g.accuracyWhite)} / ${fmtAcc(g.accuracyBlack)}`
+                  })()}
                 </span>
                 <span className="az-item-counts">
                   {(['blunder', 'mistake', 'inaccuracy'] as Grade[]).map((gr) => {
@@ -273,39 +391,53 @@ export function AnalyzerApp() {
               </div>
             </header>
 
+            {review && moves.length ? <ReviewStrip review={review} /> : null}
+            {!moves.length && (review || game.endedAt === null) ? (
+              review || game.source !== 'screen' ? (
+                <ReviewSplash review={review} />
+              ) : (
+                <div className="az-placeholder">No moves yet.</div>
+              )
+            ) : (
             <div className="az-body">
               <section className="az-boardcol">
                 <div className="az-board-row">
                   <EvalBar score={evalScore} bottom={orientation} mate={mate} />
-                  <Board id="az-board" fen={fen} orientation={orientation} lastMove={lastMove} badge={badge} draggable onMove={onMove} />
+                  <Board
+                    id="az-board"
+                    fen={fen}
+                    orientation={orientation}
+                    lastMove={lastMove}
+                    badge={badge}
+                    arrows={arrows}
+                    draggable
+                    onMove={onMove}
+                  />
                 </div>
+                <BoardControls
+                  ply={ply}
+                  last={moves.length - 1}
+                  playing={playing}
+                  onGo={(p) => {
+                    setPlaying(false)
+                    go(p)
+                  }}
+                  onPlay={() => {
+                    if (!playing && ply >= moves.length - 1) go(-1)
+                    setPlaying((x) => !x)
+                  }}
+                />
                 {explore ? (
                   <div className="az-explore">
                     <div>
                       <strong>Exploring:</strong> {formatLine(baseFen, explore.san)}
-                    </div>
-                    <div className="muted">
-                      {exploreAnalysis
-                        ? exploreAnalysis.lines.map((l, i) => (
-                            <div key={i}>
-                              <span className="az-score">{formatScore(l.score)}</span> {formatLine(fen, uciLineToSan(fen, l.pv), 5)}
-                            </div>
-                          ))
-                        : 'Analysing'}
                     </div>
                     <button className="btn" onClick={() => setExplore(null)}>
                       Back to game
                     </button>
                   </div>
                 ) : null}
-                <EvalGraph
-                  moves={moves}
-                  selected={ply}
-                  onSelect={(p) => {
-                    setExplore(null)
-                    setPly(p)
-                  }}
-                />
+                <EvalGraph moves={moves} selected={ply} onSelect={go} />
               </section>
 
               <section className="az-sidecol">
@@ -328,33 +460,79 @@ export function AnalyzerApp() {
                         if (!w && !b) return null
                         return (
                           <tr key={gr}>
-                            <td className="num">{w}</td>
+                            <td className="num">
+                              {w ? (
+                                <button className="count-btn" onClick={() => jumpTo('w', gr)} data-tip={`Go to White's ${GRADE_LABEL[gr].toLowerCase()} moves`}>
+                                  {w}
+                                </button>
+                              ) : (
+                                <span className="count-zero">0</span>
+                              )}
+                            </td>
                             <td>
                               <GradeBadge grade={gr} size={14} /> {GRADE_LABEL[gr]}
                             </td>
-                            <td className="num">{b}</td>
+                            <td className="num">
+                              {b ? (
+                                <button className="count-btn" onClick={() => jumpTo('b', gr)} data-tip={`Go to Black's ${GRADE_LABEL[gr].toLowerCase()} moves`}>
+                                  {b}
+                                </button>
+                              ) : (
+                                <span className="count-zero">0</span>
+                              )}
+                            </td>
                           </tr>
                         )
                       })}
                     </tbody>
                   </table>
                 </div>
-                <MoveList
-                  moves={moves}
-                  selected={explore ? -2 : ply}
-                  onSelect={(p) => {
-                    setExplore(null)
-                    setPly(p)
-                  }}
-                />
-                {current && !explore ? (
+                {retry ? (
+                  <RetryCard
+                    retry={retry}
+                    bestSan={moves[retry.ply].bestSan}
+                    playedSan={moves[retry.ply].san}
+                    onShow={showBest}
+                    onAgain={() => setRetry({ ...retry, fen: moves[retry.ply].fenBefore, lastMove: null, verdict: null, san: null })}
+                    onDone={() => setRetry(null)}
+                  />
+                ) : current && !explore ? (
                   <div className="az-explain">
                     <MoveExplain move={current} orientation={orientation} idPrefix="az" player={game.source === 'pgn-import' ? null : game.playerColor} />
+                    {isBad(current.grade) && current.bestUci ? (
+                      <button className="btn az-retry-btn" onClick={startRetry}>
+                        Retry this move
+                      </button>
+                    ) : null}
                     <AskBox gameId={game.id} move={current} />
                   </div>
                 ) : null}
+                <div className="az-lines-card">
+                  <div className="az-lines-head">
+                    <span>Engine</span>
+                    <button
+                      role="switch"
+                      aria-checked={showLines}
+                      aria-label="Show engine lines"
+                      className={`st-switch small ${showLines ? 'on' : ''}`}
+                      onClick={() => setShowLines((x) => !x)}
+                    >
+                      <span />
+                    </button>
+                  </div>
+                  {showLines && !retry ? (
+                    <EngineLines
+                      fen={fen}
+                      onPick={(line) =>
+                        setExplore((x) => ({ fen: line.fen, san: [...(x?.san ?? []), ...line.san], lastMove: line.lastMove }))
+                      }
+                    />
+                  ) : null}
+                </div>
+                <MoveList moves={moves} selected={explore || retry ? -2 : ply} onSelect={go} />
               </section>
             </div>
+            )}
           </>
         )}
       </main>
@@ -368,6 +546,61 @@ export function AnalyzerApp() {
           }}
         />
       ) : null}
+    </div>
+  )
+}
+
+function RetryCard({
+  retry,
+  bestSan,
+  playedSan,
+  onShow,
+  onAgain,
+  onDone
+}: {
+  retry: { verdict: RetryVerdict | 'checking' | 'same' | 'shown' | null; san: string | null }
+  bestSan: string | null
+  playedSan: string
+  onShow: () => void
+  onAgain: () => void
+  onDone: () => void
+}) {
+  const v = retry.verdict
+  const text =
+    v === null
+      ? `Find a better move than ${playedSan}.`
+      : v === 'checking'
+        ? `Checking ${retry.san}`
+        : v === 'same'
+          ? `${playedSan} is the move from the game. Try another.`
+          : v === 'worse'
+            ? `${retry.san} isn't it. Try again.`
+            : v === 'good'
+              ? `${retry.san} works. The best was ${bestSan}.`
+              : v === 'best'
+                ? `${retry.san} is the best move.`
+                : `The best move was ${bestSan}.`
+  const solved = v === 'best' || v === 'good' || v === 'shown'
+  return (
+    <div className={`az-retry ${v === 'best' || v === 'good' ? 'right' : v === 'worse' || v === 'same' ? 'wrong' : ''}`}>
+      <div className="az-retry-text">
+        {v === 'checking' ? <PawnSpinner size={18} /> : null}
+        <span>{text}</span>
+      </div>
+      <div className="az-retry-actions">
+        {solved ? (
+          <button className="btn" onClick={onAgain}>
+            Try again
+          </button>
+        ) : (
+          <button className="btn" onClick={onShow} disabled={!bestSan}>
+            Show move
+          </button>
+        )}
+        <button className="btn" onClick={onDone}>
+          Done
+        </button>
+      </div>
     </div>
   )
 }
