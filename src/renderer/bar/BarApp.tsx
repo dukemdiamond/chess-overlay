@@ -173,7 +173,14 @@ export function BarApp() {
           tipTimer.current = window.setTimeout(() => setTipRoom(false), 250)
         }}
       >
-        <img className="bar-logo" src={logo} alt="" draggable={false} />
+        <button
+          className="bar-logo"
+          onClick={() => void window.api.invoke('window:openAnalyzer')}
+          data-tip={hint('Open Analyzer', 'openAnalyzer')}
+          aria-label="Open Analyzer"
+        >
+          <img src={logo} alt="" draggable={false} />
+        </button>
         <button className={`bar-status ${clickable ? 'link' : ''}`} onClick={onStatus} disabled={!clickable}>
           <span className={`dot dot-${watch}`} />
           <span>{notice || STATUS[watch]}</span>

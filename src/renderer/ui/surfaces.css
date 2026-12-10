@@ -81,9 +81,28 @@
 }
 
 .bar-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 -4px;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.bar-logo:hover {
+  background: var(--control-hover);
+}
+
+.bar-logo img {
   width: 20px;
   height: 20px;
-  flex: none;
   -webkit-user-drag: none;
 }
 
