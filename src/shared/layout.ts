@@ -21,7 +21,7 @@ export function miniBoardOf(panelWidth: number): number {
 export const PANEL_GAP = 12
 export const PANEL_MIN_HEIGHT = 520
 /** The ask bar: an input row over a controls row. */
-export const BAR_SIZE = { width: 660, height: 96 }
+export const BAR_SIZE = { width: 740, height: 96 }
 /** Extra height while the history list is open. */
 export const BAR_HISTORY_HEIGHT = 340
 export const BAR_TOP_OFFSET = 54

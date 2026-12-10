@@ -78,6 +78,121 @@
   align-items: center;
   gap: 8px;
   padding: 0 8px 0 12px;
+  min-width: 0;
+}
+
+/* only the status text gives way when the row is tight; buttons keep their size */
+.bar-row > * {
+  flex-shrink: 0;
+}
+
+.bar-row > .bar-status {
+  flex-shrink: 1;
+  min-width: 34px;
+}
+
+.bar-row > .bar-spacer {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.bar-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.bar-tactic.on {
+  background: var(--control);
+}
+
+/* ---- tactic trainer under the bar ---- */
+.tactic-title {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.tactic-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+  padding: 2px 14px 14px;
+}
+
+.tactic-board {
+  width: 260px;
+  flex: none;
+}
+
+.tactic-board .mini-line {
+  width: 100%;
+}
+
+.tactic-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  white-space: normal;
+  overflow-y: auto;
+}
+
+.tactic-text p {
+  margin: 0;
+}
+
+.tactic-clue {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tactic-wait,
+.tactic-note {
+  color: var(--text-2);
+}
+
+.tactic-note {
+  font-size: 12px;
+}
+
+.tactic-hint {
+  color: var(--text);
+}
+
+.tactic-answer b {
+  font-size: 15px;
+}
+
+.tactic-line {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.tactic-steps {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tactic-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--control);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tactic-btn.primary {
+  background: #2c66aa;
+  color: #fff;
+}
+
+.tactic-btn:hover {
+  filter: brightness(1.15);
 }
 
 .bar-logo {
@@ -108,6 +223,7 @@
 
 .bar-status {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   height: 28px;

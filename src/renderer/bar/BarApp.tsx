@@ -10,6 +10,7 @@ import { BAR_HISTORY_HEIGHT, BAR_SIZE } from '@shared/layout'
 
 const TIP_ROOM = 34
 import { History } from './History'
+import { Tactic } from './Tactic'
 
 const STATUS: Record<WatchState, string> = {
   'needs-permission': 'Allow screen access',
@@ -92,7 +93,10 @@ export function BarApp() {
   const paused = watch === 'paused'
   const [notice, setNotice] = useState('')
   const [question, setQuestion] = useState('')
-  const [historyOpen, setHistoryOpen] = useState(false)
+  // one dropdown at a time under the bar: history or the tactic trainer
+  const [drop, setDrop] = useState<'history' | 'tactic' | null>(null)
+  const historyOpen = drop !== null
+  const toggleDrop = (d: 'history' | 'tactic') => setDrop((o) => (o === d ? null : d))
   // hover labels hang below the bar, so the window grows a little while the pointer is on the controls
   const [tipRoom, setTipRoom] = useState(false)
   const tipTimer = useRef<number | undefined>(undefined)
@@ -110,7 +114,7 @@ export function BarApp() {
       clearTimeout(timer)
     }
   }, [])
-  useEffect(() => window.api.on('bar:history', () => setHistoryOpen((o) => !o)), [])
+  useEffect(() => window.api.on('bar:history', () => toggleDrop('history')), [])
   const cardHeight = BAR_SIZE.height + (historyOpen ? BAR_HISTORY_HEIGHT : 0)
   useEffect(() => void window.api.invoke('window:setBarHeight', cardHeight + (tipRoom && !historyOpen ? TIP_ROOM : 0)), [cardHeight, tipRoom, historyOpen])
 
@@ -183,7 +187,7 @@ export function BarApp() {
         </button>
         <button className={`bar-status ${clickable ? 'link' : ''}`} onClick={onStatus} disabled={!clickable}>
           <span className={`dot dot-${watch}`} />
-          <span>{notice || STATUS[watch]}</span>
+          <span className="bar-status-text">{notice || STATUS[watch]}</span>
         </button>
         {last ? (
           <span className="bar-move" key={last.ply}>
@@ -206,6 +210,13 @@ export function BarApp() {
         <button className="bar-chip" onClick={() => void window.api.invoke('ask:why')} data-tip={hint('Ask why', 'askWhy')}>
           <span>Why</span>
           {settings ? <Keys keys={keysFor(settings, 'askWhy')} /> : null}
+        </button>
+        <button
+          className={`bar-chip bar-tactic ${drop === 'tactic' ? 'on' : ''}`}
+          onClick={() => toggleDrop('tactic')}
+          data-tip="Is there a tactic here? Hints first, then the answer"
+        >
+          <span>Tactic</span>
         </button>
         <span className="bar-icons">
           <button
@@ -245,8 +256,8 @@ export function BarApp() {
           </button>
         </span>
         <button
-          className={`bar-history-btn ${historyOpen ? 'on' : ''}`}
-          onClick={() => setHistoryOpen((o) => !o)}
+          className={`bar-history-btn ${drop === 'history' ? 'on' : ''}`}
+          onClick={() => toggleDrop('history')}
           data-tip={hint('History', 'toggleHistory')}
         >
           <span>History</span>
@@ -254,7 +265,8 @@ export function BarApp() {
         </button>
       </div>
 
-      {historyOpen && live ? <History live={live} /> : null}
+      {drop === 'history' && live ? <History live={live} /> : null}
+      {drop === 'tactic' && live ? <Tactic fen={live.fen} orientation={live.playerColor} /> : null}
     </div>
   )
 }

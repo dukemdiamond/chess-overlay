@@ -1,4 +1,5 @@
 import { GAME } from './game.js'
+import { startSand } from './sand.js'
 
 const $ = (s, el = document) => el.querySelector(s)
 const $$ = (s, el = document) => [...el.querySelectorAll(s)]
@@ -593,3 +594,7 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
     io.observe(el)
   }
 }
+
+// the sand under the page moves with the pointer
+const sandHost = document.querySelector('.sand')
+if (sandHost) startSand(sandHost)

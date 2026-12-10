@@ -228,15 +228,14 @@ export class WindowManager {
       this.analyzer?.show()
       this.analyzer?.webContents.send('analyzer:open', payload)
     })
-    // The overlay steps aside while you work in the Analyzer, and comes back when you leave it.
-    this.analyzer.on('focus', () => {
-      this.analyzerFocused = true
+    // The bar, panel and eval bar step aside while the Analyzer is open, and come
+    // back when it closes or is minimized.
+    const update = () => {
+      const a = this.analyzer
+      this.analyzerFocused = Boolean(a && !a.isDestroyed() && a.isVisible() && !a.isMinimized())
       this.place()
-    })
-    this.analyzer.on('blur', () => {
-      this.analyzerFocused = false
-      this.place()
-    })
+    }
+    for (const e of ['show', 'hide', 'minimize', 'restore', 'focus'] as const) this.analyzer.on(e as 'show', update)
     this.analyzer.on('closed', () => {
       this.analyzer = null
       this.analyzerFocused = false
@@ -257,6 +256,11 @@ export class WindowManager {
     const h = Math.round(Math.min(Math.max(Number(height) || 0, BAR_SIZE.height), BAR_SIZE.height + BAR_HISTORY_HEIGHT + 40))
     const [x, y] = this.bar.getPosition()
     this.bar.setBounds({ x, y, width: BAR_SIZE.width, height: h })
+  }
+
+  /** Closes the Analyzer; the bar and panel come back. */
+  closeAnalyzer(): void {
+    if (this.analyzer && !this.analyzer.isDestroyed()) this.analyzer.close()
   }
 
   /** Brings everything back if the overlay was hidden. */
@@ -328,8 +332,10 @@ export class WindowManager {
     if (this.analyzerFocused) {
       this.overlay.hide()
       this.panel.hide()
+      this.bar.hide()
       return
     }
+    if (!this.bar.isVisible()) this.bar.showInactive()
     const s: Settings = this.settings.get()
     let auto: { x: number; y: number } | null = null
     let display = screen.getDisplayNearestPoint(this.bar.getBounds())

@@ -152,6 +152,31 @@ select {
   border-bottom: 1px solid var(--line);
 }
 
+.az-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-b);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.az-back svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+
+.az-back:hover {
+  filter: brightness(1.1);
+}
+
 .az-nav-item {
   display: flex;
   align-items: center;

@@ -1,4 +1,5 @@
 import type { ChessComHistory, ChessComOverview } from './chesscom'
+import type { TacticResult } from './tactic'
 import type {
   ReviewProgress,
   Analysis,
@@ -78,6 +79,8 @@ export interface InvokeMap {
   'engine:status': { args: []; result: { available: boolean; name: string; path: string | null } }
   /** Same as the Ask shortcut: open the panel and ask "Why?" about the selected move. */
   'ask:why': { args: []; result: void }
+  /** Looks for a tactic in the current live position. */
+  'tactic:find': { args: []; result: TacticResult | null }
   /** Opens the panel and asks this question about the selected move. */
   'ask:question': { args: [string]; result: void }
   'ask:send': { args: [AskRequest]; result: void }
@@ -85,6 +88,7 @@ export interface InvokeMap {
   'ask:clear': { args: [AskKey]; result: void }
   'window:openAnalyzer': { args: [{ gameId?: number; view?: 'settings' | 'chesscom' }?]; result: void }
   'window:toggleVisibility': { args: []; result: void }
+  'window:closeAnalyzer': { args: []; result: void }
   'window:setPanelExpanded': { args: [boolean]; result: void }
   'window:resetPanel': { args: []; result: void }
   'window:resizePanel': { args: [{ width: number; edge: 'left' | 'right'; done: boolean }]; result: void }
@@ -165,6 +169,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'games:exportPgn',
   'engine:analyse',
   'engine:status',
+  'tactic:find',
   'ask:why',
   'ask:question',
   'ask:send',
@@ -172,6 +177,7 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'ask:clear',
   'window:openAnalyzer',
   'window:toggleVisibility',
+  'window:closeAnalyzer',
   'window:setPanelExpanded',
   'window:resetPanel',
   'window:resizePanel',
