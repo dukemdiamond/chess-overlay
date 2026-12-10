@@ -1,0 +1,24 @@
+appId: io.github.dukemdiamond.chessoverlay
+productName: Chess Overlay
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+extraResources:
+  # Stockfish binaries from `npm run fetch:stockfish`, found at runtime under resources/stockfish/<platform>-<arch>
+  - from: resources/stockfish
+    to: stockfish
+    filter:
+      - "**/*"
+      - "!README.md"
+mac:
+  category: public.app-category.board-games
+  target:
+    - dmg
+    - zip
+win:
+  target: nsis
+linux:
+  target: AppImage
+publish: null
