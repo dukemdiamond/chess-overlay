@@ -164,7 +164,8 @@ export class CaptureLoop {
 
     if (!this.lock || now - this.lastCheck > 1500) {
       this.lastCheck = now
-      const found = this.detect(fw, fh)
+      // keep a board we already follow; only search the whole screen when it's gone
+      const found = (this.lock && this.refine(this.lock, fw, fh)) || this.detect(fw, fh)
       if (found) {
         this.misses = 0
         const l = this.lock
@@ -240,17 +241,23 @@ export class CaptureLoop {
     for (const m of this.masks) small.ctx.fillRect(m.x * sx, m.y * sy, m.width * sx, m.height * sy)
     const rough = findBoard(grab(small.ctx, w, h), Math.round(Math.min(w, h) * 0.2))
     if (!rough) return null
+    const scaled = { ...rough, x: rough.x * f, y: rough.y * f, size: rough.size * f }
+    return this.refine(scaled, fw, fh) ?? scaled
+  }
 
-    const margin = rough.size * f * 0.06
-    const rx = Math.max(0, rough.x * f - margin)
-    const ry = Math.max(0, rough.y * f - margin)
-    const rs = Math.min(rough.size * f + margin * 2, fw - rx, fh - ry)
+  /** Looks for the board at full resolution in a region around `near` (frame pixels). */
+  private refine(near: BoardRect, fw: number, fh: number): BoardRect | null {
+    const margin = near.size * 0.06
+    const rx = Math.max(0, near.x - margin)
+    const ry = Math.max(0, near.y - margin)
+    const rs = Math.min(near.size + margin * 2, fw - rx, fh - ry)
+    if (rs < 32) return null
     const k = Math.max(1, rs / 1400)
     const side = Math.round(rs / k)
     const fine = canvas(side, side)
     fine.ctx.drawImage(this.video, rx, ry, rs, rs, 0, 0, side, side)
     const exact = findBoard(grab(fine.ctx, side, side), Math.round(side * 0.7))
-    if (exact) return { ...exact, x: rx + exact.x * k, y: ry + exact.y * k, size: exact.size * k }
-    return { ...rough, x: rough.x * f, y: rough.y * f, size: rough.size * f }
+    if (!exact) return null
+    return { ...exact, x: rx + exact.x * k, y: ry + exact.y * k, size: exact.size * k }
   }
 }
