@@ -390,15 +390,25 @@
       </div>
     </footer>
 
-    <!-- the end of the page: pieces rise onto a board that runs to the horizon (js/endgame.js) -->
+    <!-- the end of the page: the word Rooky rises, and so does he (js/endgame.js) -->
     <div class="gg">
-      <div class="gg-glow"></div>
+      <div class="gg-sun"></div>
       <div class="gg-top">
         <p>© 2026 Rooky<br />Free and open source, MIT license.</p>
         <svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
       </div>
-      <p class="gg-line">Don't be a rookie,<br /><em>try Rooky :)</em></p>
-      <svg class="gg-board" viewBox="0 0 1440 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"></svg>
+      <p class="gg-line">Don't be a rookie, <em>try Rooky :)</em></p>
+      <div class="gg-word" aria-hidden="true">
+        <div class="gg-letters"><span>R</span><span>o</span><span>o</span><span>k</span><span>y</span><span class="gg-base"></span></div>
+        <div class="gg-perch">
+          <div class="gg-hole">
+            <div class="gg-rooky" data-face="idle">
+              <svg class="mascot" viewBox="0 0 103 144"><use href="#rook-body" /><use class="face" href="#face-idle" /></svg>
+            </div>
+          </div>
+          <div class="gg-bits"></div>
+        </div>
+      </div>
     </div>
     <div class="gg-space" aria-hidden="true"></div>
 

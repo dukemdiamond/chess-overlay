@@ -790,7 +790,7 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
   }
 }
 
-// the end of the page: pieces rise onto a board, and Rooky stands up front
+// the end of the page: the word Rooky rises, and Rooky pops up out of it
 const scene = $('.gg')
 if (scene) {
   const rooky = startEndgame({ footer: $('.end'), scene, spacer: $('.gg-space'), reduceMotion, mascot })
