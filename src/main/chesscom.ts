@@ -261,7 +261,10 @@ export class PlayerLookup {
       playerColor: match.color,
       // already imported from the site: this recording is a second copy, so it hides behind that one
       ...(twin ? { duplicateOf: this.repo.canonicalId(taken) } : { externalId: match.id }),
-      ...(g.result === '*' ? { result: resultOf(match) } : {})
+      ...(g.result === '*' ? { result: resultOf(match) } : {}),
+      timeClass: match.timeClass,
+      timeControl: /\[TimeControl "([^"?]+)"\]/.exec(match.pgn)?.[1] ?? undefined,
+      termination: match.how || undefined
     })
     const updated = this.repo.getGame(gameId)
     if (updated) this.repo.updateGame(gameId, { pgn: buildPgn(updated, false) })

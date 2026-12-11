@@ -1452,14 +1452,89 @@ select {
   flex: 1;
   overflow-y: auto;
   padding: 0 28px 40px;
+  /* a size container, so the compact view can drop its opening column when narrow */
+  container-type: inline-size;
+}
+
+.lib-views {
+  display: flex;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--card-edge);
+}
+
+.lib-views button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.lib-views button:hover {
+  color: var(--text);
+}
+
+.lib-views button.active {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.lib-views svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.lib-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .lib-cols,
 .lib-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px 118px 118px 76px 70px;
-  gap: 16px;
+  gap: 14px;
   align-items: center;
+}
+
+/* time control, players, opening, result, accuracy, game rating, moves, source */
+.lib.compact .lib-cols,
+.lib.compact .lib-row {
+  grid-template-columns: 48px minmax(0, 1.25fr) minmax(0, 1fr) 58px 60px 76px 48px 72px;
+}
+
+@container (max-width: 700px) {
+  .lib.compact .lib-cols,
+  .lib.compact .lib-row {
+    grid-template-columns: 48px minmax(0, 1fr) 58px 60px 76px 48px 72px;
+  }
+
+  .lib.compact .lib-opening {
+    display: none;
+  }
+}
+
+/* board, time control, players, result, accuracy, game rating, source; the footer runs under all but the board */
+.lib.full .lib-cols,
+.lib.full .lib-row {
+  grid-template-columns: 120px 48px minmax(0, 1fr) 58px 60px 76px 72px;
+}
+
+.lib.full .lib-row {
+  grid-template-rows: 1fr auto;
+  row-gap: 0;
 }
 
 .lib-cols {
@@ -1486,9 +1561,13 @@ select {
 
 .lib-row {
   width: 100%;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-radius: 12px;
   text-align: left;
+}
+
+.lib.full .lib-row {
+  padding: 12px 14px;
 }
 
 .lib-row:hover {
@@ -1499,26 +1578,77 @@ select {
   background: var(--cursor);
 }
 
-.lib-game {
+.lib-thumb {
+  grid-row: 1 / span 2;
+  display: block;
+  width: 120px;
+  height: 120px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.lib-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lib-tc {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 3px;
   min-width: 0;
+  color: var(--text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lib-tc-icon {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+.lib-tc-icon.bullet {
+  color: #c9a24a;
+}
+
+.lib-tc-icon.blitz {
+  color: #e3b341;
+}
+
+.lib-tc-icon.rapid {
+  color: #3f9b4f;
+}
+
+.lib-tc-icon.classical {
+  color: var(--chart-line);
+}
+
+.lib-tc-icon.daily {
+  color: #e8913a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .lib-tc-icon.rapid {
+    color: #6cc07a;
+  }
 }
 
 .lib-players {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .lib-name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 7px;
   min-width: 0;
@@ -1527,29 +1657,75 @@ select {
 .lib-name .dot {
   width: 9px;
   height: 9px;
+  border-radius: 2.5px;
+}
+
+.lib-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lib-elo {
-  margin-left: 1px;
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.lib-vs {
+  flex: none;
   color: var(--text-2);
   font-size: 12.5px;
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .lib-opening {
-  padding-left: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-2);
   font-size: 12.5px;
+}
+
+.lib-res {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.lib-scores {
+  align-items: center;
+  min-width: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.lib-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lib-mark.win {
+  background: #3f9b4f;
+}
+
+.lib-mark.loss {
+  background: #ca3431;
+}
+
+.lib-mark.draw {
+  background: rgba(127, 127, 127, 0.55);
+}
+
+.lib-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  line-height: 1.25;
 }
 
 .lib-pill {
@@ -1596,16 +1772,14 @@ select {
   font-weight: 500;
 }
 
+.lib-moves {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
 .lib-dim {
   color: var(--text-2);
   font-weight: 400;
-}
-
-.lib-sep {
-  margin: 0 5px;
-  color: var(--text-2);
-  font-weight: 400;
-  opacity: 0.6;
 }
 
 .lib-wide {
@@ -1645,15 +1819,52 @@ select {
   transition: width 300ms ease;
 }
 
-.lib-source,
-.lib-time {
+.lib-when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
   color: var(--text-2);
   font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .lib-time {
-  text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.lib-foot {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.lib-foot-opening {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lib-foot-opening span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lib-foot-opening svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  opacity: 0.8;
 }
 
 .lib-none {

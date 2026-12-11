@@ -127,7 +127,18 @@ export interface GameSummary {
   analysisDepth: number
   hasGaps: boolean
   externalId: string | null
+  /** Moves stored so far, half-moves; grows while a review runs. */
   moveCount: number
+  /** Half-moves in the whole game, known for imports before their review. */
+  plies: number
+  /** PGN TimeControl value ("300", "180+2", "1/86400", "-"), when the source gave one. */
+  timeControl: string | null
+  /** The site's time class ("blitz", "rapid", "correspondence"), when the game came from or was matched to a site. */
+  timeClass: string | null
+  /** How the game ended, lowercase words: "resignation", "checkmate", "time". Null when unknown. */
+  termination: string | null
+  /** The last position: after the final move, or the start when there are no moves. */
+  finalFen: string
   counts: Record<'w' | 'b', Partial<Record<Grade, number>>>
 }
 

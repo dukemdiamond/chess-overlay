@@ -18,8 +18,8 @@ export interface BoardProps {
   showNotation?: boolean
 }
 
-const LIGHT = '#ebecd0'
-const DARK = '#779556'
+export const LIGHT = '#ebecd0'
+export const DARK = '#779556'
 const HIGHLIGHT = 'rgba(255, 255, 51, 0.45)'
 const HINT: CSSProperties = {
   background: 'rgba(64, 156, 255, 0.38)',

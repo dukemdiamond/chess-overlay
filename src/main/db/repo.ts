@@ -28,8 +28,18 @@ interface GameRow {
   players_checked_at: number | null
   move_key: string | null
   duplicate_of: number | null
+  time_control: string | null
+  time_class: string | null
+  termination: string | null
+  final_fen: string | null
   move_count?: number
+  /** Last position: final_fen, else the last stored move's, else the start. */
+  end_fen?: string
 }
+
+/** Computed columns every game summary reads, next to `g.*`. */
+const SUMMARY_COLUMNS = `(SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count,
+  COALESCE(g.final_fen, (SELECT fen_after FROM moves m WHERE m.game_id = g.id ORDER BY m.ply DESC LIMIT 1), g.initial_fen) AS end_fen`
 
 interface MoveRow {
   ply: number
@@ -66,6 +76,14 @@ export interface NewGame {
   url?: string | null
   /** The game's UCI moves joined by spaces. */
   moveKey?: string | null
+  /** PGN TimeControl value: "300", "180+2", "1/86400". */
+  timeControl?: string | null
+  /** The site's time class: "blitz", "rapid", "correspondence". */
+  timeClass?: string | null
+  /** How the game ended, in words: "resignation", "checkmate". */
+  termination?: string | null
+  /** Position after the last move, for games imported with all their moves. */
+  finalFen?: string | null
 }
 
 export interface GameUpdate {
@@ -90,6 +108,9 @@ export interface GameUpdate {
   moveKey?: string | null
   /** Set on a second copy of a game: the copy is hidden and deleted with the game it points to. */
   duplicateOf?: number | null
+  timeControl?: string | null
+  timeClass?: string | null
+  termination?: string | null
 }
 
 /**
@@ -185,8 +206,9 @@ export class Repo {
   createGame(g: NewGame): number {
     const r = this.db
       .prepare(
-        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id, white_elo, black_elo, url, move_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (user_id, started_at, source, player_color, initial_fen, white, black, external_id, white_elo, black_elo, url, move_key,
+           time_control, time_class, termination, final_fen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         this.userId,
@@ -200,7 +222,11 @@ export class Repo {
         g.whiteElo ?? null,
         g.blackElo ?? null,
         g.url ?? null,
-        g.moveKey ?? null
+        g.moveKey ?? null,
+        g.timeControl ?? null,
+        g.timeClass ?? null,
+        g.termination ?? null,
+        g.finalFen ?? null
       )
     return Number(r.lastInsertRowid)
   }
@@ -308,7 +334,10 @@ export class Repo {
       playersCheckedAt: 'players_checked_at',
       externalId: 'external_id',
       moveKey: 'move_key',
-      duplicateOf: 'duplicate_of'
+      duplicateOf: 'duplicate_of',
+      timeControl: 'time_control',
+      timeClass: 'time_class',
+      termination: 'termination'
     }
     const sets: string[] = []
     const vals: (string | number | null)[] = []
@@ -426,6 +455,11 @@ export class Repo {
       hasGaps: Boolean(r.has_gaps),
       externalId: r.external_id ?? null,
       moveCount: r.move_count ?? 0,
+      plies: Math.max(r.move_count ?? 0, r.move_key ? r.move_key.split(' ').length : 0),
+      timeControl: r.time_control ?? null,
+      timeClass: r.time_class ?? null,
+      termination: r.termination ?? null,
+      finalFen: r.end_fen ?? r.final_fen ?? r.initial_fen,
       counts: counts ?? { w: {}, b: {} }
     }
   }
@@ -433,7 +467,7 @@ export class Repo {
   listGames(): GameSummary[] {
     const rows = this.db
       .prepare(
-        `SELECT g.*, (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count
+        `SELECT g.*, ${SUMMARY_COLUMNS}
          FROM games g WHERE g.user_id = ? AND g.duplicate_of IS NULL ORDER BY g.started_at DESC`
       )
       .all(this.userId) as unknown as GameRow[]
@@ -444,7 +478,7 @@ export class Repo {
   getGame(id: number): GameDetail | null {
     const r = this.db
       .prepare(
-        `SELECT g.*, (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count FROM games g WHERE g.id = ?`
+        `SELECT g.*, ${SUMMARY_COLUMNS} FROM games g WHERE g.id = ?`
       )
       .get(id) as unknown as GameRow | undefined
     if (!r) return null

@@ -3,6 +3,7 @@ import { parsePgn, buildPgn } from '../shared/pgn'
 import { accuracies, reviewGame } from '../shared/review'
 import { openingOfGame } from '../shared/openings'
 import { moveKey, type Repo } from './db/repo'
+import { terminationFromHeader, terminationFromPosition } from '../shared/gameInfo'
 import type { EngineManager } from './engine/manager'
 import type { GameResult, GameSummary, ReviewProgress } from '../shared/types'
 
@@ -65,7 +66,16 @@ export class GameService {
    */
   importPgn(
     text: string,
-    opts: { source?: Exclude<GameSummary['source'], 'screen'>; player?: string; externalId?: string; startedAt?: number } = {}
+    opts: {
+      source?: Exclude<GameSummary['source'], 'screen'>
+      player?: string
+      externalId?: string
+      startedAt?: number
+      /** The site's time class, when the game comes from a linked account. */
+      timeClass?: string
+      /** How the game ended, in the site's words ("resignation"), when it says. */
+      how?: string
+    } = {}
   ): number[] {
     if (opts.externalId) {
       const existing = this.repo.gamesByExternalId([opts.externalId]).get(opts.externalId)
@@ -79,7 +89,9 @@ export class GameService {
       const started = opts.startedAt ?? pgnStart(g.headers) + i
       const startedAt = Number.isFinite(started) ? started : Date.now() - i
       const key = moveKey(g.ucis)
-      const externalId = parsed.length === 1 ? (opts.externalId ?? null) : null
+      // the site's id, time class and ending describe one game, not a pasted batch
+      const single = parsed.length === 1
+      const externalId = single ? (opts.externalId ?? null) : null
       const same = this.repo.findSameGame(g.initialFen, key, startedAt)
       const sameGame = same === null ? null : this.repo.getGame(same)
       // two different site ids are two games, however alike
@@ -96,6 +108,7 @@ export class GameService {
       const black = g.headers['Black'] && g.headers['Black'] !== '?' ? g.headers['Black'] : null
       const elo = (v: string | undefined): number | null => (v && /^\d{1,4}$/.test(v) && Number(v) > 0 ? Number(v) : null)
       const link = g.headers['Link'] ?? g.headers['Site']
+      const control = g.headers['TimeControl']
       const id = this.repo.createGame({
         startedAt,
         source: opts.source ?? 'pgn-import',
@@ -108,7 +121,14 @@ export class GameService {
         // only chess.com and Lichess game pages: the Analyzer opens this link with window:openUrl
         url: link && GAME_URL.test(link) ? link : null,
         externalId,
-        moveKey: key
+        moveKey: key,
+        timeControl: control && control !== '?' ? control : null,
+        timeClass: single ? (opts.timeClass ?? null) : null,
+        termination:
+          (single ? opts.how : undefined) ||
+          terminationFromHeader(g.headers['Termination']) ||
+          terminationFromPosition(g.finalFen, g.result),
+        finalFen: g.finalFen
       })
       this.repo.updateGame(id, { result: g.result, endedAt: Date.now() })
       ids.push(id)
@@ -139,7 +159,10 @@ export class GameService {
     if (!g) return
     const acc = accuracies(g.moves)
     const opening = openingOfGame(g.moves.map((m) => m.fenAfter))
+    const last = g.moves[g.moves.length - 1]
     this.repo.updateGame(gameId, {
+      // a live game ends on the board; mate and stalemate show there
+      termination: g.termination ?? (last ? terminationFromPosition(last.fenAfter, g.result) : null),
       accuracyWhite: acc.w,
       accuracyBlack: acc.b,
       openingEco: opening?.eco ?? null,

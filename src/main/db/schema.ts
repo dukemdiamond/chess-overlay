@@ -79,5 +79,12 @@ export const MIGRATIONS: string[] = [
     SELECT group_concat(uci, ' ') FROM (SELECT uci FROM moves m WHERE m.game_id = games.id ORDER BY m.ply)
   );
   CREATE INDEX games_move_key ON games(user_id, move_key) WHERE move_key IS NOT NULL;
+  `,
+  // 5: the clock the game was played at, how it ended, and the last position of an imported game (known before its review)
+  `
+  ALTER TABLE games ADD COLUMN time_control TEXT;
+  ALTER TABLE games ADD COLUMN time_class TEXT;
+  ALTER TABLE games ADD COLUMN termination TEXT;
+  ALTER TABLE games ADD COLUMN final_fen TEXT;
   `
 ]
