@@ -24,8 +24,8 @@ function colorDiff(d: Img['data'], i: number, j: number): number {
 }
 
 /**
- * Long straight colour edges. For vertical lines, each column x is scanned for the
- * longest run of rows where the colour changes between x and x+1, allowing gaps of
+ * Long straight color edges. For vertical lines, each column x is scanned for the
+ * longest run of rows where the color changes between x and x+1, allowing gaps of
  * up to `gap` pixels.
  *
  * A real edge wanders by a pixel along its length (antialiasing, scaling, a
@@ -37,7 +37,7 @@ export function findLines(img: Img, vertical: boolean, minLen: number, gap = GAP
   const outer = vertical ? w - 1 : h - 1
   const inner = vertical ? h : w
   const step = vertical ? 4 : w * 4
-  // edge[a * inner + b]: colour changes between a and a+1 at b
+  // edge[a * inner + b]: color changes between a and a+1 at b
   const edge = new Uint8Array(outer * inner)
   for (let a = 0; a < outer; a++) {
     for (let b = 0; b < inner; b++) {
@@ -74,7 +74,7 @@ export function findLines(img: Img, vertical: boolean, minLen: number, gap = GAP
     hits = bestHits
     if (bestLen >= minLen && hits > 0) raw.push({ pos: a, start: bestStart, end: bestStart + bestLen, hits })
   }
-  // One edge now shows up in two or three neighbouring columns: merge them, placing
+  // One edge now shows up in two or three neighboring columns: merge them, placing
   // the line where the edge pixels themselves are.
   const merged: Line[] = []
   let group: (Line & { hits: number })[] = []
@@ -142,7 +142,7 @@ export function fitGrid(lines: Line[]): Fit | null {
       const sjp = hits.reduce((s, h) => s + h.j * h.pos, 0)
       const step = (n * sjp - sj * sp) / (n * sjj - sj * sj)
       const o = (sp - step * sj) / n
-      // a rough extent; findBoard checks the neighbouring placements as well
+      // a rough extent; findBoard checks the neighboring placements as well
       const ext = peers.filter((l) => hits.some((h) => h.pos === l.pos))
       const start = median(ext.map((l) => l.start))
       const end = median(ext.map((l) => l.end))
@@ -220,7 +220,7 @@ export function findBoard(img: Img, minBoard = 96): BoardRect | null {
   const hNear = near(hLines, h)
   const size = step * 8
   // The extents can be a square out when something covers the board's edge, and
-  // the board's outer border can look like a grid line. So try the neighbouring
+  // the board's outer border can look like a grid line. So try the neighboring
   // placements too and keep the one that looks most like a checkerboard.
   let best: { x: number; y: number; matched: number; score: number } | null = null
   for (const sx of [0, -1, 1]) {
@@ -240,7 +240,7 @@ export function findBoard(img: Img, minBoard = 96): BoardRect | null {
   return { x: best.x, y: best.y, size, confidence: best.matched / 14 }
 }
 
-/** Mean colour of a small patch, or null if it falls outside the image. */
+/** Mean color of a small patch, or null if it falls outside the image. */
 function patch(img: Img, cx: number, cy: number, r: number): [number, number, number] | null {
   const x0 = Math.round(cx - r)
   const y0 = Math.round(cy - r)
@@ -265,7 +265,7 @@ function patch(img: Img, cx: number, cy: number, r: number): [number, number, nu
 
 /**
  * How many of the 64 cells at (x, y) look like squares of a checkerboard: each
- * cell's corner colour is close to its parity's colour, and the two colours differ.
+ * cell's corner color is close to its parity's color, and the two colors differ.
  * Corners are used because pieces rarely reach them.
  */
 export function checkerScore(img: Img, x: number, y: number, step: number): number {

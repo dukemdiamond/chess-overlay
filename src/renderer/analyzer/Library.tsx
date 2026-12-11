@@ -5,7 +5,7 @@ import type { Color, GameSummary, ReviewProgress } from '@shared/types'
 import { RookMark } from './RookMark'
 import { sides } from './players'
 
-const SOURCE: Record<GameSummary['source'], string> = { screen: 'Live', chesscom: 'Chess.com', 'pgn-import': 'PGN' }
+const SOURCE: Record<GameSummary['source'], string> = { screen: 'Live', chesscom: 'Chess.com', lichess: 'Lichess', 'pgn-import': 'PGN' }
 
 function dayKey(ms: number): string {
   const d = new Date(ms)

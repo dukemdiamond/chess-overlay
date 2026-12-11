@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { SettingsView, Tile } from './SettingsView'
-import { ChessComView } from './ChessComView'
+import { ChessComView, LichessView } from './ChessComView'
 import { ImportDialog } from './ImportDialog'
 import { Library, filterGames } from './Library'
 import { GameReview } from './GameReview'
@@ -9,13 +9,13 @@ import { RookMark } from './RookMark'
 import { useSettings } from '../ui/useLive'
 import './analyzer.css'
 
-type View = 'games' | 'chesscom' | 'settings'
+type View = 'games' | 'chesscom' | 'lichess' | 'settings'
 
 const startSession = () => void window.api.invoke('window:closeAnalyzer')
 
 export function AnalyzerApp() {
   const settings = useSettings()
-  const me = settings?.chesscomUsername ?? ''
+  const me = settings?.chesscomUsername || settings?.lichessUsername || ''
   const [games, setGames] = useState<GameSummary[]>([])
   const [view, setView] = useState<View>('games')
   /** The game under review; null shows the library. */
@@ -75,8 +75,6 @@ export function AnalyzerApp() {
 
   const back = useCallback(() => setOpenId(null), [])
 
-  if (view === 'settings') return <SettingsView onClose={() => setView('games')} />
-
   return (
     <div className="az">
       <aside className="az-side drag">
@@ -91,7 +89,6 @@ export function AnalyzerApp() {
             </svg>
             Start a session
           </button>
-          <p className="az-start-hint">Closes this window and brings back the bar.</p>
         </div>
         <nav className="az-nav no-drag">
           <button
@@ -109,7 +106,11 @@ export function AnalyzerApp() {
             <Tile icon="pawn" tint="#81b64c" size={24} />
             <span>Chess.com</span>
           </button>
-          <button className="az-nav-item" onClick={() => setView('settings')}>
+          <button className={`az-nav-item ${view === 'lichess' ? 'active' : ''}`} onClick={() => setView('lichess')}>
+            <Tile icon="knight" tint="#4a4a4a" size={24} />
+            <span>Lichess</span>
+          </button>
+          <button className={`az-nav-item ${view === 'settings' ? 'active' : ''}`} onClick={() => setView('settings')}>
             <Tile icon="gear" tint="#8e8e93" size={24} />
             <span>Settings</span>
           </button>
@@ -117,8 +118,12 @@ export function AnalyzerApp() {
       </aside>
 
       <main className="az-main">
-        {view === 'chesscom' ? (
+        {view === 'settings' ? (
+          <SettingsView />
+        ) : view === 'chesscom' ? (
           <ChessComView onOpenGame={openGame} onOpenSettings={() => setView('settings')} />
+        ) : view === 'lichess' ? (
+          <LichessView onOpenGame={openGame} onOpenSettings={() => setView('settings')} />
         ) : openId !== null ? (
           <GameReview
             key={openId}

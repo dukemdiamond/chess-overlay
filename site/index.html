@@ -20,7 +20,7 @@
         <nav class="nav">
           <a class="brand" href="#top" aria-label="Rooky home">
             <svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
-            <span>rooky</span>
+            <span>Rooky</span>
           </a>
           <a href="#how">How it helps</a>
           <a href="#practice">Practice</a>
@@ -62,6 +62,12 @@
           </div>
 
           <figure class="film" aria-label="Rooky following the end of Nakamura vs Carlsen, a 3-minute game from November 2026. It grades each move, marks 34...Kg8 as a blunder, then answers why.">
+            <!-- the mascot peeks over the screen and reacts to the game -->
+            <div class="peek" data-pose="peek" data-face="idle" aria-hidden="true">
+              <i class="g g-blunder peek-bad">??</i>
+              <span class="peek-z">z</span>
+              <svg class="mascot" viewBox="0 0 103 144"><use href="#rook-body" /><use class="face" href="#face-idle" /></svg>
+            </div>
             <div class="mac">
               <div class="menubar" aria-hidden="true">
                 <span class="mbl"><b>Browser</b><span>File</span><span>Edit</span><span>View</span><span>History</span><span>Window</span><span>Help</span></span>
@@ -132,7 +138,7 @@
             </article>
             <article class="value">
               <h3>Game history</h3>
-              <p>Rooky keeps every game it sees and imports your chess.com games by username.</p>
+              <p>Rooky keeps every game it sees and imports your chess.com and lichess games by username.</p>
             </article>
             <article class="value">
               <h3>Learn</h3>
@@ -178,14 +184,14 @@
 
         <!-- after the game -->
         <section class="practice" id="practice">
-          <h2>Then practise what you got wrong. <span class="muted-h">After the game, the Analyzer turns your mistakes into exercises.</span></h2>
+          <h2>Then practice what you got wrong. <span class="muted-h">After the game, the Analyzer turns your mistakes into exercises.</span></h2>
           <div class="practice-grid">
             <article class="p-card reveal">
               <div class="p-art art-retry" aria-hidden="true">
                 <div class="mini-board retry-board"></div>
                 <div class="retry-msg"><span class="retry-text"></span></div>
               </div>
-              <p><b>Retry the position.</b> Rooky puts you back before the mistake. Play another move and it tells you whether it holds up.</p>
+              <p><b>Try the move again.</b> Rooky sets the board back to just before your mistake. Play a new move and it tells you if it's better.</p>
             </article>
             <article class="p-card reveal">
               <div class="p-art art-counts" aria-hidden="true">
@@ -228,7 +234,10 @@
               </div>
               <div class="review-info">
                 <div class="ri-head"><span class="ri-side"></span><span class="ri-san"></span><span class="ri-eval mono"></span></div>
-                <div class="ri-grade"></div>
+                <div class="ri-gradebox">
+                  <div class="ri-grade"></div>
+                  <span class="ri-rook" data-face="happy" aria-hidden="true"><svg class="mascot" viewBox="0 0 103 144"><use href="#rook-body" /><use class="face" href="#face-happy" /></svg></span>
+                </div>
                 <p class="ri-better"></p>
                 <p class="ri-text"></p>
                 <div class="ri-acc">
@@ -264,22 +273,24 @@
                 <p class="cap-line">Better at 1600: <b>Kh2</b></p>
                 <p class="cap-line dim">Engine best: <b>Ne5</b></p>
               </div>
-              <p><b>Suggestions at your level.</b> Pick a rating from 1400 to 2500. Stockfish plays at that level, so it suggests moves you could find.</p>
+              <p><b>Elo cap.</b> Use a built-in mode (All, Learn, White, Black) or make your own. A mode turns the eval bar, badges and panel parts on or off, and picks whose moves get graded. It can also cap suggestions at 1400, 1600, 1800, 2000, 2200 or 2500. Stockfish then suggests the move it would play at that rating instead of its best move. Grades don't change.</p>
             </article>
             <article class="fit-card reveal">
               <div class="fit-art art-cc" aria-hidden="true">
+                <div class="cc-src"><span>chess.com</span><span>lichess</span></div>
                 <div class="cc-row"><span class="cc-dot w"></span><span>Hikaru</span><span class="cc-res">1-0</span><span class="cc-go">Analyze</span></div>
                 <div class="cc-row"><span class="cc-dot b"></span><span>MagnusCarlsen</span><span class="cc-res">0-1</span><span class="cc-go">Analyze</span></div>
                 <div class="cc-row"><span class="cc-dot w"></span><span>Hikaru</span><span class="cc-res">½-½</span><span class="cc-go">Analyze</span></div>
               </div>
-              <p><b>Your chess.com games too.</b> Add your username to see your recent games and ratings. No password.</p>
+              <p><b>Tracks games on your favorite platform.</b> Add your chess.com or lichess username to pull in your recent games and ratings. No password.</p>
             </article>
             <article class="fit-card reveal">
               <div class="fit-art art-dock" aria-hidden="true">
+                <div class="mbar-mini"><span class="mbar-gap"></span><svg class="rook" viewBox="0 0 103 144"><use href="#rook-cut" /></svg><i></i><i></i><span class="mbar-time">9:41</span></div>
                 <div class="dock"><i></i><i></i><i></i><span class="dock-rook"><img src="assets/app-icon.png" alt="" /></span><i></i></div>
                 <div class="inc-row"><span>Incognito</span><i class="sw"></i></div>
               </div>
-              <p><b>Keep your Dock clear.</b> Turn on Incognito to take Rooky out of the Dock and app switcher. It stays in the menu bar.</p>
+              <p><b>Keep your Dock clear.</b> Turn on Incognito to take Rooky out of the Dock and app switcher. To open it, click the rook in the menu bar.</p>
             </article>
           </div>
         </section>
@@ -301,8 +312,8 @@
               <dd>Into a database on your Mac, so you can review them later in the Analyzer. Nothing is uploaded unless you use Ask.</dd>
             </div>
             <div class="qa">
-              <dt>Can it import my chess.com games?</dt>
-              <dd>Yes. Add your username in Settings to see your ratings and recent games, then open any game in the Analyzer. It uses chess.com's public data, so there's no password.</dd>
+              <dt>Can it import my chess.com or lichess games?</dt>
+              <dd>Yes. Add your chess.com or lichess username in Settings to see your ratings and recent games, then open any game in the Analyzer. It uses each site's public data, so there's no password.</dd>
             </div>
             <div class="qa">
               <dt>Can I hide parts of it?</dt>
@@ -326,11 +337,11 @@
             </div>
             <div class="qa">
               <dt>Why is it in my Dock?</dt>
-              <dd>So you can find it, quit it and switch to the Analyzer like any other app. To keep your Dock clear, turn on Incognito in Settings. Rooky then lives in the menu bar.</dd>
+              <dd>So you can find it, quit it and switch to the Analyzer like any other app. To keep your Dock clear, turn on Incognito in Settings. You then open Rooky from the rook in the menu bar.</dd>
             </div>
             <div class="qa">
               <dt>Is it really free?</dt>
-              <dd>Yes. Rooky is open source under the MIT licence, and grading and review run on your Mac.</dd>
+              <dd>Yes. Rooky is open source under the MIT license, and grading and review run on your Mac.</dd>
             </div>
           </dl>
         </section>
@@ -339,7 +350,10 @@
 
     <footer class="end">
       <section class="end-cta">
-        <svg class="end-mascot" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg>
+        <div class="end-rook">
+          <svg class="mascot end-mascot" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook-body" /><use class="face" href="#face-idle" /></svg>
+          <p class="end-say">Don't be a rookie, try Rooky :)</p>
+        </div>
         <h2>Good game.</h2>
         <p>Free and open source.</p>
         <a class="cta-solo" href="https://github.com/dukemdiamond/chess-overlay/releases/latest">
@@ -348,13 +362,13 @@
         </a>
       </section>
       <div class="end-links">
-        <a class="brand" href="#top"><svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg><span>rooky</span></a>
+        <a class="brand" href="#top"><svg class="rook" viewBox="0 0 103 144" aria-hidden="true"><use href="#rook" /></svg><span>Rooky</span></a>
         <span class="end-by">Open source under MIT</span>
         <span class="nav-gap"></span>
         <a href="https://github.com/dukemdiamond/chess-overlay">GitHub</a>
         <a href="https://github.com/dukemdiamond/chess-overlay/releases">Releases</a>
         <a href="https://github.com/dukemdiamond/chess-overlay/issues">Report a bug</a>
-        <a href="https://github.com/dukemdiamond/chess-overlay/blob/main/LICENSE">Licence</a>
+        <a href="https://github.com/dukemdiamond/chess-overlay/blob/main/LICENSE">License</a>
       </div>
       <div class="end-credits">
         <span>Rooky 0.1</span>
@@ -373,13 +387,42 @@
             <path d="M44.3 83.3Q51.6 88.6 59 83.3" fill="none" stroke-width="5" stroke-linecap="round" />
           </g>
         </mask>
-        <!-- the app's bar and menu bar rook: one colour, face cut out -->
+        <!-- the app's bar and menu bar rook: one color, face cut out -->
         <symbol id="rook-cut" viewBox="0 0 103 144">
           <g fill="currentColor" mask="url(#rook-face)">
             <path d="M12.5 0H21.5A5.5 5.5 0 0 1 27 5.5V14.5A4.5 4.5 0 0 0 31.5 19H37A4.5 4.5 0 0 0 41.5 14.5V5.5A5.5 5.5 0 0 1 47 0H56A5.5 5.5 0 0 1 61.5 5.5V14.5A4.5 4.5 0 0 0 66 19H71.5A4.5 4.5 0 0 0 76 14.5V5.5A5.5 5.5 0 0 1 81.5 0H90.5A5.5 5.5 0 0 1 96 5.5V33A5.5 5.5 0 0 1 90.5 38.5H12.5A5.5 5.5 0 0 1 7 33V5.5A5.5 5.5 0 0 1 12.5 0Z" />
             <path d="M22.4 49.5H80.6L89.2 109.5H13.8Z" stroke="currentColor" stroke-width="8" stroke-linejoin="round" />
             <rect x="0" y="120" width="103" height="24" rx="6" />
           </g>
+        </symbol>
+        <!-- the mascot: a body, and faces that swap in on top -->
+        <symbol id="rook-body" viewBox="0 0 103 144">
+          <path fill="currentColor" d="M12.5 0H21.5A5.5 5.5 0 0 1 27 5.5V14.5A4.5 4.5 0 0 0 31.5 19H37A4.5 4.5 0 0 0 41.5 14.5V5.5A5.5 5.5 0 0 1 47 0H56A5.5 5.5 0 0 1 61.5 5.5V14.5A4.5 4.5 0 0 0 66 19H71.5A4.5 4.5 0 0 0 76 14.5V5.5A5.5 5.5 0 0 1 81.5 0H90.5A5.5 5.5 0 0 1 96 5.5V33A5.5 5.5 0 0 1 90.5 38.5H12.5A5.5 5.5 0 0 1 7 33V5.5A5.5 5.5 0 0 1 12.5 0Z" />
+          <path fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round" d="M22.4 49.5H80.6L89.2 109.5H13.8Z" />
+          <rect fill="currentColor" x="0" y="120" width="103" height="24" rx="6" />
+        </symbol>
+        <symbol id="face-idle" viewBox="0 0 103 144">
+          <g class="eyes" fill="var(--rook-face)"><circle cx="34.3" cy="74.9" r="4.2" /><circle cx="68.8" cy="74.9" r="4.2" /></g>
+          <path fill="none" stroke="var(--rook-face)" stroke-width="3" stroke-linecap="round" d="M44.3 83.3Q51.6 88.6 59 83.3" />
+        </symbol>
+        <symbol id="face-happy" viewBox="0 0 103 144">
+          <path fill="none" stroke="var(--rook-face)" stroke-width="3.2" stroke-linecap="round" d="M29.6 77Q34.3 70.6 39 77M64.1 77Q68.8 70.6 73.5 77" />
+          <path fill="var(--rook-face)" d="M43.6 82.6Q51.6 84.6 59.6 82.6Q58.4 91.6 51.6 91.6Q44.8 91.6 43.6 82.6Z" />
+        </symbol>
+        <symbol id="face-wink" viewBox="0 0 103 144">
+          <circle fill="var(--rook-face)" cx="34.3" cy="74.9" r="4.2" />
+          <path fill="none" stroke="var(--rook-face)" stroke-width="3.2" stroke-linecap="round" d="M63.8 76.2Q68.8 71.4 73.8 76.2M43.6 83Q51.6 90 59.6 83" />
+        </symbol>
+        <symbol id="face-worry" viewBox="0 0 103 144">
+          <g fill="var(--rook-face)"><circle cx="34.3" cy="76" r="4.2" /><circle cx="68.8" cy="76" r="4.2" /></g>
+          <path fill="none" stroke="var(--rook-face)" stroke-width="2.8" stroke-linecap="round" d="M28.6 68.4L39.2 65.6M64 65.6L74.6 68.4M44.6 87.4Q48.1 84.4 51.6 87Q55.1 89.6 58.6 86.6" />
+        </symbol>
+        <symbol id="face-shock" viewBox="0 0 103 144">
+          <g fill="var(--rook-face)"><circle cx="34.3" cy="74" r="5.6" /><circle cx="68.8" cy="74" r="5.6" /><ellipse cx="51.6" cy="88.8" rx="3.8" ry="4.8" /></g>
+        </symbol>
+        <symbol id="face-sleep" viewBox="0 0 103 144">
+          <path fill="none" stroke="var(--rook-face)" stroke-width="3" stroke-linecap="round" d="M29.6 75.6Q34.3 79.8 39 75.6M64.1 75.6Q68.8 79.8 73.5 75.6" />
+          <circle fill="var(--rook-face)" cx="51.6" cy="87" r="2.6" />
         </symbol>
         <symbol id="rook" viewBox="0 0 103 144">
           <path fill="currentColor" d="M12.5 0H21.5A5.5 5.5 0 0 1 27 5.5V14.5A4.5 4.5 0 0 0 31.5 19H37A4.5 4.5 0 0 0 41.5 14.5V5.5A5.5 5.5 0 0 1 47 0H56A5.5 5.5 0 0 1 61.5 5.5V14.5A4.5 4.5 0 0 0 66 19H71.5A4.5 4.5 0 0 0 76 14.5V5.5A5.5 5.5 0 0 1 81.5 0H90.5A5.5 5.5 0 0 1 96 5.5V33A5.5 5.5 0 0 1 90.5 38.5H12.5A5.5 5.5 0 0 1 7 33V5.5A5.5 5.5 0 0 1 12.5 0Z" />

@@ -1,14 +1,44 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSettings } from '../ui/useLive'
 import { RatingChart } from './RatingChart'
-import {
-  TIME_CLASS_LABEL,
-  validUsername,
-  type ChessComGame,
-  type ChessComHistory,
-  type ChessComOverview,
-  type TimeClass
-} from '@shared/chesscom'
+import { TIME_CLASS_LABEL, validUsername as validChessCom, type TimeClass } from '@shared/chesscom'
+import { SPEED_LABEL, validUsername as validLichess, type LichessSpeed } from '@shared/lichess'
+import type { AccountGame, AccountHistory, AccountOverview } from '@shared/account'
+
+/** What differs between the chess.com and Lichess screens. */
+interface Platform<T extends string> {
+  /** The site's name in running text. */
+  site: string
+  setting: 'chesscomUsername' | 'lichessUsername'
+  usernameRule: string
+  validUsername: (name: string) => boolean
+  timeLabel: Record<T, string>
+  overview: (username: string) => Promise<AccountOverview<T>>
+  history: (username: string, months: number) => Promise<AccountHistory<T>>
+  importGames: (username: string, ids: string[]) => Promise<number[]>
+}
+
+const CHESSCOM: Platform<TimeClass> = {
+  site: 'chess.com',
+  setting: 'chesscomUsername',
+  usernameRule: 'Usernames are 3 to 25 letters, digits, - or _.',
+  validUsername: validChessCom,
+  timeLabel: TIME_CLASS_LABEL,
+  overview: (u) => window.api.invoke('chesscom:overview', u),
+  history: (u, months) => window.api.invoke('chesscom:history', u, months),
+  importGames: (u, ids) => window.api.invoke('chesscom:import', u, ids)
+}
+
+const LICHESS: Platform<LichessSpeed> = {
+  site: 'Lichess',
+  setting: 'lichessUsername',
+  usernameRule: 'Usernames are 2 to 30 letters, digits, - or _.',
+  validUsername: validLichess,
+  timeLabel: SPEED_LABEL,
+  overview: (u) => window.api.invoke('lichess:overview', u),
+  history: (u, months) => window.api.invoke('lichess:history', u, months),
+  importGames: (u, ids) => window.api.invoke('lichess:import', u, ids)
+}
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const fmtMonth = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
@@ -18,19 +48,27 @@ const MONTH_CHOICES = [3, 6, 12]
 /** Months added by "Load older months". Past months are cached, so only the new ones are fetched. */
 const MONTH_STEP = 3
 
-/** Connects a chess.com username; used here and in Settings. */
-export function ConnectChessCom({ onConnected, initial = '' }: { onConnected?: (name: string) => void; initial?: string }) {
+/** Connects a username on a site; used on that site's screen and in Settings. */
+function ConnectAccount<T extends string>({
+  platform,
+  onConnected,
+  initial = ''
+}: {
+  platform: Platform<T>
+  onConnected?: (name: string) => void
+  initial?: string
+}) {
   const [name, setName] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const connect = async () => {
     const u = name.trim()
-    if (!validUsername(u)) return setError('Usernames are 3 to 25 letters, digits, - or _.')
+    if (!platform.validUsername(u)) return setError(platform.usernameRule)
     setBusy(true)
     setError('')
     try {
-      const o = await window.api.invoke('chesscom:overview', u)
-      await window.api.invoke('settings:set', { chesscomUsername: o.username || u })
+      const o = await platform.overview(u)
+      await window.api.invoke('settings:set', { [platform.setting]: o.username || u })
       onConnected?.(o.username || u)
     } catch (e) {
       setError(cleanError(e))
@@ -47,7 +85,7 @@ export function ConnectChessCom({ onConnected, initial = '' }: { onConnected?: (
           void connect()
         }}
       >
-        <input className="st-input" placeholder="chess.com username" value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
+        <input className="st-input" placeholder={`${platform.site} username`} value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
         <button className="btn primary" disabled={busy || !name.trim()} type="submit">
           {busy ? 'Checking' : 'Connect'}
         </button>
@@ -57,20 +95,43 @@ export function ConnectChessCom({ onConnected, initial = '' }: { onConnected?: (
   )
 }
 
+export function ConnectChessCom(props: { onConnected?: (name: string) => void; initial?: string }) {
+  return <ConnectAccount platform={CHESSCOM} {...props} />
+}
+
+export function ConnectLichess(props: { onConnected?: (name: string) => void; initial?: string }) {
+  return <ConnectAccount platform={LICHESS} {...props} />
+}
+
 /** Electron wraps errors from main as "Error invoking remote method 'x': Error: message". */
 function cleanError(e: unknown): string {
   return String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 }
 
+interface ViewProps {
+  onOpenGame: (id: number) => void
+  onOpenSettings: () => void
+}
+
 /** The linked chess.com account: ratings, rating history and recent games, with import. */
-export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: number) => void; onOpenSettings: () => void }) {
+export function ChessComView(props: ViewProps) {
+  return <AccountView platform={CHESSCOM} {...props} />
+}
+
+/** The linked Lichess account, the same way. */
+export function LichessView(props: ViewProps) {
+  return <AccountView platform={LICHESS} {...props} />
+}
+
+function AccountView<T extends string>({ platform, onOpenGame, onOpenSettings }: ViewProps & { platform: Platform<T> }) {
   const settings = useSettings()
-  const username = settings?.chesscomUsername ?? ''
+  const username = settings?.[platform.setting] ?? ''
+  const label = platform.timeLabel
   const [months, setMonths] = useState(6)
-  const [overview, setOverview] = useState<ChessComOverview | null>(null)
-  const [history, setHistory] = useState<ChessComHistory | null>(null)
+  const [overview, setOverview] = useState<AccountOverview<T> | null>(null)
+  const [history, setHistory] = useState<AccountHistory<T> | null>(null)
   /** The time class whose rating history the chart shows. */
-  const [tc, setTc] = useState<TimeClass | null>(null)
+  const [tc, setTc] = useState<T | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [importing, setImporting] = useState<Set<string>>(new Set())
@@ -83,9 +144,9 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
     setLoading(true)
     setError('')
     try {
-      const o = await window.api.invoke('chesscom:overview', username)
+      const o = await platform.overview(username)
       setOverview(o)
-      const h = await window.api.invoke('chesscom:history', username, months)
+      const h = await platform.history(username, months)
       setHistory(h)
       if (olderFrom.current !== null) {
         const from = olderFrom.current
@@ -95,7 +156,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
       setTc((cur) => {
         if (cur && o.ratings.some((r) => r.timeClass === cur)) return cur
         // the time class played most in this period
-        const counts = new Map<TimeClass, number>()
+        const counts = new Map<T, number>()
         for (const g of h.games) counts.set(g.timeClass, (counts.get(g.timeClass) ?? 0) + 1)
         return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? o.ratings[0]?.timeClass ?? null
       })
@@ -105,12 +166,12 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
     } finally {
       setLoading(false)
     }
-  }, [username, months])
+  }, [platform, username, months])
 
   useEffect(() => void load(), [load])
   useEffect(() => setPage(0), [username])
 
-  const importGames = async (list: ChessComGame[], open: boolean) => {
+  const importGames = async (list: AccountGame<T>[], open: boolean) => {
     const todo = list.filter((g) => g.gameId === null)
     if (!todo.length) {
       if (open && list[0]?.gameId !== null) onOpenGame(list[0].gameId as number)
@@ -118,7 +179,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
     }
     setImporting((s) => new Set([...s, ...todo.map((g) => g.id)]))
     try {
-      const ids = await window.api.invoke('chesscom:import', username, todo.map((g) => g.id))
+      const ids = await platform.importGames(username, todo.map((g) => g.id))
       const byId = new Map(todo.map((g, i) => [g.id, ids[i]]))
       setHistory((h) => (h ? { ...h, games: h.games.map((g) => (byId.has(g.id) ? { ...g, gameId: byId.get(g.id)! } : g)) } : h))
       if (open && ids[0] !== undefined) onOpenGame(ids[0])
@@ -135,12 +196,12 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
     return (
       <div className="cc">
         <div className="cc-empty drag">
-          <h2>Connect your chess.com account</h2>
+          <h2>Connect your {platform.site} account</h2>
           <p className="muted">
             See your rating over time and review your games. No login needed.
           </p>
           <div className="no-drag">
-            <ConnectChessCom />
+            <ConnectAccount platform={platform} />
           </div>
         </div>
       </div>
@@ -201,8 +262,11 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
               const delta = s.length > 1 ? s[s.length - 1].rating - s[0].rating : null
               return (
                 <button key={r.timeClass} className={`cc-card ${tc === r.timeClass ? 'on' : ''}`} onClick={() => setTc(r.timeClass)}>
-                  <span className="cc-card-label">{TIME_CLASS_LABEL[r.timeClass]}</span>
-                  <span className="cc-card-rating">{r.rating}</span>
+                  <span className="cc-card-label">{label[r.timeClass]}</span>
+                  <span className="cc-card-rating" title={r.provisional ? 'Provisional rating' : undefined}>
+                    {r.rating}
+                    {r.provisional ? '?' : ''}
+                  </span>
                   <span className="cc-card-sub">
                     {delta === null ? (
                       'No rated games in this period'
@@ -214,7 +278,9 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
                     )}
                   </span>
                   <span className="cc-card-sub">
-                    Best {r.best ?? '-'}, {r.record.win}W {r.record.loss}L {r.record.draw}D
+                    {r.record
+                      ? `Best ${r.best ?? '-'}, ${r.record.win}W ${r.record.loss}L ${r.record.draw}D`
+                      : `${(r.games ?? 0).toLocaleString()} rated ${r.games === 1 ? 'game' : 'games'}`}
                   </span>
                 </button>
               )
@@ -225,9 +291,9 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
         {tc && history ? (
           <section className="cc-section">
             <h3>
-              {TIME_CLASS_LABEL[tc]} rating{periodStart ? ` since ${periodStart}` : ''}
+              {label[tc]} rating{periodStart ? ` since ${periodStart}` : ''}
             </h3>
-            <RatingChart points={series} label={TIME_CLASS_LABEL[tc]} />
+            <RatingChart points={series} label={label[tc]} />
           </section>
         ) : null}
 
@@ -248,14 +314,14 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
                   {pageGames.map((g) => (
                     <tr key={g.id}>
                       <td className="muted">{fmtDate(g.endTime)}</td>
-                      <td className="muted">{TIME_CLASS_LABEL[g.timeClass]}</td>
+                      <td className="muted">{label[g.timeClass]}</td>
                       <td>
                         <span className={`cc-side ${g.color === 'w' ? 'white' : 'black'}`} title={g.color === 'w' ? 'You played White' : 'You played Black'} />
                         {g.opponent.username} <span className="muted">({g.opponent.rating})</span>
                       </td>
                       <td>
                         <span className={`cc-outcome ${g.outcome}`}>{OUTCOME[g.outcome]}</span>
-                        <span className="muted"> by {g.how}</span>
+                        {g.how ? <span className="muted"> by {g.how}</span> : null}
                       </td>
                       <td className="cc-num">{g.rating}</td>
                       <td className="cc-action">
@@ -310,7 +376,7 @@ export function ChessComView({ onOpenGame, onOpenSettings }: { onOpenGame: (id: 
             ) : null}
           </section>
         ) : loading ? (
-          <p className="muted">Loading games from chess.com</p>
+          <p className="muted">Loading games from {platform.site}</p>
         ) : null}
       </div>
     </div>

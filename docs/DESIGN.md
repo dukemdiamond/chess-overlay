@@ -60,7 +60,7 @@ The overlay follows Cluely's conventions: an ask bar at the top of the screen, d
 
 ### 3.2 Visual tokens
 
-Taken from Cluely's overlay, measured from its help-centre screenshots.
+Taken from Cluely's overlay, measured from its help-center screenshots.
 
 | Token | Value |
 |---|---|
@@ -76,9 +76,9 @@ Taken from Cluely's overlay, measured from its help-centre screenshots.
 | Icons | Lucide-style line icons, 1.5 px stroke, 14 pt |
 | Motion | 200 ms ease-out, fade plus 4 pt translateY for show/hide; eval bar height 300 ms ease-out; badges fade in over 120 ms |
 
-Grade colours are the only other colours used:
+Grade colors are the only other colors used:
 
-| Grade | Symbol | Colour |
+| Grade | Symbol | Color |
 |---|---|---|
 | Brilliant | `!!` | `#1baca6` |
 | Great | `!` | `#5c8bb0` |
@@ -95,9 +95,9 @@ Grade colours are the only other colours used:
 
 - **Overlay window** spans from the eval bar's left edge to the board's right edge, matching the board's height. It is transparent, click-through, not focusable, and always on top.
 - **Eval bar:** 22 pt wide, 6 pt gap to the board, 6 pt radius. White fill `#f0f0f0` and dark fill `#2b2b30`, with 1 px border `rgba(255,255,255,0.12)`. Your side is at the bottom. The score label (`+1.2`, `M3`) is 10 pt semibold at the end of the side that is ahead.
-- **Badge:** a circle 28% of the square size (clamped to 16–28 px), centred on the square's top-right corner and offset inward by 15% of the badge size. That corner sits outside the center area used to read pieces.
+- **Badge:** a circle 28% of the square size (clamped to 16–28 px), centered on the square's top-right corner and offset inward by 15% of the badge size. That corner sits outside the center area used to read pieces.
 - **Panel:** 340 pt wide, top-aligned with the board, 12 pt to the right of it, and at most the board's height (the chat scrolls). If there isn't 352 pt of room on the right, it goes on the left of the eval bar. If neither side has room, it overlaps the right edge of the screen.
-- **Pill:** top centre of the display that holds the board, 54 pt from the top. Draggable; the position is saved.
+- **Pill:** top center of the display that holds the board, 54 pt from the top. Draggable; the position is saved.
 
 ### 3.4 Keyboard shortcuts
 
@@ -127,7 +127,7 @@ These follow Cluely's defaults, except where those would take over keys the brow
 | Looking for a board | `Looking for a board` | hidden | hidden |
 | Board found, waiting for a new game | `Start a new game` | eval bar dimmed | hint text |
 | Watching | `Watching` with a pulsing green dot | live | live |
-| Paused | `Paused` with a grey dot | hidden | stays open |
+| Paused | `Paused` with a gray dot | hidden | stays open |
 
 The app can only learn a board theme from a starting position, so a new theme needs a new game. The bar says so in plain words.
 
@@ -138,14 +138,14 @@ The app can only learn a board theme from a starting position, so a new theme ne
 3. `Better: X` when the move wasn't the best (not for book or top moves).
 4. A mini board (220 px) that plays the line on a loop at 0.9 s per ply with arrows and a progress bar, with the moves written under it and a Copy button. It pauses on hover, and clicking the board pauses or plays it.
 5. One short sentence from the motif templates, in plain words: "Hangs the knight on f3.", "Mate in 3.", "Missed a fork." No move numbers, no talk of "the engine".
-6. Questions and answers for the selected move as a plain thread: the question in small grey text, the answer under it. No chat bubbles.
+6. Questions and answers for the selected move as a plain thread: the question in small gray text, the answer under it. No chat bubbles.
 7. An input row: a **Why** button, the field (`Ask about this move`) and a send arrow.
 
 ### 3.7 Analyzer
 
 A normal window with an inset title bar that follows the system light or dark setting.
 
-- **Sidebar:** the game list (date, colour, Won/Lost/Draw, both accuracies, counts of ?? ? ?!), an Import PGN button, and Settings.
+- **Sidebar:** the game list (date, color, Won/Lost/Draw, both accuracies, counts of ?? ? ?!), an Import PGN button, and Settings.
 - **Main area:**
   - Board with the eval bar on the left and badges.
   - Move list with grade symbols.
@@ -154,7 +154,7 @@ A normal window with an inset title bar that follows the system light or dark se
   - The same explanation and Ask components as the panel.
 - **Chess.com view:** for a linked username, rating cards per time control (rating now, change over the period, best, record), a line chart of rating after each rated game for the selected time control, and the recent games with Analyze buttons. Data comes from the public API (`api.chess.com/pub/player/...`), fetched by the main process one request at a time with a generic User-Agent and cached; finished months are cached for the session. Imported games keep chess.com's id (`games.external_id`), so a game is only imported once, and the username sets which side the player was.
 - **Modes:** a mode is a named set of switches for what the overlay shows: eval bar, grade badges, only grade my moves, move panel, better move, line, explanation and Ask. All and Learn are built in and never change; flipping a switch while in one makes a custom copy. Custom modes can be renamed and deleted.
-- **Settings view:** takes the whole window, laid out like Cluely's settings. A sidebar lists General, Modes, Overlay, Engine, Keyboard Shortcuts, AI, Chess.com and About, each with a coloured icon tile. Each page opens with a header card (large tile, title, one line of description), followed by grouped cards whose rows have an icon tile, a title, a subtitle and a switch, menu or field on the right. Shortcut rows show grey key-cap chips.
+- **Settings view:** takes the whole window, laid out like Cluely's settings. A sidebar lists General, Modes, Overlay, Engine, Keyboard Shortcuts, AI, Chess.com and About, each with a colored icon tile. Each page opens with a header card (large tile, title, one line of description), followed by grouped cards whose rows have an icon tile, a title, a subtitle and a switch, menu or field on the right. Shortcut rows show gray key-cap chips.
 
 ## 4. Architecture
 
@@ -170,7 +170,7 @@ A normal window with an inset title bar that follows the system light or dark se
             │                (UCI child process)       │
             ├──► Grader / Motifs / Explain ────────────┤
             ├──► Repo (node:sqlite) ──► chess.db       │
-            └──► AskService ──► Claude API ──(engine_analyse tool)──► EngineManager
+            └──► AskService ──► Claude API ──(engine_analyze tool)──► EngineManager
 ```
 
 ### 4.1 Modules
@@ -198,7 +198,7 @@ Board detection, piece reading and the tracker sit in `shared/` as pure function
 | Engine | Native Stockfish 19 over UCI | Several times faster than WASM. Found via the setting, then `resources/stockfish/<platform>`, then `PATH` and Homebrew paths |
 | Stockfish distribution | Not committed; `npm run fetch:stockfish` downloads the official binary | Keeps the repo small and the GPL binary separate from our MIT code |
 | Board UI | `react-chessboard` 5 | MIT; `squareRenderer` lets us draw badges |
-| Licence | MIT | Open source now; Stockfish stays a separate GPL program |
+| License | MIT | Open source now; Stockfish stays a separate GPL program |
 | Piece reading v1 | Background-subtracted templates learned from the starting position | Works on any 2D theme with no training data |
 | Live grading | Search ahead: if the played move is one of the current position's top 3 lines, grade at once from that line; otherwise wait for the search of the next position | Most moves are graded in about 200 ms (see `PLAN.md` §5.1) |
 | LLM | `claude-opus-5-5`, effort `low` (Settings can raise it to `medium`), streamed, cached system prompt | Fast answers; the engine tool keeps claims honest |
@@ -209,11 +209,11 @@ Board detection, piece reading and the tracker sit in `shared/` as pure function
 
 Inputs are a downscaled RGBA frame (longest side about 1000 px).
 
-1. Mark horizontal colour edges, where `|ΔR|+|ΔG|+|ΔB|` between neighbouring pixels is over 40. Do the same for vertical edges.
+1. Mark horizontal color edges, where `|ΔR|+|ΔG|+|ΔB|` between neighboring pixels is over 40. Do the same for vertical edges.
 2. For every column, find the longest vertical run of edge pixels, allowing gaps of up to 3 px. Keep columns whose run is at least 120 px; these are candidate grid lines. Do the same for rows.
 3. Group the vertical candidates by run extent (`y0`, `y1` within ±6 px). For each group, the square size is `p = (y1 − y0) / 8`. Search for an origin `x0` such that at least 6 of the 7 inner lines `x0 + k·p` (k = 1…7) have a candidate within ±2 px.
 4. Check against the row candidates in the same way.
-5. Validate: sample a patch near each square's top-right corner, split the 64 colours into two clusters, and require the checker pattern on at least 85% of squares.
+5. Validate: sample a patch near each square's top-right corner, split the 64 colors into two clusters, and require the checker pattern on at least 85% of squares.
 6. Return the board rectangle in frame coordinates, with a confidence score.
 
 If auto-detection fails, a manual drag-to-select overlay is available.
@@ -221,10 +221,10 @@ If auto-detection fails, a manual drag-to-select overlay is available.
 ### 5.2 Reading pieces
 
 - Resample the board to 8 × 40 px and read the central 70% of each square, scaled to a 24 × 24 grid.
-- Background colour comes from the median of the square's four corner patches, which also handles highlighted squares.
-- Each cell is either background (colour distance to the background under 48) or foreground (the cell's RGB).
-- **Templates** come from the starting position, one per piece type and colour. Background is subtracted, so templates work on either square colour.
-- **Distance** between two cells: 0 if both are background, 1 if exactly one is foreground, `min(1, colourDistance / 160)` if both are foreground. Average over the grid.
+- Background color comes from the median of the square's four corner patches, which also handles highlighted squares.
+- Each cell is either background (color distance to the background under 48) or foreground (the cell's RGB).
+- **Templates** come from the starting position, one per piece type and color. Background is subtracted, so templates work on either square color.
+- **Distance** between two cells: 0 if both are background, 1 if exactly one is foreground, `min(1, colorDistance / 160)` if both are foreground. Average over the grid.
 - **Classification:** empty if under 4% of cells are foreground; otherwise the nearest template. Confidence is `1 − best / secondBest`.
 - **Starting-position check:** ranks 1, 2, 7 and 8 are occupied and ranks 3–6 are empty. Orientation: the brighter pieces are at the bottom when you play white.
 - Templates are saved, so restarting the app on the same theme doesn't need a new game.

@@ -200,7 +200,7 @@ describe('board partly covered', () => {
     expect(r.screen.slice(8)).toBe(want.slice(8))
   })
 
-  it('learns pieces it could not see at the start from the other colour', () => {
+  it('learns pieces it could not see at the start from the other color', () => {
     const B = SQ * 8
     const frame = synthFrame({ board, seed: 2 })
     // the whole black back rank is under our bar at the start

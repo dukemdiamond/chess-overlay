@@ -22,7 +22,7 @@ export type ReasonKind =
   | 'outpost'
   | 'passed-pawn'
   | 'develops'
-  | 'centre'
+  | 'center'
   | 'opens-diagonal'
   | 'open-file'
   | 'doubles-rooks'
@@ -32,7 +32,7 @@ export type ReasonKind =
   | 'prepares-castling'
   | 'luft'
   | 'off-back-rank'
-  | 'king-centre'
+  | 'king-center'
   | 'isolated-pawn'
   | 'prepares'
   | 'check'
@@ -158,7 +158,7 @@ function canCastle(chess: Chess, side: 'k' | 'q'): boolean {
   }
 }
 
-function centreDistance(sq: string): number {
+function centerDistance(sq: string): number {
   const [x, y] = sqToXY(sq)
   return Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5))
 }
@@ -285,7 +285,7 @@ export function moveReasons(fen: string, san: string, opts: ReasonOptions = {}):
   }
 
   // Castling.
-  if (isCastle) add('castles', rooksConnected(after, me) ? 'castles and connects the rooks' : 'castles and gets the king out of the centre')
+  if (isCastle) add('castles', rooksConnected(after, me) ? 'castles and connects the rooks' : 'castles and gets the king out of the center')
 
   // Trades equal pieces while ahead, when the engine line shows the recapture.
   if (capture && !opts.recapture && move.captured && move.captured !== 'p' && type !== 'p' && type !== 'k' && opts.line?.length) {
@@ -325,12 +325,12 @@ export function moveReasons(fen: string, san: string, opts: ReasonOptions = {}):
   const longDiagonal = type === 'b' && !capture && ['b2', 'g2', 'b7', 'g7'].includes(to) && (me === 'w' ? ty === 1 : ty === 6)
   if (develops) add('develops', longDiagonal ? 'develops the bishop onto the long diagonal' : `develops the ${name}`)
 
-  // The centre, outside the endgame. Only pawns and minor pieces "control" it;
+  // The center, outside the endgame. Only pawns and minor pieces "control" it;
   // a rook or queen looking down a file at d4 isn't what a coach means.
   if (!endgame && type !== 'k' && safe) {
-    const inCentre = (CENTRE as readonly string[]).includes(to)
-    if (inCentre && type === 'p') add('centre', 'occupies the centre')
-    else if (inCentre) add('centre', `centralises the ${name}`)
+    const inCenter = (CENTRE as readonly string[]).includes(to)
+    if (inCenter && type === 'p') add('center', 'occupies the center')
+    else if (inCenter) add('center', `centralizes the ${name}`)
     else if (type === 'p' || type === 'n' || type === 'b') {
       const old = new Set(type === move.piece ? attacksFrom(before, move.from) : [])
       const fresh = attacksFrom(after, to).filter((sq) => (CENTRE as readonly string[]).includes(sq) && !old.has(sq))
@@ -339,9 +339,9 @@ export function moveReasons(fen: string, san: string, opts: ReasonOptions = {}):
         const p = after.get(sq)
         return p?.color === me && p.type === 'p' && sq !== defended
       })
-      if (controls.length >= 2) add('centre', 'controls the centre')
-      else if (controls.length === 1) add('centre', `controls ${controls[0]}`)
-      else if (supports.length === 1) add('centre', `supports the pawn on ${supports[0]}`)
+      if (controls.length >= 2) add('center', 'controls the center')
+      else if (controls.length === 1) add('center', `controls ${controls[0]}`)
+      else if (supports.length === 1) add('center', `supports the pawn on ${supports[0]}`)
     }
   }
 
@@ -441,8 +441,8 @@ export function moveReasons(fen: string, san: string, opts: ReasonOptions = {}):
   }
 
   // King activity in the endgame.
-  if (type === 'k' && endgame && !isCastle && !before.inCheck() && !capture && centreDistance(to) < centreDistance(move.from)) {
-    add('king-centre', 'brings the king toward the centre')
+  if (type === 'k' && endgame && !isCastle && !before.inCheck() && !capture && centerDistance(to) < centerDistance(move.from)) {
+    add('king-center', 'brings the king toward the center')
   }
 
   // Attacks an isolated pawn with a piece that can't be taken.
@@ -486,7 +486,7 @@ export function reasonSentence(reasons: Reason[], max = 2): string {
   if (!picked.length) return ''
   // "castles and connects the rooks and gives check" reads badly: keep the first clause alone.
   const clauses = picked[0].includes(' and ') ? picked.slice(0, 1) : picked
-  // "moves the queen to safety and centralises the queen": the second mention becomes "it"
+  // "moves the queen to safety and centralizes the queen": the second mention becomes "it"
   if (clauses.length === 2) {
     const named = clauses[0].match(/\bthe (king|queen|rook|bishop|knight|pawn)\b/)?.[0]
     if (named && clauses[1].endsWith(` ${named}`)) clauses[1] = `${clauses[1].slice(0, -named.length)}it`

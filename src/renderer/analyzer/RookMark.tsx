@@ -1,6 +1,6 @@
 /**
  * The Rooky rook, drawn from site/assets/rooky.svg. The body takes the text
- * colour and the face is cut out in `faceColor`, so it works in light and dark.
+ * color and the face is cut out in `faceColor`, so it works in light and dark.
  */
 export function RookMark({ size = 18, className, faceColor = 'var(--side)' }: { size?: number; className?: string; faceColor?: string }) {
   return (

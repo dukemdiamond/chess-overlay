@@ -117,7 +117,7 @@ export function GameReview({
     return window.api.on('games:changed', () => loadGame(true))
   }, [loadGame])
 
-  // A finished live game without names: look it up in the linked chess.com account.
+  // A finished live game without names: look it up in the linked chess.com and Lichess accounts.
   // Main does this once per game; the list refreshes through games:changed when it finds them.
   const needsNames = Boolean(me && game && game.source === 'screen' && game.endedAt !== null && !(game.white && game.black))
   useEffect(() => {
@@ -367,7 +367,7 @@ export function GameReview({
           {game.hasGaps ? <span>Some moves were missed while watching</span> : null}
           {game.url ? (
             <button className="az-link no-drag" onClick={() => void window.api.invoke('window:openUrl', game.url!)}>
-              Open on chess.com
+              {/^https:\/\/lichess\.org\//.test(game.url) ? 'Open on Lichess' : 'Open on chess.com'}
             </button>
           ) : null}
         </div>

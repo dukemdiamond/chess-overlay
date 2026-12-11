@@ -122,7 +122,7 @@ describe('GameTracker', () => {
     const t = new GameTracker()
     feed(t, [START_PLACEMENT])
     feed(t, placements(['e4', 'e5']))
-    // knight lifted off g1 and held over f3's neighbour: not a legal position change
+    // knight lifted off g1 and held over f3's neighbor: not a legal position change
     const held = placementFromFen('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 2')
     const t0 = 1_000_000
     for (let i = 0; i < 20; i++) expect(t.push(held, t0 + i * 100)).toEqual([])

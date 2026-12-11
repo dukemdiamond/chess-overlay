@@ -94,7 +94,7 @@ export function computeLayout(
   }
 }
 
-/** Default bar position: top centre of the display. */
+/** Default bar position: top center of the display. */
 export function defaultBarPosition(displayBounds: Rect): { x: number; y: number } {
   return {
     x: Math.round(displayBounds.x + (displayBounds.width - BAR_SIZE.width) / 2),

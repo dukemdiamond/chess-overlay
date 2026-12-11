@@ -8,6 +8,12 @@
 //
 // Without WebGL2, with reduced motion, or on touch screens, the static CSS grain
 // stays.
+//
+// The sim and the draw run on the main thread, so they share it with the page's
+// animations. To leave room for those, the loop runs at most 60 times a second
+// (ProMotion screens would otherwise run it 120 times), the pointer doesn't push
+// the sand while it's over the demo or the review board (the sand is hidden under
+// them anyway), and nothing runs while the page's sheet is off screen.
 
 const CELL = 16 // CSS px per fluid cell
 const RADIUS = 46 // CSS px; how wide the pointer's push is
@@ -16,6 +22,8 @@ const DRAG = 0.85 // s; how long the fluid keeps moving
 const SETTLE = 2.4 // s; how long the sand takes to ease back
 const MAX_SHIFT = 70 // CSS px
 const PRESSURE_STEPS = 16
+const MIN_FRAME = 12 // ms; a 120 Hz frame is 8.3 ms, a 60 Hz one 16.7, so this keeps it near 60
+const COVERED = '.mac, .review-card' // the sand under these can't be seen
 
 const VERT = `#version 300 es
 const vec2 P[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
@@ -98,14 +106,32 @@ export function startSand(host) {
     wake()
   }
 
+  let loads = 0
+  /** True if the tile came out empty: Safari can draw an SVG before it has rendered its filter. */
+  function blank(ctx, size) {
+    const d = ctx.getImageData(0, 0, Math.min(size, 32), Math.min(size, 32)).data
+    for (let i = 3; i < d.length; i += 4) if (d[i]) return false
+    return true
+  }
+
   async function loadNoise() {
     const url = noiseUrl()
     if (!url) return false
+    // a theme switch while an older tile is loading: only the newest load may upload its tile
+    const mine = ++loads
     const img = await loadImage(url)
+    await img.decode?.().catch(() => undefined)
     const size = Math.round((img.naturalWidth || 220) * dpr)
     const c = document.createElement('canvas')
     c.width = c.height = size
-    c.getContext('2d').drawImage(img, 0, 0, size, size)
+    const ctx = c.getContext('2d', { willReadFrequently: true })
+    for (let attempt = 0; attempt < 5; attempt++) {
+      ctx.clearRect(0, 0, size, size)
+      ctx.drawImage(img, 0, 0, size, size)
+      if (!blank(ctx, size)) break
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)))
+    }
+    if (mine !== loads) return false
     gl.bindTexture(gl.TEXTURE_2D, noiseTex)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c) // throws if the image tainted the canvas
@@ -125,6 +151,10 @@ export function startSand(host) {
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return
+      if (e.target instanceof Element && e.target.closest(COVERED)) {
+        last = null
+        return
+      }
       const t = performance.now()
       if (last && t > last.t) {
         const ms = Math.max(8, t - last.t)
@@ -279,14 +309,21 @@ export function startSand(host) {
   let frame = 0
   let prev = 0
   let ready = false
+  let onScreen = true
   function wake() {
-    if (!frame && ready && !document.hidden) {
+    if (!frame && ready && onScreen && !document.hidden) {
       prev = 0
       frame = requestAnimationFrame(tick)
     }
   }
   function tick(t) {
     frame = 0
+    if (!onScreen) return
+    // on a 120 Hz screen, skip every other frame
+    if (prev && t - prev < MIN_FRAME) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
     const dt = prev ? Math.min(1 / 30, (t - prev) / 1000) : 1 / 60
     prev = t
     const moving = step(dt)
@@ -294,6 +331,10 @@ export function startSand(host) {
     if (moving || push) frame = requestAnimationFrame(tick)
   }
   document.addEventListener('visibilitychange', wake)
+  new IntersectionObserver(([e]) => {
+    onScreen = e.isIntersecting
+    wake()
+  }).observe(host)
 
   let resizeTimer = 0
   addEventListener('resize', () => {

@@ -63,6 +63,7 @@ export function defaultSettings(cpuCount: number): Settings {
     openReviewAfterMate: true,
     askEffort: 'low',
     chesscomUsername: '',
+    lichessUsername: '',
     shortcuts: { ...DEFAULT_SHORTCUTS },
     incognito: false,
     hasApiKey: false

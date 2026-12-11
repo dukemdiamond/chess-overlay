@@ -4,7 +4,10 @@ import { accuracies, reviewGame } from '../shared/review'
 import { openingOfGame } from '../shared/openings'
 import { moveKey, type Repo } from './db/repo'
 import type { EngineManager } from './engine/manager'
-import type { GameResult, ReviewProgress } from '../shared/types'
+import type { GameResult, GameSummary, ReviewProgress } from '../shared/types'
+
+/** Game pages on chess.com and Lichess, the links a game keeps. */
+const GAME_URL = /^https:\/\/((www\.)?chess\.com\/game\/|lichess\.org\/[A-Za-z0-9]{8}(\/|$))/
 
 interface ReviewJob {
   gameId: number
@@ -62,7 +65,7 @@ export class GameService {
    */
   importPgn(
     text: string,
-    opts: { source?: 'pgn-import' | 'chesscom'; player?: string; externalId?: string; startedAt?: number } = {}
+    opts: { source?: Exclude<GameSummary['source'], 'screen'>; player?: string; externalId?: string; startedAt?: number } = {}
   ): number[] {
     if (opts.externalId) {
       const existing = this.repo.gamesByExternalId([opts.externalId]).get(opts.externalId)
@@ -79,7 +82,7 @@ export class GameService {
       const externalId = parsed.length === 1 ? (opts.externalId ?? null) : null
       const same = this.repo.findSameGame(g.initialFen, key, startedAt)
       const sameGame = same === null ? null : this.repo.getGame(same)
-      // two different chess.com ids are two games, however alike
+      // two different site ids are two games, however alike
       if (sameGame && !(externalId && sameGame.externalId && sameGame.externalId !== externalId)) {
         if (externalId && !sameGame.externalId) this.repo.updateGame(sameGame.id, { externalId })
         // an import cut off before its review finished (the app quit) gets reviewed now
@@ -102,8 +105,8 @@ export class GameService {
         black,
         whiteElo: elo(g.headers['WhiteElo']),
         blackElo: elo(g.headers['BlackElo']),
-        // only chess.com pages: the Analyzer opens this link with window:openUrl
-        url: link && /^https:\/\/(www\.)?chess\.com\/game\//.test(link) ? link : null,
+        // only chess.com and Lichess game pages: the Analyzer opens this link with window:openUrl
+        url: link && GAME_URL.test(link) ? link : null,
         externalId,
         moveKey: key
       })

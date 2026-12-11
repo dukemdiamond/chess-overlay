@@ -25,7 +25,7 @@
   --red: #e0675a;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --radius: 14px;
-  --noise-grey: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --noise-gray: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   --noise-sand: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.16  0 0 0 0 0.13  0 0 0 0 0.1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   --wrap: 1200px;
 }
@@ -43,7 +43,7 @@
   --card-2: #18253c;
   --btn: #ece8df;
   --btn-ink: #0e1726;
-  --noise: var(--noise-grey);
+  --noise: var(--noise-gray);
   --grain: 0.75;
   --grain-blend: soft-light;
   --rook-face: #0e1726;
@@ -430,7 +430,7 @@ h1 {
   color: #b9b3a8;
 }
 
-/* grade glyphs, same colours as the app */
+/* grade glyphs, same colors as the app */
 .g {
   display: inline-grid;
   place-items: center;
@@ -545,11 +545,11 @@ h1 {
 
 .evalbar-fill {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background: #f0f0f0;
-  transition: height 300ms var(--ease);
+  transform-origin: bottom;
+  transform: scaleY(0.5);
+  transition: transform 300ms var(--ease);
 }
 
 .evalbar-num {
@@ -587,14 +587,46 @@ h1 {
   background: rgba(255, 255, 51, 0.42);
 }
 
-.sq img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+/* pieces sit on a layer over the squares and slide between them (js: makeBoard) */
+.board,
+.mini-board {
+  position: relative;
 }
 
-.sq .g {
+.pieces {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pieces img,
+.bmark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+}
+
+.pieces img {
+  transition: transform 260ms cubic-bezier(0.25, 0.8, 0.3, 1), opacity 240ms ease, scale 240ms ease;
+}
+
+/* a captured piece fades where it stood, under the piece that took it */
+.pieces img.out {
+  opacity: 0;
+  scale: 0.85;
+}
+
+.pieces.instant img {
+  transition: none;
+}
+
+.bmark {
+  z-index: 3;
+}
+
+.bmark .g {
   position: absolute;
   top: -5px;
   right: -5px;
@@ -1028,13 +1060,192 @@ h1 {
   }
 }
 
-.end-mascot {
-  --rook-face: var(--bg-deep);
-  width: 64px;
+/* ---- the rook mascot ---- */
+.mascot {
+  display: block;
+  width: 100%;
   height: auto;
   aspect-ratio: 103 / 144;
+  overflow: visible;
+}
+
+/* the idle face blinks now and then (the rule reaches into the <use> copies) */
+.eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rook-blink 5.2s infinite;
+}
+
+@keyframes rook-blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.12);
+  }
+}
+
+/* hero: peeks over the top edge of the desktop, behind it */
+.film {
+  position: relative;
+}
+
+.mac {
+  z-index: 1;
+}
+
+.peek {
+  --rook-face: var(--bg);
+  position: absolute;
+  top: 0;
+  right: 9%;
+  z-index: 0;
+  width: 46px;
+  color: var(--rook-ink);
+  transform: translateY(-64%);
+  transition: transform 520ms cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+.peek[data-pose='up'] {
+  transform: translateY(-100%);
+}
+
+.peek[data-pose='low'] {
+  transform: translateY(-50%);
+  transition-duration: 1400ms;
+  transition-timing-function: var(--ease);
+}
+
+.peek-bad {
+  position: absolute;
+  top: -8px;
+  left: -20px;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  scale: 0.3;
+  transition: opacity 200ms, scale 320ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.peek[data-face='shock'] .peek-bad {
+  opacity: 1;
+  scale: 1;
+  transition-delay: 180ms;
+}
+
+.peek-z {
+  position: absolute;
+  top: 2px;
+  right: -14px;
+  font: 600 15px/1 var(--font);
+  color: var(--ink-3);
+  opacity: 0;
+}
+
+.peek[data-face='sleep'] .peek-z {
+  animation: rook-doze 2.4s ease-in-out 900ms infinite;
+}
+
+@keyframes rook-doze {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.7);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -14px) scale(1.15);
+  }
+}
+
+/* review card: next to the grade, reacting to it */
+.ri-gradebox {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.ri-rook {
+  --rook-face: var(--card);
+  width: 22px;
+  color: var(--ink);
+}
+
+/* footer: pops up, winks, says the line */
+.end-rook {
+  position: relative;
+  width: 64px;
   margin: 0 auto 28px;
+}
+
+.end-mascot {
+  --rook-face: var(--bg-deep);
   color: #ece8df;
+  transition: transform 600ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 300ms;
+}
+
+.end-cta .end-say {
+  position: absolute;
+  left: calc(100% + 18px);
+  top: 4px;
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 16px 16px 16px 4px;
+  background: #ece8df;
+  color: #0e1726;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform-origin: 0 100%;
+  transition: opacity 300ms 450ms, transform 450ms cubic-bezier(0.3, 1.4, 0.5, 1) 450ms;
+}
+
+.end-rook.pre .end-mascot {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+.end-rook.pre .end-say {
+  opacity: 0;
+  transform: scale(0.6);
+  transition: none;
+}
+
+@media (max-width: 600px) {
+  .end-rook {
+    width: auto;
+  }
+  .end-mascot {
+    width: 64px;
+    margin: 0 auto;
+  }
+  .end-cta .end-say {
+    position: static;
+    display: inline-block;
+    margin-top: 16px;
+    border-radius: 16px;
+    transform-origin: 50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyes,
+  .peek-z {
+    animation: none;
+  }
+  .peek,
+  .peek-bad,
+  .end-mascot,
+  .end-say,
+  .pieces img {
+    transition: none;
+  }
 }
 
 /* ============ v4 ============ */
@@ -1289,10 +1500,11 @@ h1 {
 
 .f-eval-fill {
   position: absolute;
-  inset: auto 0 0;
-  height: 50%;
+  inset: 0;
   background: #f2f2f2;
-  transition: height 0.6s var(--ease);
+  transform-origin: bottom;
+  transform: scaleY(0.5);
+  transition: transform 0.6s var(--ease);
 }
 
 .f-eval-num {
@@ -1309,7 +1521,7 @@ h1 {
   border-radius: 0.3cqw;
 }
 
-.fboard .sq .g {
+.fboard .bmark .g {
   top: -0.6cqw;
   right: -0.6cqw;
   width: 2.1cqw;
@@ -1373,7 +1585,8 @@ h1 {
   border-radius: 0.3cqw;
 }
 
-.f-moves li:nth-child(odd) {
+/* striped by move number, so the stripes don't swap when the oldest row drops off */
+.f-moves li.alt {
   background: rgba(255, 255, 255, 0.03);
 }
 
@@ -1622,14 +1835,6 @@ h1 {
   display: none;
 }
 
-.op-move {
-  transition: opacity 0.3s;
-}
-
-.op-move.fade {
-  opacity: 0.35;
-}
-
 .op-chat {
   margin-top: 1.4cqw;
   padding-top: 1.2cqw;
@@ -1772,7 +1977,7 @@ h1 {
     width: 78cqw;
     height: 78cqw;
   }
-  .fboard .sq .g {
+  .fboard .bmark .g {
     width: 4.6cqw;
     height: 4.6cqw;
     font-size: 2cqw;
@@ -1944,17 +2149,6 @@ h1 {
   box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.45);
 }
 
-.ticket.pop {
-  animation: pop 450ms var(--ease);
-}
-
-@keyframes pop {
-  from {
-    opacity: 0.3;
-    transform: translateY(6px) scale(0.97);
-  }
-}
-
 .t-top {
   display: flex;
   align-items: center;
@@ -1989,7 +2183,7 @@ h1 {
   display: block;
   height: 100%;
   background: #f0f0f0;
-  transition: width 900ms var(--ease);
+  transform-origin: left;
 }
 
 .t-eval {
@@ -2510,7 +2704,75 @@ h1 {
   font-weight: 600;
 }
 
+.cc-src {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.cc-src span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* a linked account */
+.cc-src span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #81b64c;
+}
+
 /* dock and incognito */
+.mbar-mini {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 200px;
+  margin: 0 auto 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #2b2b2f;
+  color: #f2f2f2;
+  font-size: 11px;
+}
+
+.mbar-gap {
+  flex: 1;
+}
+
+.mbar-mini .rook {
+  --rook-face: #2b2b2f;
+  width: 9px;
+  height: auto;
+  aspect-ratio: 103 / 144;
+  color: #f2f2f2;
+  border-radius: 3px;
+  outline: 4px solid transparent;
+  transition: background 300ms, outline-color 300ms;
+}
+
+/* with Incognito on, the menu bar rook is how you open Rooky */
+.art-dock.inc .mbar-mini .rook {
+  background: rgba(255, 255, 255, 0.22);
+  outline-color: rgba(255, 255, 255, 0.22);
+}
+
+.mbar-mini i {
+  width: 10px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.45);
+}
 .dock {
   display: flex;
   align-items: center;
@@ -2644,5 +2906,12 @@ h1 {
   .value + .value {
     border-left: 0;
     border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 700px) {
+  .peek {
+    width: 34px;
+    right: 12%;
   }
 }

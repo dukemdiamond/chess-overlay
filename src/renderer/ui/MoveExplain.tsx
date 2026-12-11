@@ -44,7 +44,7 @@ export function MoveExplain({
     ? { fen: move.fenAfter, uci: move.refutation?.uci ?? [], san: move.refutation?.san ?? [] }
     : { fen: move.fenBefore, uci: [move.uci, ...(move.refutation?.uci ?? [])], san: [move.san, ...(move.refutation?.san ?? [])] }
   const mate = move.san.endsWith('#')
-  // Why the suggested move is better, e.g. "It develops the knight and controls the centre."
+  // Why the suggested move is better, e.g. "It develops the knight and controls the center."
   const capped = eloCap ? move.capped : undefined
   const why = useMemo(() => {
     if (capped) return betterMoveReason(move.fenBefore, { san: [capped.san], uci: [capped.uci] })

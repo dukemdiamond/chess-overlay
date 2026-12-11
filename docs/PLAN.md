@@ -19,9 +19,9 @@ A desktop app that sits over the chess board on your screen, grades every move a
 | App shell | Electron 45 + electron-vite, TypeScript, React | One language everywhere; transparent always-on-top windows are well supported |
 | Screen capture | `desktopCapturer` + `getUserMedia` in a hidden window | Cross-platform, gives a video stream we can sample at 10 fps |
 | Board and piece recognition | Our own TS code; small CNN via `onnxruntime-web` (WebGPU, WASM fallback) | No OpenCV dependency; fast enough for 64 small crops |
-| Chess rules | `chess.js` | Legal move generation, FEN/PGN, BSD-2 licence |
+| Chess rules | `chess.js` | Legal move generation, FEN/PGN, BSD-2 license |
 | Engine | Native Stockfish 19, child process, UCI | Several times faster than the WASM build, multithreaded |
-| Boards in the UI | `react-chessboard` | MIT licence (keeps a closed-source option open; `chessground` is GPL) |
+| Boards in the UI | `react-chessboard` | MIT license (keeps a closed-source option open; `chessground` is GPL) |
 | Storage | SQLite via built-in `node:sqlite` | Ships with Electron 45 and Node 24, so there is no native module to rebuild |
 | LLM | `@anthropic-ai/sdk`, model `claude-opus-5-5` | Tool use lets it query Stockfish instead of guessing |
 | Packaging | electron-builder + electron-updater | Signing, notarization, auto-update |
@@ -117,7 +117,7 @@ Our badges and arrows sit on top of the board, so the capture sees them. The cen
 - **Search ahead.** While a player is thinking, the engine is already searching the current position with MultiPV 3. If the move they play is one of those 3 lines, its eval is already known and the grade can show in a few milliseconds. Only moves outside the top 3 (usually the mistakes) need a new search of the position after the move.
 - Results are cached by FEN and depth, in an in-memory LRU and in the `positions` table, so a position is never searched twice at the same depth.
 - Wrapper API: `analyse(fen, { movetime | depth, multipv }) → { lines: [{ pv: uci[], score: { cp } | { mate }, depth }] }`. Calls can be cancelled with `stop`.
-- Licence: Stockfish is GPL-3. Shipping it as a separate executable next to the app is fine as long as we include its licence and a link to its source.
+- License: Stockfish is GPL-3. Shipping it as a separate executable next to the app is fine as long as we include its license and a link to its source.
 
 ## 5.1 Latency budget (move lands → badge shows)
 
@@ -319,7 +319,7 @@ The database lives in `app.getPath('userData')` and is opened with `node:sqlite`
 
 ## 11. UI
 
-Small and quiet. The board stays readable. The visual language follows Cluely's overlay (dark translucent surfaces, a top-centre ask bar, keyboard hint chips); `docs/DESIGN.md` §3 has the exact tokens and layout rules.
+Small and quiet. The board stays readable. The visual language follows Cluely's overlay (dark translucent surfaces, a top-center ask bar, keyboard hint chips); `docs/DESIGN.md` §3 has the exact tokens and layout rules.
 
 - **Eval bar.** 22 pt wide, 6 pt to the left of the board, full board height. Your side is at the bottom. It animates to each new eval and shows the score (`+1.2`, `M3`) at the end of the side that is ahead.
 
@@ -366,7 +366,7 @@ chess-overlay/
       db/migrations/*.sql
       db/repo.ts
       llm/client.ts       Anthropic client, streaming
-      llm/tools.ts        engine_analyse tool
+      llm/tools.ts        engine_analyze tool
       llm/prompt.ts       system prompt
     preload/index.ts
     shared/
@@ -422,11 +422,11 @@ Building M1 before vision is deliberate. The Analyzer and grader can be tested o
 | Theme change mid-session breaks template matching | Detect a sudden drop in confidence and ask to recalibrate; CNN in M5 |
 | LLM states wrong lines | Engine context, the engine tool, the "engine output only" rule, and showing the lines it used |
 | Grades disagree with what people expect from chess.com | Tune thresholds against reference reviews; keep them in one config file |
-| Stockfish licence | Ship as a separate binary with its licence and source link |
+| Stockfish license | Ship as a separate binary with its license and source link |
 
 ## 16. Open questions
 
 1. macOS only for v1, or macOS and Windows from the start?
-2. Licence: MIT for now. Stockfish is downloaded separately, not committed.
+2. License: MIT for now. Stockfish is downloaded separately, not committed.
 3. Opponent names and ratings: read them from the screen (OCR, later) or enter them by hand?
 4. Which LLM effort level is acceptable for latency? Measure in M4 and decide.

@@ -125,6 +125,8 @@ export class WindowManager {
   private lastPanelPos: { x: number; y: number } | null = null
   private panelHeight = PANEL_MIN_HEIGHT
   private analyzerFocused = false
+  /** Called when the Analyzer comes up, and when it closes or is minimized. */
+  onAnalyzer: (up: boolean) => void = () => undefined
   private evalSide: 'left' | 'right' = 'left'
 
   constructor(private settings: SettingsStore) {}
@@ -232,15 +234,25 @@ export class WindowManager {
     // back when it closes or is minimized.
     const update = () => {
       const a = this.analyzer
-      this.analyzerFocused = Boolean(a && !a.isDestroyed() && a.isVisible() && !a.isMinimized())
-      this.place()
+      this.setAnalyzerUp(Boolean(a && !a.isDestroyed() && a.isVisible() && !a.isMinimized()))
     }
     for (const e of ['show', 'hide', 'minimize', 'restore', 'focus'] as const) this.analyzer.on(e as 'show', update)
     this.analyzer.on('closed', () => {
       this.analyzer = null
-      this.analyzerFocused = false
-      this.place()
+      this.setAnalyzerUp(false)
     })
+  }
+
+  /** True while the Analyzer is on screen (open and not minimized). */
+  get analyzerUp(): boolean {
+    return this.analyzerFocused
+  }
+
+  private setAnalyzerUp(up: boolean): void {
+    const changed = up !== this.analyzerFocused
+    this.analyzerFocused = up
+    this.place()
+    if (changed) this.onAnalyzer(up)
   }
 
   setBoard(board: BoardLocation | null): void {
@@ -253,7 +265,7 @@ export class WindowManager {
 
   /**
    * Grows the bar downwards (history list, hover labels) or shrinks it back, and
-   * widens it when its row needs more room. Width changes keep the bar's centre.
+   * widens it when its row needs more room. Width changes keep the bar's center.
    */
   setBarHeight(height: number, width?: number): void {
     const h = Math.round(Math.min(Math.max(Number(height) || 0, BAR_SIZE.height), BAR_SIZE.height + BAR_HISTORY_HEIGHT + 40))
