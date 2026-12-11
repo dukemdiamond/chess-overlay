@@ -1087,35 +1087,66 @@ select {
 }
 
 /* ---- modes ---- */
-.st-mode {
+.st-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
-  min-height: 48px;
 }
 
-.st-mode:hover {
+.st-mode-tab:hover {
   background: var(--hover);
 }
 
-.st-radio {
-  flex: none;
-  width: 16px;
-  height: 16px;
+.st-mode-tab.on {
+  border-color: #2c66aa;
+  background: #2c66aa;
+  color: #fff;
+}
+
+.st-mode-tab.add {
+  border-style: dashed;
+  color: var(--text-2);
+}
+
+.st-mode-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  border: 1.5px solid var(--text-2);
+  background: #3f9b4f;
 }
 
-.st-radio.on {
-  border: 5px solid #2c66aa;
+.st-mode-tab.on .st-mode-dot {
+  background: #fff;
 }
 
-.st-mode.editing {
+.st-mode-head {
   background: var(--hover);
-  box-shadow: inset 3px 0 0 #2c66aa;
+}
+
+.st-modes .st-mode-head + .st-row {
+  border-top: 1px solid var(--line);
 }
 
 .st-mode-active {
   flex: none;
-  color: #2c66aa;
+  color: #3f9b4f;
   font-size: 12px;
   font-weight: 600;
   padding: 0 8px;
@@ -1522,16 +1553,16 @@ select {
   align-items: center;
 }
 
-/* time control, players, opening, result, accuracy, game rating, moves, source */
+/* time control, players, opening, result, accuracy, game rating, moves, played */
 .lib.compact .lib-cols,
 .lib.compact .lib-row {
-  grid-template-columns: 48px minmax(0, 1.25fr) minmax(0, 1fr) 58px 60px 76px 48px 72px;
+  grid-template-columns: 56px minmax(0, 1.25fr) minmax(0, 1fr) 56px 64px 76px 48px 76px;
 }
 
 @container (max-width: 700px) {
   .lib.compact .lib-cols,
   .lib.compact .lib-row {
-    grid-template-columns: 48px minmax(0, 1fr) 58px 60px 76px 48px 72px;
+    grid-template-columns: 56px minmax(0, 1fr) 56px 64px 76px 48px 76px;
   }
 
   .lib.compact .lib-opening {
@@ -1539,10 +1570,10 @@ select {
   }
 }
 
-/* board, time control, players, result, accuracy, game rating, source; the footer runs under all but the board */
+/* board, time control, players, result, accuracy, game rating, played; the footer runs under all but the board */
 .lib.full .lib-cols,
 .lib.full .lib-row {
-  grid-template-columns: 120px 48px minmax(0, 1fr) 58px 60px 76px 72px;
+  grid-template-columns: 120px 56px minmax(0, 1fr) 56px 64px 76px 76px;
 }
 
 .lib.full .lib-row {
@@ -1702,7 +1733,17 @@ select {
 .lib-res {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 9px;
+}
+
+/* the headers sit over what they label: names start after the color square, results are centered */
+.lib-col-players {
+  padding-left: 16px;
+}
+
+.lib-col-res {
+  text-align: center;
 }
 
 .lib-scores {
@@ -1853,7 +1894,12 @@ select {
 }
 
 .lib-time {
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.lib-src {
+  font-size: 11.5px;
 }
 
 .lib-foot {

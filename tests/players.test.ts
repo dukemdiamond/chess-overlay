@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Chess } from 'chess.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { compareMoves, matchRecordedGame, parseArchive, resultOf, type RecordedGame } from '@shared/chesscom'
+import { compareMoves, looseMatch, matchRecordedGame, parseArchive, resultOf, type RecordedGame } from '@shared/chesscom'
 import { parsePgn } from '@shared/pgn'
 import { START_FEN } from '@shared/board'
 import { ChessComClient, PlayerLookup } from '../src/main/chesscom'
@@ -105,6 +105,29 @@ describe('matchRecordedGame', () => {
   })
 })
 
+/** Game 1002 as the screen might have read it: Bc4 and Nf3 caught in the other order. */
+function swapped(): string[] {
+  const m = ucisOf('uuid-1002')
+  return [m[0], m[1], m[4], m[3], m[2], ...m.slice(5)]
+}
+
+describe('looseMatch', () => {
+  it('finds the game when the recording got a move or two wrong', () => {
+    const rec = recorded(swapped())
+    expect(matchRecordedGame(rec, games)).toBeNull()
+    expect(looseMatch(rec, games)?.id).toBe('uuid-1002')
+  })
+
+  it('does not link on a shared opening alone', () => {
+    // the first 11 moves of 1002 are also the first 11 of 1001
+    expect(looseMatch(recorded(ucisOf('uuid-1002').slice(0, 11)), games)).toBeNull()
+  })
+
+  it('needs the game to have ended around when the recording did', () => {
+    expect(looseMatch(recorded(swapped(), { startedAt: T + 3600_000, endedAt: T + 2 * 3600_000 }), games)).toBeNull()
+  })
+})
+
 describe('PlayerLookup', () => {
   // a minute after the fixture game: its month is the current one
   beforeAll(() => {
@@ -116,12 +139,10 @@ describe('PlayerLookup', () => {
   const month = 'https://api.chess.com/pub/player/testplayer/games/2026/11'
 
   /** A finished live game holding the moves of fixture game 1002, minus the last one. */
-  function liveGame(repo: Repo): number {
+  function liveGame(repo: Repo, ucis = ucisOf('uuid-1002').slice(0, -1)): number {
     const id = repo.createGame({ startedAt: T - 15 * 60_000, source: 'screen', playerColor: 'w', initialFen: START_FEN })
     const c = new Chess()
-    ucisOf('uuid-1002')
-      .slice(0, -1)
-      .forEach((u, ply) => {
+    ucis.forEach((u, ply) => {
         const fenBefore = c.fen()
         const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4) })
         repo.putMove(id, {
@@ -144,7 +165,7 @@ describe('PlayerLookup', () => {
           explanation: '',
           depth: 10
         } as GradedMove)
-      })
+    })
     repo.updateGame(id, { endedAt: T + 20_000 })
     return id
   }
@@ -231,6 +252,44 @@ describe('PlayerLookup', () => {
     expect(await lookup.afterGame(id)).toBe(false)
     expect(await lookup.ifNeeded(id)).toBe(false)
     expect(calls).toBe(0)
+  })
+
+  it('links a recording with a slipped move by itself, using the site moves', async () => {
+    const repo = new Repo(':memory:')
+    const service = new GameService(repo, engine, () => {}, () => 12)
+    const id = liveGame(repo, swapped())
+    const lookup = new PlayerLookup(
+      new ChessComClient(async () => ({ ok: true, status: 200, json: async () => archive })),
+      repo,
+      () => 'testplayer',
+      () => {},
+      async () => {}
+    ).setImporter((g, username) => service.importPgn(g.pgn, { source: 'chesscom', player: username, externalId: g.id, timeClass: g.timeClass })[0] ?? null)
+    expect(await lookup.afterGame(id, [])).toBe(true)
+    // the recording hides behind the imported game, which has the real moves and time control
+    const shown = repo.getGame(repo.canonicalId(id))!
+    expect(shown.id).not.toBe(id)
+    expect(shown.externalId).toBe('uuid-1002')
+    expect(shown.timeClass).toBe('rapid')
+    expect(shown.source).toBe('chesscom')
+    expect(shown.finalFen).toBe(parsePgn(byId('uuid-1002').pgn)[0].finalFen)
+    expect(repo.listGames().map((g) => g.id)).toEqual([shown.id])
+  })
+
+  it('fills in the time control for a game linked before it was kept', async () => {
+    const repo = new Repo(':memory:')
+    const id = liveGame(repo)
+    repo.updateGame(id, { externalId: 'uuid-1002', white: 'TestPlayer', black: 'RivalOne', playersCheckedAt: T })
+    const lookup = new PlayerLookup(
+      new ChessComClient(async () => ({ ok: true, status: 200, json: async () => archive })),
+      repo,
+      () => 'testplayer',
+      () => {},
+      async () => {}
+    )
+    expect(repo.getGame(id)!.timeClass).toBeNull()
+    expect(await lookup.backfill(T + 60_000)).toBe(1)
+    expect(repo.getGame(id)!.timeClass).toBe('rapid')
   })
 
   it('does not take a chess.com id another saved game already has', async () => {

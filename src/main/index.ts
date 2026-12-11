@@ -437,10 +437,22 @@ app.whenReady().then(() => {
       })
     })
   )
-  const players = new PlayerLookup(chesscom, repo, () => settings.get().chesscomUsername, notifyGames)
+  const players = new PlayerLookup(chesscom, repo, () => settings.get().chesscomUsername, notifyGames).setImporter(
+    (g, username) =>
+      games.importPgn(g.pgn, {
+        source: g.id.startsWith('lichess:') ? 'lichess' : 'chesscom',
+        player: username,
+        externalId: g.id,
+        startedAt: g.startTime ?? g.endTime,
+        timeClass: g.timeClass,
+        how: g.how
+      })[0] ?? null
+  )
 
   const lichess = new LichessClient()
   players.addSource(lichessLookup(lichess, () => settings.get().lichessUsername))
+  // once the app has settled: fill in time controls, and try recent games that never linked again
+  setTimeout(() => void players.backfill().catch(() => undefined), 15_000)
   // games from the last Lichess history call, so imports don't fetch them again
   let lichessGames = new Map<string, LichessGame>()
   handle('lichess:overview', (username) => lichess.overview(username))

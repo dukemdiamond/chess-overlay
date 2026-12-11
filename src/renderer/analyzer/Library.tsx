@@ -19,6 +19,12 @@ import { sides, type Side } from './players'
 
 const SOURCE: Record<GameSummary['source'], string> = { screen: 'Live', chesscom: 'Chess.com', lichess: 'Lichess', 'pgn-import': 'PGN' }
 
+/** Where the game came from; a live game found on a site says which. */
+function sourceLabel(g: GameSummary): string {
+  if (g.source === 'screen' && g.url) return /^https:\/\/lichess\.org\//.test(g.url) ? 'Lichess' : 'Chess.com'
+  return SOURCE[g.source]
+}
+
 export type LibraryView = 'full' | 'compact'
 const VIEW_KEY = 'rooky.libraryView'
 
@@ -108,7 +114,7 @@ const TIME_NAME: Record<TimeKind | 'bot' | 'screen', string> = {
   classical: 'Classical',
   daily: 'Daily',
   bot: 'Against a computer',
-  screen: 'Recorded from the screen. Time control unknown until the game is found on your linked account.'
+  screen: "Time control unknown. It fills in once the game is found on your linked chess.com or Lichess account. Games against chess.com's computer opponents aren't listed there."
 }
 
 /** Small icons for each time control, drawn on a 16-unit grid in currentColor. */
@@ -161,7 +167,7 @@ function TimeControl({ g }: { g: GameSummary }) {
       <svg className={`lib-tc-icon ${kind}`} viewBox="0 0 16 16" aria-hidden="true">
         {TIME_ICON[kind]}
       </svg>
-      <span>{tc?.label ?? (kind === 'screen' ? 'Screen' : 'Bot')}</span>
+      <span>{tc?.label ?? (kind === 'screen' ? 'Unknown' : 'Bot')}</span>
     </span>
   )
 }
@@ -190,6 +196,7 @@ function Result({ g, mine }: { g: GameSummary; mine: Color | null }) {
     if (g.endedAt === null) return <span className="lib-res" />
     return (
       <span className="lib-res">
+        <span className="lib-stack lib-scores" aria-hidden="true" />
         <span className="lib-mark unknown" role="img" aria-label="Result unknown" data-tip="Result unknown. Link your chess.com or Lichess account to fill it in.">
           ?
         </span>
@@ -319,10 +326,10 @@ function Row({
       )}
       {full ? null : <span className="lib-num lib-moves">{moves || ''}</span>}
       <span className="lib-when">
-        <span>{SOURCE[g.source]}</span>
         {g.source === 'pgn-import' ? null : (
           <span className="lib-time">{new Date(g.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
         )}
+        <span className="lib-src">{sourceLabel(g)}</span>
       </span>
       {full ? (
         <span className="lib-foot">
@@ -507,15 +514,15 @@ export function Library({
         <div className="lib-cols" aria-hidden="true">
           {full ? <span /> : null}
           <span />
-          <span>Players</span>
+          <span className="lib-col-players">Players</span>
           {full ? null : <span className="lib-opening">Opening</span>}
-          <span>Result</span>
+          <span className="lib-col-res">Result</span>
           <span className="lib-num">Accuracy</span>
           <span className="lib-num" data-tip="A rough rating for how well each side played, worked out from accuracy">
             Game rating
           </span>
           {full ? null : <span className="lib-num">Moves</span>}
-          <span className="lib-num">Source</span>
+          <span className="lib-num">Played</span>
         </div>
         {shown.length === 0 ? <p className="lib-none">No games match “{query.trim()}”.</p> : null}
         {groups.map((group) => (

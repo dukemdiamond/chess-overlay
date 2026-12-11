@@ -188,3 +188,83 @@ export function matchRecordedGame<G extends Pick<AccountGame, 'endTime' | 'pgn'>
   }
   return best?.game ?? null
 }
+
+/** Placement and side to move: the same position whatever the castling and en passant rights say. */
+function boardKey(fen: string): string {
+  return fen.split(' ').slice(0, 2).join(' ')
+}
+
+/** Every position after each move, from `fen`. Stops at the first move that doesn't play. */
+function positionsAfter(fen: string, ucis: string[]): string[] {
+  const out: string[] = []
+  try {
+    const chess = new Chess(fen)
+    for (const u of ucis) {
+      chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })
+      out.push(boardKey(chess.fen()))
+    }
+  } catch {
+    // an illegal move ends the list
+  }
+  return out
+}
+
+export interface Overlap {
+  /** Positions of the recording that also come up in the site's game. */
+  matched: number
+  /** Out of this many. */
+  of: number
+  /** Moves in the site's game. */
+  siteLength: number
+  /** True when the moves agree as `compareMoves` asks, so the recording can keep its own moves. */
+  exact: boolean
+}
+
+/**
+ * How much of a recorded game shows up in a site's game. Counts positions, not moves in
+ * order, so a move the screen reading missed or got wrong only costs the positions around it.
+ */
+export function overlapWith(rec: RecordedGame, pgn: string): Overlap | null {
+  let parsed
+  try {
+    parsed = parsePgn(pgn)[0]
+  } catch {
+    return null
+  }
+  if (!parsed) return null
+  const mine = positionsAfter(rec.initialFen, rec.ucis)
+  if (!mine.length) return null
+  const site = new Set([boardKey(parsed.initialFen), ...positionsAfter(parsed.initialFen, parsed.ucis)])
+  const matched = mine.filter((p) => site.has(p)).length
+  const moves = candidateMoves(pgn, rec.initialFen)
+  return { matched, of: mine.length, siteLength: parsed.ucis.length, exact: moves !== null && compareMoves(rec.ucis, moves) >= 0 }
+}
+
+/** A loose match needs this share of the recording's positions in the site's game... */
+const LOOSE_SHARE = 0.8
+/** ...and at least this many, so a shared opening alone can't do it... */
+const LOOSE_MIN = 8
+/** ...and cover this share of the site's game, so a recording of its first moves can't be some other game... */
+const LOOSE_COVER = 0.6
+/** ...and must beat every other game that ended near then by this share. */
+const LOOSE_LEAD = 0.15
+
+/**
+ * When no site game matches move for move (the screen reading slipped somewhere), the one
+ * game near that time that most of the recording's positions come up in, if it clearly
+ * stands out. Linking it should take the site's moves, which are the real ones.
+ */
+export function looseMatch<G extends Pick<AccountGame, 'endTime' | 'pgn'>>(rec: RecordedGame, candidates: G[]): G | null {
+  const end = rec.endedAt ?? rec.startedAt
+  const scored: { game: G; share: number; matched: number }[] = []
+  for (const g of candidates) {
+    if (g.endTime && (g.endTime < rec.startedAt - MATCH_BEFORE_MS || g.endTime > end + MATCH_AFTER_MS)) continue
+    const o = overlapWith(rec, g.pgn)
+    if (o && o.matched >= LOOSE_COVER * o.siteLength) scored.push({ game: g, share: o.matched / o.of, matched: o.matched })
+  }
+  scored.sort((a, b) => b.share - a.share)
+  const [best, next] = scored
+  if (!best || best.share < LOOSE_SHARE || best.matched < LOOSE_MIN) return null
+  if (next && best.share - next.share < LOOSE_LEAD) return null
+  return best.game
+}

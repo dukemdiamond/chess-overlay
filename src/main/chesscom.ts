@@ -1,4 +1,5 @@
 import {
+  looseMatch,
   MATCH_AFTER_MS,
   MATCH_BEFORE_MS,
   matchRecordedGame,
@@ -110,6 +111,9 @@ export class ChessComClient {
 /** Waits between lookups after a live game ends: chess.com can take a little while to list it. */
 export const LOOKUP_BACKOFF_MS = [5_000, 10_000, 20_000, 40_000]
 
+/** How far back the startup check tries live games that never linked. */
+const RETRY_UNLINKED_MS = 30 * 24 * 60 * 60_000
+
 /** A site PlayerLookup checks for finished live games: chess.com, Lichess. */
 export interface LookupSource {
   /** The linked username, or empty when none is linked. */
@@ -147,6 +151,14 @@ export class PlayerLookup {
     private wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
   ) {
     this.sources = [chessComLookup(client, username)]
+  }
+
+  /** Imports a site's game into the library and returns its id; set once the importer exists. */
+  private importer: ((game: AccountGame, username: string) => number | null) | null = null
+
+  setImporter(fn: (game: AccountGame, username: string) => number | null): this {
+    this.importer = fn
+    return this
   }
 
   /** Another site to check after the ones already added. */
@@ -208,9 +220,12 @@ export class PlayerLookup {
 
   /** For a live game opened in the Analyzer: one lookup, only if it never had one. */
   async ifNeeded(gameId: number): Promise<boolean> {
-    if (!this.linked() || this.busy.has(gameId) || this.repo.playersCheckedAt(gameId) !== null) return false
+    if (!this.linked() || this.busy.has(gameId)) return false
     const g = this.repo.getGame(gameId)
-    if (!g || g.source !== 'screen' || g.endedAt === null || (g.white && g.black)) return false
+    if (!g || g.source !== 'screen' || g.endedAt === null) return false
+    // linked before the time control was kept: look it up once more to fill it in
+    const noTimeControl = Boolean(g.externalId && !g.timeClass)
+    if (!noTimeControl && (this.repo.playersCheckedAt(gameId) !== null || (g.white && g.black))) return false
     this.busy.add(gameId)
     try {
       return (await this.attempt(gameId, false)) === 'found'
@@ -240,15 +255,54 @@ export class PlayerLookup {
         continue
       }
       const match = matchRecordedGame(rec, candidates)
-      if (!match) continue
-      this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
-      this.link(gameId, match)
-      this.notify()
-      return 'found'
+      if (match) {
+        this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
+        this.link(gameId, match)
+        this.notify()
+        return 'found'
+      }
+      // the screen reading slipped somewhere: take the site's game if it clearly is this one
+      const loose = looseMatch(rec, candidates)
+      if (loose && this.replaceWith(gameId, loose, source.username())) {
+        this.notify()
+        return 'found'
+      }
     }
     if (failed) return 'error'
     this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
     return 'none'
+  }
+
+  /**
+   * At startup: linked live games that never got a time control, and recent ones that never
+   * linked (the screen reading may have slipped, which the loose match allows for), are
+   * looked up once more.
+   */
+  async backfill(now = Date.now()): Promise<number> {
+    let n = 0
+    for (const id of this.repo.linkedWithoutTimeClass()) {
+      if (await this.ifNeeded(id)) n++
+    }
+    if (!this.linked()) return n
+    for (const id of this.repo.unlinkedLiveGames(now - RETRY_UNLINKED_MS, now)) {
+      if (this.busy.has(id)) continue
+      this.busy.add(id)
+      try {
+        if ((await this.attempt(id, false)) === 'found') n++
+      } finally {
+        this.busy.delete(id)
+      }
+    }
+    return n
+  }
+
+  /** Imports the site's game and hides the recording behind it. */
+  private replaceWith(gameId: number, match: AccountGame, username: string): boolean {
+    if (!this.importer) return false
+    const id = this.importer(match, username)
+    if (id === null || id === gameId) return false
+    this.repo.updateGame(gameId, { playersCheckedAt: Date.now(), duplicateOf: this.repo.canonicalId(id) })
+    return true
   }
 
   /**
