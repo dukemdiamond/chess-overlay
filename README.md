@@ -1,87 +1,163 @@
+<div align="center">
+
+<img src="site/assets/app-icon.png" width="96" alt="Rooky" />
+
 # Rooky
 
-A desktop overlay that grades chess moves as they are played on screen, explains them, and keeps every game for review.
+**Live analysis for every game you play.**
 
-It watches a 2D board in any browser or app, follows the game, and runs Stockfish on each position. Every move gets a grade (Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder), an eval bar sits to the left of the board, and a panel to the right shows why: the engine's line on a small looping board, a one-line explanation, and a box to ask follow-up questions.
+Rooky sits next to your board on chess.com, Lichess or any 2D board on your screen.<br />
+It grades each move in about a second and tells you why.
 
-![Analyzer](docs/images/analyzer.png)
+[**Download for Mac**](https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-arm64.dmg) &nbsp;·&nbsp;
+[Intel Mac](https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-x64.dmg) &nbsp;·&nbsp;
+[Windows (beta)](https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-Setup-x64.exe) &nbsp;·&nbsp;
+[rookychess.com](https://www.rookychess.com)
 
-<p>
-  <img src="docs/images/bar.png" width="620" alt="Bar" />
-</p>
-<p>
-  <img src="docs/images/panel.png" width="340" alt="Panel" />
-</p>
+[![Latest release](https://img.shields.io/github/v/release/dukemdiamond/rooky?label=release&color=0e1726)](https://github.com/dukemdiamond/rooky/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-0e1726)](LICENSE)
+![Runs on macOS 12+ and Windows](https://img.shields.io/badge/runs%20on-macOS%2012%2B%20%C2%B7%20Windows-0e1726)
+[![CI](https://github.com/dukemdiamond/rooky/actions/workflows/ci.yml/badge.svg)](https://github.com/dukemdiamond/rooky/actions/workflows/ci.yml)
+
+<br />
+
+<img src="docs/images/demo.gif" width="880" alt="Rooky following the end of Nakamura vs Carlsen: it grades each move, marks 34...Kg8 as a blunder, then answers a question about it." />
+
+<sub>The end of Nakamura vs Carlsen, a 3-minute game. Rooky grades each move, flags 34...Kg8 as a blunder, then explains it.</sub>
+
+</div>
+
+<br />
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Install](#install)
+- [Using it](#using-it)
+- [Shortcuts](#shortcuts)
+- [Privacy](#privacy)
+- [Build from source](#build-from-source)
+- [How it works](#how-it-works)
+- [License and credits](#license-and-credits)
 
 ## What it does
 
-- **Live grading.** Each position is analyzed as soon as it appears, so most moves are graded within a second of being played.
-- **Eval bar** to the left of the board, from your side.
-- **Why panel.** The best move, the line that punishes a mistake (played on a mini board), and a plain-language explanation built from detected tactics: forks, pins, skewers, discovered attacks, hanging pieces and mates.
-- **Ask.** Ask why a move is good or bad: type a question in the bar, or press Why in the panel. Answers come from an open-weight model (gpt-oss) on Rooky's server, which can run Stockfish on your machine to check what-if lines. The lines it used are shown under the answer. Free, with a daily limit, and no API key.
-- **Bar.** Ask box, watch status, the last move, the current mode, toggles for the panel, eval bar and badges, and a History list with this game's moves and your past games. Hover an icon to see what it does.
-- **Modes.** All shows everything. Learn hides the eval bar and only grades your own moves. White and Black only grade that side's moves. Make your own in Settings > Modes and pick which parts of the overlay it shows. The mode button in the bar switches between them.
-- **Review game.** When a game ends, the bar shows a highlighted Review game button that opens it in the Analyzer. Nothing opens on its own. You can turn the button off in Settings > General.
-- **Hint.** Press Hint in the bar and the piece Stockfish would move lights up on your board, until the position changes. With an Elo cap, it's the piece a player at that rating would move.
-- **Tactic.** Press Tactic in the bar to check the current position for a tactic. Rooky first tells you what kind it is (a fork, a pin, a forced mate), then lights up the piece that starts it if you ask for a hint, and only then the move and the line, played on a small board so you can check your calculation.
-- **Out of the way.** The bar, eval bar and panel hide while the Analyzer is open, and come back when you close it or press Start a session. They stay on the desktop where the board is when you switch desktops.
-- **Panel size.** Drag either side edge of the panel to any width, or pick Small, Medium or Large from the button in the panel header. In the Analyzer, drag the line between columns to resize the games list or the side column; double-click it to reset.
-- **Covered boards.** If the bar sits over the board, it moves just off it, because pieces under it can't be read. Squares still covered by Rooky's own windows count as unknown, so a move is only recorded once it can be told apart from the others.
-- **Chess.com account.** Link your username to see your ratings per time control, a rating-over-time chart and your recent games. Send any of them to the Analyzer for a full review. Only chess.com's public API is used: no login, and the app identifies itself with a generic User-Agent.
-- **Analyzer.** Every game the overlay sees is saved. Review it later with the move list, eval graph, accuracy, the engine's top three lines and a free-exploration board. Click a grade count (say, Black's 2 mistakes) to jump to those moves. Retry a mistake to find the better move yourself. A progress bar shows how far the review is and about how long is left. PGN import and export.
+### While you play
 
-## Requirements
+| | |
+|---|---|
+| **Move grades** | Every move gets a grade as it's played, from Brilliant and Best down to Mistake and Blunder, shown as a badge on the board. Positions are analyzed as soon as they appear, so most grades land within a second. |
+| **Eval bar** | Next to the board, from your side. |
+| **Why panel** | The better move, the line that punishes a mistake (played out on a small board), and a one-line reason built from the tactics Stockfish finds: forks, pins, skewers, discovered attacks, hanging pieces and mates. |
+| **Ask** | Ask about any move in plain words. Answers come from an open-weight model on Rooky's server, which checks its lines with Stockfish on your computer first. Free, with a daily limit, and no API key. |
+| **Hint and Tactic** | Hint lights up the piece Stockfish would move. Tactic tells you what kind of tactic the position has, then the piece that starts it, and only then the full line, so you can check your own calculation. |
+| **Modes** | All shows everything. Learn hides the eval bar and grades only your moves. White and Black grade one side. Make your own in Settings and set the one you want as active. |
+| **Elo cap** | Suggests the move Stockfish would play at a given rating instead of its best move. Grades don't change. |
+| **Game endings** | Checkmate and stalemate end a game on the spot. With a linked account, Rooky also catches resignations, timeouts and agreed draws once the site lists the game. |
 
-- macOS (Apple Silicon or Intel). Windows and Linux builds are configured but untested.
-- Stockfish 19. `npm run fetch:stockfish` downloads the official binary into `resources/stockfish/`. A Homebrew install (`brew install stockfish`) or a binary on `PATH` also works.
-- Screen Recording permission (macOS asks the first time). Rooky records the screen only during a session: opening the Analyzer stops it, and Start a session turns it back on.
-- For Ask: an internet connection. The app registers with the Ask server on first use and keeps the install token encrypted with Electron `safeStorage`. The server is in `proxy/`; see `proxy/README.md` to deploy your own.
+### After you play
 
-## Run from source
+| | |
+|---|---|
+| **Analyzer** | Every game is saved. Review it with the move list, eval graph, accuracy, a game rating, the engine's top three lines and a free board to try ideas. Click a grade count to jump to those moves. |
+| **Retry a mistake** | Go back to a position you got wrong and find the better move yourself. |
+| **Games library** | Full and compact views with time control, result, accuracy and opening. Search by player or opening. PGN import and export. |
+| **chess.com and Lichess** | Link a username to see your ratings per time control, a rating chart and your recent games, and send any of them to the Analyzer. Rooky also fills in opponents, results and time controls for games it recorded. Only the sites' public APIs are used, with no login. |
 
-```sh
-npm install
-npm run fetch:stockfish
-npm run dev
-```
+<table>
+  <tr>
+    <td width="64%"><img src="docs/images/review.png" alt="The Analyzer reviewing Nakamura vs Carlsen, with accuracy, game rating, grade counts and the blunder 34...Kg8" /></td>
+    <td width="36%"><img src="docs/images/ask.png" alt="The move panel answering why e6 is a book move" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Game review in the Analyzer</sub></td>
+    <td align="center"><sub>The panel, with an answer from Ask</sub></td>
+  </tr>
+</table>
 
-Only the bar appears, at the top of the screen. Drag it anywhere. Open the Analyzer with ⌘⇧A or from the menu bar icon. Open a chess board and start a new game: the overlay learns how the pieces look from the starting position, then follows the game. After that it can join games already in progress on the same board theme.
+## Install
+
+| | Download |
+|---|---|
+| Mac with Apple silicon (M1 and later) | [Rooky-arm64.dmg](https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-arm64.dmg) |
+| Mac with Intel | [Rooky-x64.dmg](https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-x64.dmg) |
+| Windows 10 or 11 (beta) | [Rooky-Setup-x64.exe](https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-Setup-x64.exe) |
+
+**Mac** (macOS 12 or later). Open the `.dmg` and drag Rooky into Applications. Rooky isn't notarized by Apple yet, so macOS stops it the first time you open it: go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only do this once. macOS then asks for Screen Recording permission, which Rooky needs to see the board.
+
+**Windows** (beta). Run the installer. If SmartScreen warns about an unknown publisher, click **More info**, then **Run anyway**. The Windows version runs the same code as the Mac one but has had far less testing. Please [open an issue](https://github.com/dukemdiamond/rooky/issues) when something breaks.
+
+Stockfish comes with the app. Nothing else to install.
+
+## Using it
+
+1. Open Rooky. A small bar appears at the top of the screen; drag it anywhere.
+2. Open a board in your browser and start a new game. Rooky learns how your pieces look from the starting position, then follows the game. After that it can also pick up games already in progress on the same board theme.
+3. Grades, the eval bar and the panel appear as moves are played. Press **Why** or type in the bar to ask about a move.
+4. When the game ends, the bar offers **Review game**, which opens it in the Analyzer.
+
+<details>
+<summary><b>Modes in Settings</b></summary>
+<br />
+<img src="docs/images/modes.png" width="760" alt="Settings, Modes: All is active, Learn is open for editing" />
+</details>
 
 ## Shortcuts
 
-| Shortcut | Action |
-|---|---|
-| ⌘\ | Show or hide the overlay |
-| ⌘↵ | Ask why about the selected move |
-| ⌘⇧\ | Start or pause watching |
-| ⌘⇧L | Find the board again |
-| ⌘⇧A | Open the Analyzer |
-| ⌘⇧← / ⌘⇧→ | Previous or next move |
-| ⌘⇧↑ / ⌘⇧↓ | Scroll the panel |
-| ⌘⇧K | Clear the chat for the selected move |
-| ⌘⌥P | Show or hide the move panel |
-| ⌘⌥E | Show or hide the eval bar |
-| ⌘⌥G | Show or hide grade badges |
-| ⌘⌥Y | Open or close history |
+| Mac | Windows | Action |
+|---|---|---|
+| `⌘ \` | `Ctrl \` | Show or hide the overlay |
+| `⌘ ↵` | `Ctrl Enter` | Ask why about the selected move |
+| `⌘ ⇧ \` | `Ctrl Shift \` | Start or pause watching |
+| `⌘ ⇧ L` | `Ctrl Shift L` | Find the board again |
+| `⌘ ⇧ A` | `Ctrl Shift A` | Open the Analyzer |
+| `⌘ ⇧ ←` `→` | `Ctrl Shift ←` `→` | Previous or next move |
+| `⌘ ⇧ ↑` `↓` | `Ctrl Shift ↑` `↓` | Scroll the panel |
+| `⌘ ⇧ K` | `Ctrl Shift K` | Clear the chat for the selected move |
+| `⌘ ⌥ P` | `Ctrl Alt P` | Show or hide the move panel |
+| `⌘ ⌥ E` | `Ctrl Alt E` | Show or hide the eval bar |
+| `⌘ ⌥ G` | `Ctrl Alt G` | Show or hide grade badges |
+| `⌘ ⌥ Y` | `Ctrl Alt Y` | Open or close history |
 
-On Windows and Linux, ⌘ is Ctrl and ⌥ is Alt. All shortcuts can be changed in Settings.
+Every shortcut can be changed in Settings.
 
-## Build
+## Privacy
+
+- Rooky reads the screen only while a session is running. Opening the Analyzer stops it, and **Start a session** turns it back on. Frames stay in memory and are never saved or sent anywhere.
+- Games are stored in a SQLite database on your computer.
+- Ask is the only feature that sends anything: the move, the position and your question go to Rooky's server ([`proxy/`](proxy)), which passes them to the model. The app registers once and keeps its install token encrypted on disk.
+- chess.com and Lichess are read through their public APIs, with a generic User-Agent and no login.
+
+## Build from source
+
+Requires Node 24.
 
 ```sh
-npm run dist
+npm install
+npm run fetch:stockfish   # downloads the official Stockfish binary for this machine
+npm run dev
 ```
 
-Builds a `.dmg` and `.zip` in `dist/`, with Stockfish from `resources/stockfish/` bundled. Builds are unsigned unless signing is set up for electron-builder.
-
-## Development
+Package it:
 
 ```sh
-npm test          # unit tests; engine tests run when Stockfish is installed
+npm run build
+npx electron-builder --mac   # Rooky-arm64.dmg and Rooky-x64.dmg in dist/
+npx electron-builder --win   # Rooky-Setup-x64.exe
+```
+
+For the Intel Mac and Windows builds, fetch their engines first: `node scripts/fetch-stockfish.mjs darwin x64` and `node scripts/fetch-stockfish.mjs win32 x64`. Builds are ad-hoc signed, not notarized.
+
+**Releases.** Push a tag like `v0.2.0`. [`release.yml`](.github/workflows/release.yml) builds the Mac downloads on macOS and the Windows installer on Windows, then publishes them with the notes in [`.github/release-notes.md`](.github/release-notes.md). File names don't include the version, so the `releases/latest/download/...` links here and on the site always get the newest build.
+
+<details>
+<summary><b>Tests and development settings</b></summary>
+<br />
+
+```sh
+npm test            # unit tests; engine tests run when Stockfish is installed
 npm run typecheck
 ```
-
-Environment variables for development:
 
 | Variable | Effect |
 |---|---|
@@ -90,15 +166,36 @@ Environment variables for development:
 | `CHESS_OVERLAY_FAKE_SCREEN=<dir>` | Feed the PNGs in `<dir>` to the capture window instead of the screen |
 | `CHESS_OVERLAY_NO_WATCH=1` | Don't start watching at launch |
 | `CHESS_OVERLAY_NO_SHORTCUTS=1` | Don't register global shortcuts |
-| `CHESS_OVERLAY_LOG_LIVE=1` | Also print the live log (watch states, board readings, moves) to the terminal. It is always written to `live.log` in the data folder |
+| `CHESS_OVERLAY_LOG_LIVE=1` | Also print the live log to the terminal. It is always written to `live.log` in the data folder |
 | `CHESS_OVERLAY_SNAPSHOT_DIR=<dir>` | Save PNGs of every window after a delay, then quit |
+| `ROOKY_AI_URL=<url>` | Send Ask to your own server instead of Rooky's |
 
-Design and plan: [docs/DESIGN.md](docs/DESIGN.md), [docs/PLAN.md](docs/PLAN.md).
+</details>
 
 ## How it works
 
-Electron app. A hidden window captures the screen and finds the board from its grid lines, then reads each square against piece templates learned from the starting position. The main process turns readings into moves with chess.js, runs Stockfish 19 over UCI, grades moves with lichess-style win percentages, and stores games in SQLite (`node:sqlite`). Ask sends questions to a Cloudflare Worker (`proxy/`) that calls an open-weight model through an OpenAI-compatible host, with Stockfish as a tool that runs in the app.
+```
+screen ─► capture window ─► finds the board from its grid lines,
+                            reads each square against piece looks learned at the start position
+                                  │
+                                  ▼
+          main process ─► moves (chess.js) ─► Stockfish over UCI ─► grades
+                                  │                                   │
+                                  ▼                                   ▼
+                      games in SQLite (node:sqlite)      bar · eval bar · panel · Analyzer
+```
 
-## License
+- **Electron** app with a hidden capture window, a transparent overlay over the board, the bar, the panel and the Analyzer.
+- **Grading** uses Lichess-style win percentages from **Stockfish 19** (18 on Intel Macs).
+- **Ask** goes to a Cloudflare Worker in [`proxy/`](proxy) that calls an open-weight model (gpt-oss-120b) through an OpenAI-compatible host. The model can call Stockfish, which runs in the app. See [docs/AI.md](docs/AI.md) and [proxy/README.md](proxy/README.md) to run your own.
+- **Site**: [`site/`](site), live at [rookychess.com](https://www.rookychess.com).
 
-MIT. Stockfish is a separate GPL-3.0 program; when bundled, its license ships next to it in `resources/stockfish/`.
+More detail: [docs/DESIGN.md](docs/DESIGN.md) and [docs/PLAN.md](docs/PLAN.md).
+
+## License and credits
+
+Rooky is [MIT licensed](LICENSE).
+
+- [Stockfish](https://stockfishchess.org) is a separate GPL-3.0 program. It ships next to the app with its license.
+- Chess pieces by [Cburnett](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), CC BY-SA 3.0.
+- Font: [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), SIL Open Font License.

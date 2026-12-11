@@ -790,6 +790,13 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
   }
 }
 
+// Windows visitors get the Windows installer on the download buttons
+if (/Windows/.test(navigator.userAgent)) {
+  for (const a of $$('[data-dl]')) a.href = 'https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-Setup-x64.exe'
+  for (const os of $$('.dl-os')) os.textContent = 'Windows'
+  for (const line of $$('.dl-alt')) line.innerHTML = 'Windows 10 and 11, in beta. Also for <a href="https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-arm64.dmg">Mac</a> and <a href="https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-x64.dmg">Intel Macs</a>.'
+}
+
 // the end of the page: the word Rooky rises, and Rooky pops up out of it
 const scene = $('.gg')
 if (scene) {
