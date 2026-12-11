@@ -879,6 +879,23 @@ h1 {
   color: #b9bfca;
 }
 
+.end-cta .end-alt {
+  margin: 18px 0 0;
+  font-size: 14px;
+  color: #8a93a3;
+}
+
+.dl-alt a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.dl-alt a:hover {
+  text-decoration-color: currentColor;
+}
+
 .cta-solo {
   display: inline-flex;
   align-items: center;

@@ -13,7 +13,9 @@ const arch = process.argv[3] ?? process.arch
 
 const ASSETS = {
   'darwin-arm64': 'stockfish-macos-universal.tar.gz',
-  'darwin-x64': 'stockfish-macos-universal.tar.gz',
+  // The x86_64 half of 19's universal mac binary hangs before answering "uci" (seen under
+  // Rosetta), so Intel Macs get 18's AVX2 build. Every Mac that runs macOS 12 has AVX2.
+  'darwin-x64': ['sf_18', 'stockfish-macos-x86-64-avx2.tar'],
   'linux-x64': 'stockfish-linux-x86-64-universal.tar.gz',
   'linux-arm64': 'stockfish-linux-arm64-universal.tar.gz',
   'win32-x64': 'stockfish-windows-x86-64-universal.zip',
@@ -21,13 +23,13 @@ const ASSETS = {
 }
 
 const key = `${platform}-${arch}`
-const asset = ASSETS[key]
+const [tag, asset] = Array.isArray(ASSETS[key]) ? ASSETS[key] : [TAG, ASSETS[key]]
 if (!asset) {
   console.error(`No Stockfish build listed for ${key}`)
   process.exit(1)
 }
 
-const url = `https://github.com/official-stockfish/Stockfish/releases/download/${TAG}/${asset}`
+const url = `https://github.com/official-stockfish/Stockfish/releases/download/${tag}/${asset}`
 const work = mkdtempSync(join(tmpdir(), 'stockfish-'))
 const archive = join(work, asset)
 console.log(`Downloading ${url}`)

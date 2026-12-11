@@ -1,6 +1,8 @@
 appId: io.github.dukemdiamond.rooky
 productName: Rooky
-artifactName: Rooky-${version}-${arch}.${ext}
+# No version in the name, so https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-arm64.dmg
+# always points at the newest release (the site links there).
+artifactName: Rooky-${arch}.${ext}
 directories:
   output: dist
 files:
@@ -18,15 +20,44 @@ extraResources:
 mac:
   icon: resources/icons/icon.png
   category: public.app-category.board-games
+  minimumSystemVersion: '12.0'
+  # Ad-hoc signed: there is no Apple Developer ID yet, so the app isn't notarized. Without any
+  # signature macOS reports a downloaded app as "damaged"; ad-hoc signed, it shows the usual
+  # "can't be checked" prompt, which System Settings > Privacy & Security > Open Anyway clears.
+  identity: '-'
+  # hardened runtime would reject Electron's frameworks under an ad-hoc signature
+  hardenedRuntime: false
   target:
-    - dmg
-    - zip
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
 dmg:
   # bzip2 instead of the default zlib: ~10 MB smaller download, same installed size.
   format: UDBZ
+  title: Rooky
+  # drawn from scripts/dmg/background.html by scripts/build-dmg-background.mjs
+  background: build/background.tiff
+  iconSize: 100
+  window:
+    width: 540
+    height: 380
+  contents:
+    - x: 140
+      y: 196
+      type: file
+    - x: 400
+      y: 196
+      type: link
+      path: /Applications
 win:
   icon: resources/icons/icon.png
-  target: nsis
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  artifactName: Rooky-Setup-x64.exe
+  shortcutName: Rooky
 linux:
   icon: resources/icons/icon.png
   target: AppImage
