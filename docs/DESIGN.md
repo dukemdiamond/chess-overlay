@@ -10,7 +10,7 @@ Status: accepted · Owner: Duke Diamond · Last updated: 2026-12-09
 2. Explain each grade next to the board, with the line that proves it.
 3. Show a live evaluation bar to the left of the board.
 4. Save every game the overlay sees and review it later in an Analyzer.
-5. Answer free-form questions about a move ("why is this bad?") with Claude, backed by Stockfish.
+5. Answer free-form questions about a move ("why is this bad?") with an open-weight model, backed by Stockfish.
 6. Stay out of the way: the board must stay readable and clickable.
 
 ## 2. Non-goals for v1
@@ -170,7 +170,8 @@ A normal window with an inset title bar that follows the system light or dark se
             │                (UCI child process)       │
             ├──► Grader / Motifs / Explain ────────────┤
             ├──► Repo (node:sqlite) ──► chess.db       │
-            └──► AskService ──► Claude API ──(engine_analyze tool)──► EngineManager
+            └──► AskService ──► Ask server (proxy/) ──► open-weight model
+                     └──(engine_analyse tool, run locally)──► EngineManager
 ```
 
 ### 4.1 Modules
@@ -181,7 +182,7 @@ A normal window with an inset title bar that follows the system light or dark se
 | `src/main/engine/` | Stockfish process, UCI parsing, priority queue, cache | shared |
 | `src/main/db/` | Schema, migrations, repository functions | `node:sqlite` |
 | `src/main/live.ts` | Turns tracker events into graded moves; drives the engine; saves to the DB; emits IPC | engine, db, shared |
-| `src/main/ask.ts` | Claude requests with streaming and the engine tool | `@anthropic-ai/sdk`, engine |
+| `src/main/ask.ts`, `src/main/ai.ts` | Ask requests to Rooky's server, streaming, and the engine tool | engine |
 | `src/main/windows.ts` | Creates and positions every window | electron |
 | `src/main/index.ts` | App lifecycle, tray, shortcuts, IPC wiring | all of the above |
 | `src/preload/` | `window.api`: typed invoke and subscribe | electron |
@@ -201,7 +202,7 @@ Board detection, piece reading and the tracker sit in `shared/` as pure function
 | License | MIT | Open source now; Stockfish stays a separate GPL program |
 | Piece reading v1 | Background-subtracted templates learned from the starting position | Works on any 2D theme with no training data |
 | Live grading | Search ahead: if the played move is one of the current position's top 3 lines, grade at once from that line; otherwise wait for the search of the next position | Most moves are graded in about 200 ms (see `PLAN.md` §5.1) |
-| LLM | `claude-opus-5-5`, effort `low` (Settings can raise it to `medium`), streamed, cached system prompt | Fast answers; the engine tool keeps claims honest |
+| LLM | Open-weight model (gpt-oss-120b by default) behind a Cloudflare Worker that owns the prompt and limits; reasoning effort `low` (Settings can raise it to `medium`) | Cheap enough to offer free; the engine tool keeps claims honest |
 
 ## 5. Key algorithms
 
@@ -249,7 +250,7 @@ This is `PLAN.md` §6, with these additions:
 
 ### 5.5 Motifs and explanations
 
-Motifs are checked in priority order: mate, fork, pin, skewer, discovered attack, hanging piece, material loss, then "no immediate tactic". They are run on the refutation line for bad moves and on the played line for good ones. Each motif fills a fixed sentence template with real pieces and squares. The writing rules in `PLAN.md` §7.2 apply to every template and to the Claude system prompt.
+Motifs are checked in priority order: mate, fork, pin, skewer, discovered attack, hanging piece, material loss, then "no immediate tactic". They are run on the refutation line for bad moves and on the played line for good ones. Each motif fills a fixed sentence template with real pieces and squares. The writing rules in `PLAN.md` §7.2 apply to every template and to the Ask system prompt.
 
 ## 6. Data
 
@@ -280,5 +281,5 @@ Each step is one branch and one pull request, merged into `main` after CI passes
 7. Vision: capture, board detection, piece reading
 8. Tracker and live pipeline
 9. Overlay surfaces: bar, overlay with eval bar and badges, panel
-10. Ask: Claude with the engine tool
+10. Ask: a language model with the engine tool
 11. Packaging and README

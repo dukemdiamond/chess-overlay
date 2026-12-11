@@ -52,7 +52,7 @@ const NAV: { id: Section; label: string; icon: string; tint: string; blurb: stri
   { id: 'overlay', label: 'Overlay', icon: 'layers', tint: '#2c66aa', blurb: 'What you see around the board.' },
   { id: 'engine', label: 'Engine', icon: 'bolt', tint: '#3f9b4f', blurb: 'Stockfish grades every move.' },
   { id: 'keybinds', label: 'Keyboard Shortcuts', icon: 'keyboard', tint: '#6e5bd8', blurb: 'Click a shortcut, then press the new keys. They work in any app.' },
-  { id: 'ai', label: 'AI', icon: 'sparkle', tint: '#d9772b', blurb: 'Ask Claude about any move.' },
+  { id: 'ai', label: 'AI', icon: 'sparkle', tint: '#d9772b', blurb: 'Ask about any move.' },
   { id: 'chesscom', label: 'Chess.com', icon: 'pawn', tint: '#81b64c', blurb: 'Follow your rating and review your games.' },
   { id: 'lichess', label: 'Lichess', icon: 'knight', tint: '#4a4a4a', blurb: 'Follow your rating and review your games.' },
   { id: 'about', label: 'About', icon: 'info', tint: '#8e8e93', blurb: 'Open source under the MIT license.' }
@@ -235,8 +235,6 @@ export function SettingsView() {
   const [engine, setEngine] = useState<{ available: boolean; name: string; path: string | null } | null>(null)
   const [version, setVersion] = useState('')
   const [recording, setRecording] = useState<ShortcutAction | null>(null)
-  const [keyInput, setKeyInput] = useState('')
-  const [keyError, setKeyError] = useState<string | null>(null)
 
   useEffect(() => {
     void window.api.invoke('settings:get').then(setS)
@@ -428,38 +426,12 @@ export function SettingsView() {
 
             {section === 'ai' ? (
               <Group>
-                <Row icon="key" tint="#d9772b" title="Anthropic API key" sub={s.hasApiKey ? 'Saved, encrypted.' : 'Needed for Ask. Stored encrypted.'}>
-                  <span className="key-entry">
-                    <input
-                      type="password"
-                      className="st-input"
-                      placeholder={s.hasApiKey ? 'Replace key' : 'sk-ant-'}
-                      value={keyInput}
-                      onChange={(e) => setKeyInput(e.target.value)}
-                    />
-                    <button
-                      className="btn primary"
-                      disabled={!keyInput.trim()}
-                      onClick={async () => {
-                        try {
-                          setS(await window.api.invoke('settings:setApiKey', keyInput.trim()))
-                          setKeyInput('')
-                          setKeyError(null)
-                        } catch (e) {
-                          setKeyError((e as Error).message)
-                        }
-                      }}
-                    >
-                      Save
-                    </button>
-                    {s.hasApiKey ? (
-                      <button className="btn" onClick={async () => setS(await window.api.invoke('settings:setApiKey', null))}>
-                        Remove
-                      </button>
-                    ) : null}
-                  </span>
-                </Row>
-                {keyError ? <p className="error st-note">{keyError}</p> : null}
+                <Row
+                  icon="sparkle"
+                  tint="#d9772b"
+                  title="Ask"
+                  sub="Answers come from an open-weight model on Rooky's server, and Stockfish checks the lines it uses. Free, with a daily limit. No key needed."
+                />
                 <Row icon="dial" tint="#d9772b" title="Answer depth" sub="Thorough is slower.">
                   <select value={s.askEffort} onChange={(e) => void save({ askEffort: e.target.value as Settings['askEffort'] })}>
                     <option value="low">Fast</option>

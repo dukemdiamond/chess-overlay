@@ -18,6 +18,7 @@ import { EngineManager, findEngine } from './engine/manager'
 import { GameService } from './games'
 import { LiveService } from './live'
 import { AskService } from './ask'
+import { aiUrl } from './ai'
 import { resourcesDir } from './paths'
 import { fakeScreenFrames, readDevImport, snapshotWindows } from './dev'
 import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '../shared/ipc'
@@ -104,7 +105,11 @@ app.whenReady().then(() => {
   const ask = new AskService({
     repo,
     engine,
-    apiKey: () => settings.getApiKey(),
+    ai: {
+      url: aiUrl,
+      token: () => settings.getAiToken(),
+      setToken: (t) => settings.setAiToken(t)
+    },
     effort: () => settings.get().askEffort,
     emit: {
       chunk: (key, text) => windows.broadcast('ask:chunk', { ...key, text }),
@@ -401,7 +406,6 @@ app.whenReady().then(() => {
 
   handle('settings:get', () => settings.get())
   handle('settings:set', (patch) => settings.set(patch))
-  handle('settings:setApiKey', (key) => settings.setApiKey(key))
   handle('app:info', () => ({ version: app.getVersion() }))
   handle('app:copy', (text) => clipboard.writeText(String(text).slice(0, 100_000)))
 

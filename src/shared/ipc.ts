@@ -56,7 +56,6 @@ export interface CaptureCommand {
 export interface InvokeMap {
   'settings:get': { args: []; result: Settings }
   'settings:set': { args: [Partial<Settings>]; result: Settings }
-  'settings:setApiKey': { args: [string | null]; result: Settings }
   'app:info': { args: []; result: { version: string } }
   'app:copy': { args: [string]; result: void }
   'chesscom:overview': { args: [string]; result: ChessComOverview }
@@ -169,7 +168,6 @@ export interface Api {
 export const INVOKE_CHANNELS: InvokeChannel[] = [
   'settings:get',
   'settings:set',
-  'settings:setApiKey',
   'app:info',
   'app:copy',
   'chesscom:overview',
