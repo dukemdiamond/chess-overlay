@@ -34,6 +34,11 @@ export interface CaptureReport {
   placement: string | null
   /** Lowest per-square confidence in the placement, 0-1. */
   confidence: number
+  /**
+   * How badly each label fits each square, a8..h1, 13 per square in SQUARE_LABELS order
+   * (see shared/tracker): 0 for the best fit, 1 for clearly wrong. Null without a placement.
+   */
+  penalty: Float32Array | null
   /** Color at the bottom of the board, once known. */
   bottom: 'w' | 'b' | null
   /** True when the app has piece templates for this board. */

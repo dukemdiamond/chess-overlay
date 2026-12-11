@@ -20,6 +20,7 @@ function report(placement: string | null, extra: Partial<CaptureReport> = {}): C
     frameHeight: 2000,
     placement,
     confidence: 0.9,
+    penalty: null,
     bottom: 'w',
     hasTemplates: true,
     ...extra
@@ -56,6 +57,8 @@ withEngine('LiveService', () => {
         gamesChanged: () => undefined,
         mate: (id) => mates.push(id)
       },
+      // readings arrive back to back here, so nothing has to hold for a while
+      stableMs: 0,
       ...extra
     })
     const feed = (p: string) => {

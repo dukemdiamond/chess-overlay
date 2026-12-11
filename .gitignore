@@ -4,6 +4,7 @@ dist/
 release/
 coverage/
 *.log
+!tests/fixtures/live/*.log
 .DS_Store
 .env
 .env.*

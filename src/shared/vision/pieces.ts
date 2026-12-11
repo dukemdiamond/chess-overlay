@@ -41,7 +41,17 @@ export interface Reading {
   confidence: number
   /** Index of the least confident square. */
   weakest: number
+  /**
+   * How badly each label fits each square, screen order, 13 per square in SQUARE_LABELS
+   * order ('.PNBRQKpnbrqk'): 0 for the best fit, 1 for clearly wrong. Hidden squares are all 0.
+   */
+  penalty: Float32Array
 }
+
+/** Labels in the order `penalty` lists them; the same as the tracker's SQUARE_LABELS. */
+const LABELS = '.' + PIECES
+/** A cost this much above the best fit makes a label clearly wrong (a penalty of 1). */
+const CLEARLY_WRONG = 0.3
 
 function patchMean(img: Img, x0: number, y0: number, s: number): [number, number, number] {
   let r = 0
@@ -333,45 +343,69 @@ export function readBoard(features: SquareFeature[], templates: Templates): Read
   let screen = ''
   let confidence = 1
   let weakest = 0
+  const L = LABELS.length
+  const penalty = new Float32Array(64 * L)
+  const costs = new Float64Array(L)
   features.forEach((f, idx) => {
     if (f.validShare < MIN_VISIBLE) {
       screen += '?'
       return
     }
+    // what every label would cost here; an empty square costs its foreground share
+    costs.fill(1)
+    costs[0] = f.fgShare
+    for (const t of templates.pieces) costs[LABELS.indexOf(t.piece)] = cost(f, t)
+    let label: string
     if (f.fgShare < EMPTY_MAX) {
-      screen += '.'
+      label = '.'
       const c = 1 - f.fgShare / EMPTY_MAX / 2
       if (c < confidence) {
         confidence = c
         weakest = idx
       }
-      return
+    } else {
+      let best = '.'
+      let bestCost = f.fgShare
+      let second = Infinity
+      for (const t of templates.pieces) {
+        const c = costs[LABELS.indexOf(t.piece)]
+        if (c < bestCost) {
+          second = bestCost
+          bestCost = c
+          best = t.piece
+        } else if (c < second) second = c
+      }
+      label = best
+      const margin = second === Infinity ? 1 : (second - bestCost) / Math.max(second, 1e-6)
+      const c = Math.max(0, Math.min(1, margin * 2.5)) * (bestCost < 0.3 ? 1 : Math.max(0, 1 - (bestCost - 0.3) * 3))
+      if (c < confidence) {
+        confidence = c
+        weakest = idx
+      }
     }
-    let best = '.'
-    let bestCost = f.fgShare
-    let second = Infinity
-    for (const t of templates.pieces) {
-      const c = cost(f, t)
-      if (c < bestCost) {
-        second = bestCost
-        bestCost = c
-        best = t.piece
-      } else if (c < second) second = c
-    }
-    screen += best
-    const margin = second === Infinity ? 1 : (second - bestCost) / Math.max(second, 1e-6)
-    const c = Math.max(0, Math.min(1, margin * 2.5)) * (bestCost < 0.3 ? 1 : Math.max(0, 1 - (bestCost - 0.3) * 3))
-    if (c < confidence) {
-      confidence = c
-      weakest = idx
+    screen += label
+    // the chosen label is the reference: an almost empty square is empty even if a piece costs less
+    const ref = label === '.' ? Math.min(costs[0], ...Array.from(costs.subarray(1))) : costs[LABELS.indexOf(label)]
+    for (let k = 0; k < L; k++) {
+      const p = LABELS[k] === label ? 0 : Math.max(0, Math.min(1, (costs[k] - ref) / CLEARLY_WRONG))
+      penalty[idx * L + k] = p
     }
   })
-  return { screen, confidence, weakest }
+  return { screen, confidence, weakest, penalty }
 }
 
 /** Converts a screen-order reading to standard a8..h1 order. */
 export function toPlacement(screen: string, bottom: 'w' | 'b'): string {
   return bottom === 'w' ? screen : screen.split('').reverse().join('')
+}
+
+/** Puts a reading's penalties in a8..h1 order, like `toPlacement`. */
+export function orientPenalty(penalty: Float32Array, bottom: 'w' | 'b'): Float32Array {
+  if (bottom === 'w') return penalty
+  const L = LABELS.length
+  const out = new Float32Array(penalty.length)
+  for (let s = 0; s < 64; s++) out.set(penalty.subarray(s * L, s * L + L), (63 - s) * L)
+  return out
 }
 
 /** Serialises templates for settings storage. */
