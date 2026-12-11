@@ -8,14 +8,15 @@ import type { Settings } from '../shared/types'
 
 interface StoredFile {
   settings: Partial<Settings>
-  apiKey?: string
+  /** Install token for the Ask server, encrypted with safeStorage when available. */
+  aiToken?: string
   bar?: { x: number; y: number }
   /** Where the user dragged the panel; unset means "next to the board". */
   panel?: { x: number; y: number }
   templates?: unknown
 }
 
-/** Settings persisted as JSON in userData. The API key is encrypted with safeStorage. */
+/** Settings persisted as JSON in userData. The Ask install token is encrypted with safeStorage. */
 export class SettingsStore {
   private file: string
   private data: StoredFile
@@ -27,6 +28,12 @@ export class SettingsStore {
       this.data = JSON.parse(readFileSync(file, 'utf8')) as StoredFile
     } catch {
       this.data = { settings: {} }
+    }
+    // Ask used to take an Anthropic API key. It runs on Rooky's server now, so drop any saved key.
+    const stored = this.data as StoredFile & { apiKey?: string }
+    if (stored.apiKey) {
+      delete stored.apiKey
+      this.save()
     }
     const old = this.data.settings as Record<string, unknown>
     if ('showPanel' in old || 'showEvalBar' in old || 'showBadges' in old) {
@@ -45,14 +52,12 @@ export class SettingsStore {
       ...base,
       ...stored,
       shortcuts: { ...base.shortcuts, ...(stored.shortcuts ?? {}) },
-      customModes: cleanModes(stored.customModes),
-      hasApiKey: Boolean(this.data.apiKey) || Boolean(process.env['ANTHROPIC_API_KEY'])
+      customModes: cleanModes(stored.customModes)
     }
   }
 
   set(patch: Partial<Settings>): Settings {
-    const { hasApiKey: _ignored, ...rest } = patch
-    this.data.settings = { ...this.data.settings, ...rest }
+    this.data.settings = { ...this.data.settings, ...patch }
     this.save()
     const next = this.get()
     for (const l of this.listeners) l(next)
@@ -64,26 +69,22 @@ export class SettingsStore {
     return () => this.listeners.delete(listener)
   }
 
-  setApiKey(key: string | null): Settings {
-    if (!key) delete this.data.apiKey
-    else if (safeStorage.isEncryptionAvailable()) {
-      this.data.apiKey = safeStorage.encryptString(key).toString('base64')
-    } else {
-      throw new Error('Secure storage is not available on this system')
+  getAiToken(): string | null {
+    const t = this.data.aiToken
+    if (!t) return null
+    if (!t.startsWith('enc:')) return t
+    try {
+      return safeStorage.decryptString(Buffer.from(t.slice(4), 'base64'))
+    } catch {
+      return null
     }
-    this.save()
-    return this.get()
   }
 
-  getApiKey(): string | null {
-    if (this.data.apiKey) {
-      try {
-        return safeStorage.decryptString(Buffer.from(this.data.apiKey, 'base64'))
-      } catch {
-        return null
-      }
-    }
-    return process.env['ANTHROPIC_API_KEY'] ?? null
+  setAiToken(token: string | null): void {
+    if (!token) delete this.data.aiToken
+    else if (safeStorage.isEncryptionAvailable()) this.data.aiToken = `enc:${safeStorage.encryptString(token).toString('base64')}`
+    else this.data.aiToken = token
+    this.save()
   }
 
   getBarPosition(): { x: number; y: number } | undefined {

@@ -65,8 +65,7 @@ export function defaultSettings(cpuCount: number): Settings {
     chesscomUsername: '',
     lichessUsername: '',
     shortcuts: { ...DEFAULT_SHORTCUTS },
-    incognito: false,
-    hasApiKey: false
+    incognito: false
   }
 }
 

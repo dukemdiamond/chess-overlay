@@ -1,0 +1,43 @@
+name = "rooky-ai"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# One Durable Object per counter: each install, each registering IP, each day's spend.
+[[durable_objects.bindings]]
+name = "METER"
+class_name = "Meter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Meter"]
+
+# Per-IP burst limit (Workers rate limiting binding). period is 10 or 60 seconds.
+[[ratelimits]]
+name = "IP_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[observability]
+enabled = true
+
+[vars]
+# Any OpenAI-compatible chat completions host. See proxy/README.md for others.
+AI_BASE_URL = "https://api.deepinfra.com/v1/openai"
+AI_MODEL = "openai/gpt-oss-120b"
+AI_REASONING = "true"
+MAX_TOKENS = "1500"
+# Free tier
+FREE_PER_DAY = "20"
+FREE_PER_MONTH = "300"
+MIN_GAP_MS = "3000"
+REGISTER_PER_IP_DAY = "5"
+# Stop answering for the rest of the UTC day once this much is spent.
+DAILY_BUDGET_USD = "5"
+# Dollars per million tokens, for the budget. Set them a little above the host's price.
+PRICE_IN_PER_M = "0.10"
+PRICE_OUT_PER_M = "0.50"
+
+# Secrets, set with `npx wrangler secret put <NAME>`:
+#   TOKEN_SECRET  long random string that signs install tokens
+#   AI_API_KEY    the model host's API key

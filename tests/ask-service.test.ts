@@ -6,53 +6,50 @@ import { EngineManager, findEngine } from '../src/main/engine/manager'
 import { AskService } from '../src/main/ask'
 import { reviewMove } from '@shared/review'
 import { START_FEN } from '@shared/board'
-import { ASK_SYSTEM } from '@shared/ask'
 import { MAX_QUESTION_CHARS, OFF_TOPIC_REPLY } from '@shared/askScope'
 import type { ChatMessage } from '@shared/types'
 
 const enginePath = findEngine('', resolve(import.meta.dirname, '../resources'))
 const withEngine = enginePath ? describe : describe.skip
 
-function sse(events: object[]): string {
-  return events.map((e) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join('')
+function sse(chunks: object[]): string {
+  return chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n'
 }
 
-function message(id: string, content: object[], stop: string): object[] {
-  const start = { type: 'message_start', message: { id, type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }
-  return [start, ...content, { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 20 } }, { type: 'message_stop' }]
-}
+const delta = (d: object, finish: string | null = null) => ({ choices: [{ index: 0, delta: d, finish_reason: finish }] })
 
-/** A fake Messages API: first turn calls engine_analyse, second turn answers in two chunks. */
+/** A fake Ask server: register gives a token; the first chat turn calls engine_analyse, the second answers in two chunks. */
 function fakeApi(bodies: unknown[]): Server {
   return createServer((req, res) => {
     let raw = ''
     req.on('data', (c) => (raw += c))
     req.on('end', () => {
+      if (req.url === '/v1/register') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ token: 'fresh-token' }))
+        return
+      }
       const body = JSON.parse(raw)
       bodies.push(body)
-      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'x-rooky-left-today': '19' })
       if (bodies.length === 1) {
-        const input = JSON.stringify({ fen: START_FEN, moves: ['e4', 'f6'] })
+        const args = JSON.stringify({ fen: START_FEN, moves: ['e4', 'f6'] })
         res.end(
-          sse(
-            message('msg_1', [
-              { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'engine_analyse', input: {} } },
-              { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: input.slice(0, 20) } },
-              { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: input.slice(20) } },
-              { type: 'content_block_stop', index: 0 }
-            ], 'tool_use')
-          )
+          sse([
+            delta({ role: 'assistant', content: null, reasoning_content: 'thinking' }),
+            delta({ tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'engine_analyse', arguments: args.slice(0, 20) } }] }),
+            delta({ tool_calls: [{ index: 0, function: { arguments: args.slice(20) } }] }),
+            delta({}, 'tool_calls')
+          ])
         )
       } else {
         res.end(
-          sse(
-            message('msg_2', [
-              { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-              { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'f6 weakens the king. ' } },
-              { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'After 2.Qh5+ g6 White is better.' } },
-              { type: 'content_block_stop', index: 0 }
-            ], 'end_turn')
-          )
+          sse([
+            delta({ content: 'f6 weakens the king. ' }),
+            delta({ content: 'After 2.Qh5+ g6 White is better.' }),
+            delta({}, 'stop'),
+            { choices: [], usage: { prompt_tokens: 900, completion_tokens: 80 } }
+          ])
         )
       }
     })
@@ -63,18 +60,15 @@ withEngine('AskService', () => {
   const engine = new EngineManager(() => ({ path: enginePath!, threads: 1, hashMb: 16 }))
   const bodies: unknown[] = []
   const server = fakeApi(bodies)
-  const prevBase = process.env['ANTHROPIC_BASE_URL']
+  let base = ''
 
   beforeAll(async () => {
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
-    const port = (server.address() as { port: number }).port
-    process.env['ANTHROPIC_BASE_URL'] = `http://127.0.0.1:${port}`
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
   })
   afterAll(() => {
     server.close()
     engine.shutdown()
-    if (prevBase === undefined) delete process.env['ANTHROPIC_BASE_URL']
-    else process.env['ANTHROPIC_BASE_URL'] = prevBase
   })
 
   it('streams an answer, runs the engine tool and saves the chat', async () => {
@@ -88,10 +82,11 @@ withEngine('AskService', () => {
     const statuses: string[] = []
     let done: ChatMessage | null = null
     let error = ''
+    let token: string | null = null
     const ask = new AskService({
       repo,
       engine,
-      apiKey: () => 'test-key',
+      ai: { url: () => base, token: () => token, setToken: (t) => (token = t) },
       effort: () => 'low',
       emit: {
         chunk: (_k, t) => chunks.push(t),
@@ -108,20 +103,21 @@ withEngine('AskService', () => {
     expect(done!.text).toBe('f6 weakens the king. After 2.Qh5+ g6 White is better.')
     expect(done!.evidence?.[0].san.length).toBeGreaterThan(0)
 
-    // first request: cached system prompt, effort, the tool, and the move context
+    expect(token).toBe('fresh-token')
+
+    // first request: just the conversation; the server adds the model, prompt and tool
     const first = bodies[0] as Record<string, any>
-    expect(first.model).toBe('claude-opus-5-5')
-    expect(first.system[0].cache_control).toEqual({ type: 'ephemeral' })
-    expect(first.output_config).toEqual({ effort: 'low' })
-    expect(first.tools[0].name).toBe('engine_analyse')
+    expect(Object.keys(first).sort()).toEqual(['effort', 'messages'])
+    expect(first.effort).toBe('low')
     expect(first.messages[0].content).toContain('Move: e4 by White (move 1)')
     expect(first.messages[0].content).toContain('Question: Why is e4 good?')
 
-    // second request carries the Stockfish result for the position after 1.e4 f6
+    // second request carries the tool call and the Stockfish result for the position after 1.e4 f6
     const second = bodies[1] as Record<string, any>
-    const result = second.messages.at(-1).content[0]
-    expect(result.type).toBe('tool_result')
-    expect(JSON.stringify(result.content)).toContain('rnbqkbnr/ppppp1pp/5p2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2')
+    expect(second.messages[1]).toMatchObject({ role: 'assistant', tool_calls: [{ id: 'call_1', function: { name: 'engine_analyse' } }] })
+    const result = second.messages.at(-1)
+    expect(result).toMatchObject({ role: 'tool', tool_call_id: 'call_1' })
+    expect(result.content).toContain('rnbqkbnr/ppppp1pp/5p2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2')
 
     const saved = repo.getChat(id, 0)
     expect(saved.map((m) => m.role)).toEqual(['user', 'assistant'])
@@ -135,17 +131,21 @@ describe('AskService scope check', () => {
     let raw = ''
     req.on('data', (c) => (raw += c))
     req.on('end', () => {
-      requests.push({ auth: req.headers['authorization'] as string | undefined, body: JSON.parse(raw) })
-      res.writeHead(200, { 'content-type': 'text/event-stream' })
-      res.end(
-        sse(
-          message('msg_p', [
-            { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-            { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'e4 takes the center.' } },
-            { type: 'content_block_stop', index: 0 }
-          ], 'end_turn')
-        )
-      )
+      const auth = req.headers['authorization'] as string | undefined
+      requests.push({ auth, body: raw ? JSON.parse(raw) : null })
+      if (auth === 'Bearer stale-token') {
+        res.writeHead(401, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ error: 'auth', message: 'Your install token was not accepted.' }))
+      } else if (req.url === '/v1/register') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ token: 'install-token' }))
+      } else if (auth === 'Bearer spent-token') {
+        res.writeHead(429, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ error: 'quota', message: "You've used today's free questions. More tomorrow." }))
+      } else {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.end(sse([delta({ content: 'e4 takes the center.' }), delta({}, 'stop')]))
+      }
     })
   })
   let baseURL = ''
@@ -158,17 +158,17 @@ describe('AskService scope check', () => {
     server.close()
   })
 
-  function setup() {
+  function setup(start: string | null = 'install-token') {
     const repo = new Repo(':memory:')
     const id = repo.createGame({ startedAt: 1, source: 'screen', playerColor: 'w', initialFen: START_FEN })
     const a = { fen: START_FEN, depth: 12, lines: [{ multipv: 1, depth: 12, score: { cp: 30 }, pv: ['e2e4'] }] }
     repo.putMove(id, reviewMove({ ply: 0, fenBefore: START_FEN, uci: 'e2e4', before: a, after: null }))
+    let token: string | null = start
     const out = { chunks: [] as string[], done: [] as ChatMessage[], errors: [] as string[] }
     const ask = new AskService({
       repo,
       engine: {} as EngineManager,
-      apiKey: () => null,
-      proxy: () => ({ baseURL, token: 'install-token' }),
+      ai: { url: () => baseURL, token: () => token, setToken: (v) => (token = v) },
       effort: () => 'low',
       emit: {
         chunk: (_k, t) => out.chunks.push(t),
@@ -177,7 +177,7 @@ describe('AskService scope check', () => {
         error: (_k, e) => out.errors.push(e)
       }
     })
-    return { repo, id, ask, out }
+    return { repo, id, ask, out, token: () => token }
   }
 
   it('answers an off-topic question locally, without an API call or saving it', async () => {
@@ -199,15 +199,30 @@ describe('AskService scope check', () => {
     expect(out.errors[0]).toMatch(/under \d+ characters/)
   })
 
-  it('sends chess questions through the proxy with the install token', async () => {
+  it('sends chess questions to the server with the install token', async () => {
     const { repo, id, ask, out } = setup()
     requests.length = 0
     await ask.send({ gameId: id, ply: 0, question: 'why not d4?' })
     expect(out.errors).toEqual([])
     expect(requests).toHaveLength(1)
     expect(requests[0].auth).toBe('Bearer install-token')
-    expect(requests[0].body.system[0].text).toBe(ASK_SYSTEM)
+    expect(requests[0].body).not.toHaveProperty('system')
     expect(out.done[0].text).toBe('e4 takes the center.')
     expect(repo.getChat(id, 0).map((m) => m.role)).toEqual(['user', 'assistant'])
+  })
+
+  it('registers again when the token is refused', async () => {
+    const { id, ask, out, token } = setup('stale-token')
+    requests.length = 0
+    await ask.send({ gameId: id, ply: 0, question: 'why not d4?' })
+    expect(out.errors).toEqual([])
+    expect(requests.map((r) => r.auth)).toEqual(['Bearer stale-token', undefined, 'Bearer install-token'])
+    expect(token()).toBe('install-token')
+  })
+
+  it("shows the server's message when the free questions run out", async () => {
+    const { id, ask, out } = setup('spent-token')
+    await ask.send({ gameId: id, ply: 0, question: 'why not d4?' })
+    expect(out.errors).toEqual(["You've used today's free questions. More tomorrow."])
   })
 })
