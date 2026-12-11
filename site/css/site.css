@@ -879,6 +879,71 @@ h1 {
   color: #b9bfca;
 }
 
+.end-rook {
+  position: relative;
+  width: 64px;
+  margin: 0 auto 28px;
+}
+
+.end-rook .end-mascot {
+  --rook-face: var(--bg-deep);
+  display: block;
+  width: 100%;
+  color: #ece8df;
+  transition: transform 600ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 300ms;
+}
+
+.end-cta .end-say {
+  position: absolute;
+  left: calc(100% + 18px);
+  top: 4px;
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 16px 16px 16px 4px;
+  background: #ece8df;
+  color: #0e1726;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform-origin: 0 100%;
+  transition: opacity 300ms 450ms, transform 450ms cubic-bezier(0.3, 1.4, 0.5, 1) 450ms;
+}
+
+.end-rook.pre .end-mascot {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+.end-rook.pre .end-say {
+  opacity: 0;
+  transform: scale(0.6);
+  transition: none;
+}
+
+@media (max-width: 600px) {
+  .end-rook {
+    width: auto;
+  }
+  .end-rook .end-mascot {
+    width: 64px;
+    margin: 0 auto;
+  }
+  .end-cta .end-say {
+    position: static;
+    display: inline-block;
+    margin-top: 16px;
+    border-radius: 16px;
+    transform-origin: 50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end-mascot,
+  .end-say {
+    transition: none;
+  }
+}
+
 .end-cta .end-alt {
   margin: 18px 0 0;
   font-size: 14px;
@@ -2978,7 +3043,7 @@ h1 {
   }
 }
 
-/* ---- the end: the word Rooky rises, and Rooky pops out of it (js/endgame.js) ----
+/* ---- the end: the word Rooky in gold lines rises letter by letter (js/endgame.js) ----
    The footer is held above the scene and slides up off it as you scroll. */
 .sheet {
   z-index: 2;
@@ -3068,22 +3133,6 @@ h1 {
   color: rgba(236, 232, 223, 0.7);
 }
 
-.gg-line {
-  position: relative;
-  z-index: 2;
-  margin: clamp(10px, 4vh, 40px) 0 0;
-  text-align: center;
-  font-size: clamp(24px, 3vw, 40px);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-
-.gg-line em {
-  font-style: normal;
-  color: #f3c46e;
-}
-
 .gg-word {
   position: absolute;
   z-index: 1;
@@ -3108,11 +3157,15 @@ h1 {
 
 .gg-letters > span {
   display: block;
-  /* a board in the letters: cream squares on sand */
-  background: repeating-conic-gradient(#efebe3 0 25%, #ddd5c6 0 50%) 0 0 / 0.2em 0.2em;
+  /* one gold to coral gradient across the word (each letter gets its slice, set in endgame.js),
+     cut into thin lines */
+  background: linear-gradient(90deg, #f3c46e, #f0a35e 55%, #e0675a) var(--gx, 0) 0 / var(--gw, 100%) 100% no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  --lines: repeating-linear-gradient(#000 0 max(2px, 0.011em), transparent 0 max(5px, 0.024em));
+  -webkit-mask-image: var(--lines);
+  mask-image: var(--lines);
   will-change: transform;
 }
 
@@ -3121,64 +3174,9 @@ h1 {
   height: 0;
 }
 
-.gg-perch {
-  position: absolute;
-  --h: 200px;
-}
-
-.gg-hole {
-  position: absolute;
-  left: calc(var(--h) * -0.75);
-  bottom: 0;
-  width: calc(var(--h) * 1.5);
-  height: calc(var(--h) * 1.25);
-  overflow: hidden;
-}
-
-.gg-rooky {
-  --rook-face: var(--gg-bg);
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  width: calc(var(--h) * 103 / 144);
-  color: #f3c46e;
-  transform: translate(-50%, 104%);
-}
-
-.gg-rooky .mascot {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.gg.still .gg-rooky {
-  transform: translateX(-50%);
-}
-
-.gg-bits {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-
-.gg-bits i {
-  position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: #f3c46e;
-}
-
-.gg-bits i.cream {
-  background: #ece8df;
-}
-
 @media (max-width: 700px) {
   .gg {
-    --gg-h: clamp(380px, 118vw, 560px);
+    --gg-h: clamp(260px, 72vw, 380px);
   }
 
   .gg-top p {

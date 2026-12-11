@@ -797,18 +797,33 @@ if (/Windows/.test(navigator.userAgent)) {
   for (const line of $$('.dl-alt')) line.innerHTML = 'Windows 10 and 11, in beta. Also for <a href="https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-arm64.dmg">Mac</a> and <a href="https://github.com/dukemdiamond/rooky/releases/latest/download/Rooky-x64.dmg">Intel Macs</a>.'
 }
 
-// the end of the page: the word Rooky rises, and Rooky pops up out of it
-const scene = $('.gg')
-if (scene) {
-  const rooky = startEndgame({ footer: $('.end'), scene, spacer: $('.gg-space'), reduceMotion, mascot })
-  // he winks while you point at the download button
-  let before = rooky.face
-  $('.cta-solo')?.addEventListener('pointerenter', () => {
-    before = rooky.face
-    rooky.set('wink')
-  })
-  $('.cta-solo')?.addEventListener('pointerleave', () => rooky.set(before))
+// the footer rook: pops up when you reach it, winks, then says its line
+const endRook = $('.end-rook')
+if (endRook) {
+  const rook = mascot($('.mascot', endRook))
+  $('.end .cta-solo')?.addEventListener('pointerenter', () => rook.set('happy'))
+  $('.end .cta-solo')?.addEventListener('pointerleave', () => rook.set('idle'))
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    endRook.classList.add('pre')
+    const io = new IntersectionObserver(
+      async ([e]) => {
+        if (!e.isIntersecting) return
+        io.disconnect()
+        endRook.classList.remove('pre')
+        await wait(650)
+        rook.set('wink')
+        await wait(900)
+        if (rook.face === 'wink') rook.set('idle')
+      },
+      { threshold: 0.6 }
+    )
+    io.observe(endRook)
+  }
 }
+
+// the end of the page: the word Rooky rises
+const scene = $('.gg')
+if (scene) startEndgame({ footer: $('.end'), scene, spacer: $('.gg-space'), reduceMotion })
 
 // the sand under the page moves with the pointer
 const sandHost = document.querySelector('.sand')

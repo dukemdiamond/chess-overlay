@@ -86,11 +86,14 @@ export function GameReview({
   const [flipped, setFlipped] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [showLines, setShowLines] = useState(() => localStorage.getItem('az-lines') !== 'off')
+  /** The small board that plays out the line under the move. */
+  const [lineBoard, setLineBoard] = useState(() => localStorage.getItem('az-line-board') !== 'off')
   /** Trying to find a better move than a mistake. */
   const [retry, setRetry] = useState<Retry | null>(null)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => localStorage.setItem('az-lines', showLines ? 'on' : 'off'), [showLines])
+  useEffect(() => localStorage.setItem('az-line-board', lineBoard ? 'on' : 'off'), [lineBoard])
 
   const loadGame = useCallback(
     (keepPly: boolean) => {
@@ -478,7 +481,10 @@ export function GameReview({
               />
             ) : current && !explore ? (
               <div className="az-explain">
-                <MoveExplain move={current} orientation={orientation} idPrefix="az" player={game.source === 'pgn-import' ? null : game.playerColor} />
+                <MoveExplain move={current} orientation={orientation} idPrefix="az"
+                  player={game.source === 'pgn-import' ? null : game.playerColor}
+                  lineBoard={{ on: lineBoard, set: setLineBoard }}
+                />
                 {isBad(current.grade) && current.bestUci ? (
                   <button className="btn az-retry-btn" onClick={startRetry}>
                     Retry this move
