@@ -426,7 +426,14 @@ app.whenReady().then(() => {
     ids.flatMap((id) => {
       const g = chesscomGames.get(id)
       if (!g) return []
-      return games.importPgn(g.pgn, { source: 'chesscom', player: username, externalId: g.id, startedAt: g.endTime })
+      return games.importPgn(g.pgn, {
+        source: 'chesscom',
+        player: username,
+        externalId: g.id,
+        startedAt: g.endTime,
+        timeClass: g.timeClass,
+        how: g.how
+      })
     })
   )
   const players = new PlayerLookup(chesscom, repo, () => settings.get().chesscomUsername, notifyGames)
@@ -449,7 +456,14 @@ app.whenReady().then(() => {
     ids.flatMap((id) => {
       const g = lichessGames.get(id)
       if (!g) return []
-      return games.importPgn(g.pgn, { source: 'lichess', player: username, externalId: g.id, startedAt: g.startTime ?? g.endTime })
+      return games.importPgn(g.pgn, {
+        source: 'lichess',
+        player: username,
+        externalId: g.id,
+        startedAt: g.startTime ?? g.endTime,
+        timeClass: g.timeClass,
+        how: g.how
+      })
     })
   )
 

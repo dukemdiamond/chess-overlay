@@ -8,6 +8,8 @@ export interface ParsedGame {
   headers: Record<string, string>
   initialFen: string
   ucis: string[]
+  /** Position after the last move. */
+  finalFen: string
   result: GameResult
 }
 
@@ -52,6 +54,7 @@ export function parsePgn(text: string): ParsedGame[] {
       headers,
       initialFen,
       ucis: history.map((m) => m.from + m.to + (m.promotion ?? '')),
+      finalFen: chess.fen(),
       result: toResult(headers['Result'])
     }
   })
