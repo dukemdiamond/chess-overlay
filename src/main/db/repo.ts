@@ -292,6 +292,17 @@ export class Repo {
   }
 
   /** Finished live games not linked to chess.com yet that overlap [from, to], for matching against chess.com games. */
+  /** Live games linked to a site game that have no time control yet. */
+  linkedWithoutTimeClass(): number[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id FROM games WHERE user_id = ? AND source = 'screen' AND external_id IS NOT NULL AND time_class IS NULL
+           AND duplicate_of IS NULL AND ended_at IS NOT NULL`
+      )
+      .all(this.userId) as { id: number }[]
+    return rows.map((r) => r.id)
+  }
+
   unlinkedLiveGames(from: number, to: number): number[] {
     const rows = this.db
       .prepare(

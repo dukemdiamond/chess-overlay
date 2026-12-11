@@ -159,97 +159,102 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
     setEditId(r.id)
     void save(r.next)
   }
+  const blurb = mode.id === 'all' ? 'Everything on.' : mode.id === 'learn' ? 'No eval bar. Only your moves are graded.' : null
   return (
     <>
-      <Group title="Mode">
-        {allModes(s).map((m) => (
-          <div key={m.id} className={`st-row st-mode ${m.id === mode.id ? 'editing' : ''}`} onClick={() => setEditId(m.id)}>
-            <span className={`st-radio ${m.id === active.id ? 'on' : ''}`} />
+      <section className="st-group">
+        <div className="st-card st-modes">
+          {/* pick a mode here; its options are right below, in the same card */}
+          <div className="st-mode-tabs" role="tablist" aria-label="Modes">
+            {allModes(s).map((m) => (
+              <button
+                key={m.id}
+                role="tab"
+                aria-selected={m.id === mode.id}
+                className={`st-mode-tab ${m.id === mode.id ? 'on' : ''}`}
+                onClick={() => setEditId(m.id)}
+              >
+                {m.id === active.id ? <span className="st-mode-dot" aria-label="In use" /> : null}
+                {m.name}
+              </button>
+            ))}
+            <button className="st-mode-tab add" onClick={() => edit(addMode)} aria-label="New mode">
+              + New
+            </button>
+          </div>
+          <div className="st-row st-mode-head">
             <div className="st-row-text">
-              {isBuiltin(m.id) ? (
-                <div className="st-row-title">{m.name}</div>
+              {builtin ? (
+                <div className="st-row-title">{mode.name}</div>
               ) : (
                 <input
+                  key={mode.id}
                   className="st-mode-name"
-                  defaultValue={m.name}
+                  defaultValue={mode.name}
                   maxLength={24}
                   aria-label="Mode name"
-                  onClick={(e) => e.stopPropagation()}
-                  onFocus={() => setEditId(m.id)}
-                  onBlur={(e) => void save(renameMode(s, m.id, e.target.value))}
+                  onBlur={(e) => void save(renameMode(s, mode.id, e.target.value))}
                   onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 />
               )}
-              {m.id === 'all' ? <div className="st-row-sub">Everything on.</div> : null}
-              {m.id === 'learn' ? <div className="st-row-sub">No eval bar. Only your moves are graded.</div> : null}
+              <div className="st-row-sub">
+                {builtin ? `Built in. Changing anything makes a copy, so ${mode.name} stays as it is.` : (blurb ?? 'Your mode. Click the name to rename it.')}
+              </div>
             </div>
-            {m.id === active.id ? (
-              <span className="st-mode-active">Active</span>
-            ) : (
-              <button
-                className="btn"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  void save({ modeId: m.id })
-                }}
-              >
-                Set as active
-              </button>
-            )}
-            {isBuiltin(m.id) ? null : (
-              <button
-                className="btn st-mode-delete"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (editId === m.id) setEditId(active.id === m.id ? 'all' : active.id)
-                  void save(deleteMode(s, m.id))
-                }}
-              >
-                Delete
-              </button>
-            )}
+            <div className="st-row-control">
+              {mode.id === active.id ? (
+                <span className="st-mode-active">In use</span>
+              ) : (
+                <button className="btn primary" onClick={() => void save({ modeId: mode.id })}>
+                  Use this mode
+                </button>
+              )}
+              {builtin ? null : (
+                <button
+                  className="btn st-mode-delete"
+                  onClick={() => {
+                    setEditId(active.id === mode.id ? 'all' : active.id)
+                    void save(deleteMode(s, mode.id))
+                  }}
+                >
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
-        ))}
-        <div className="st-row">
-          <button className="btn" onClick={() => edit(addMode)}>
-            New mode
-          </button>
-        </div>
-      </Group>
-      <Group title={`What ${mode.name} shows`}>
-        {VIEW_ORDER.map((key) => (
-          <Row key={key} className={PANEL_PARTS.has(key) && !mode.view.panel ? 'st-dim' : ''} title={VIEW_LABELS[key].title} sub={VIEW_LABELS[key].sub}>
-            <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => edit((m) => setViewOption(m, key, v))} />
+          {VIEW_ORDER.map((key) => (
+            <Row key={key} className={PANEL_PARTS.has(key) && !mode.view.panel ? 'st-dim' : ''} title={VIEW_LABELS[key].title} sub={VIEW_LABELS[key].sub}>
+              <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => edit((m) => setViewOption(m, key, v))} />
+            </Row>
+          ))}
+          <Row title={VIEW_LABELS.side.title} sub={VIEW_LABELS.side.sub}>
+            <select aria-label={VIEW_LABELS.side.title} value={mode.view.side} onChange={(e) => edit((m) => setViewOption(m, 'side', e.target.value as SideFilter))}>
+              {SIDE_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
           </Row>
-        ))}
-        <Row title={VIEW_LABELS.side.title} sub={VIEW_LABELS.side.sub}>
-          <select aria-label={VIEW_LABELS.side.title} value={mode.view.side} onChange={(e) => edit((m) => setViewOption(m, 'side', e.target.value as SideFilter))}>
-            {SIDE_FILTERS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </Row>
-        <Row title="Elo cap" sub={mode.eloCap ? `Suggests what Stockfish playing at ${mode.eloCap} would play, not the engine's best move.` : "Suggest moves a player at this rating would find. Grades don't change."}>
-          <select
-            aria-label="Elo cap"
-            value={mode.eloCap ?? ''}
-            onChange={(e) => {
-              const cap = e.target.value ? Number(e.target.value) : null
-              edit((m) => setEloCap(m, cap))
-            }}
-          >
-            <option value="">Off</option>
-            {ELO_CAPS.map((e) => (
-              <option key={e} value={e}>
-                {e}
-              </option>
-            ))}
-          </select>
-        </Row>
-      </Group>
-      {builtin ? <p className="st-note">Changing anything here makes a new mode, so {mode.name} stays as it is. Set the new one as active to use it.</p> : null}
+          <Row title="Elo cap" sub={mode.eloCap ? `Suggests what Stockfish playing at ${mode.eloCap} would play, not the engine's best move.` : "Suggest moves a player at this rating would find. Grades don't change."}>
+            <select
+              aria-label="Elo cap"
+              value={mode.eloCap ?? ''}
+              onChange={(e) => {
+                const cap = e.target.value ? Number(e.target.value) : null
+                edit((m) => setEloCap(m, cap))
+              }}
+            >
+              <option value="">Off</option>
+              {ELO_CAPS.map((e) => (
+                <option key={e} value={e}>
+                  {e}
+                </option>
+              ))}
+            </select>
+          </Row>
+        </div>
+      </section>
     </>
   )
 }
