@@ -821,9 +821,9 @@ if (endRook) {
   }
 }
 
-// the end of the page: the word Rooky rises
-const scene = $('.gg')
-if (scene) startEndgame({ footer: $('.end'), scene, spacer: $('.gg-space'), reduceMotion })
+// the bottom of the footer: the word Rooky rises
+const ggWord = $('.gg-word')
+if (ggWord) startEndgame({ word: ggWord, reduceMotion })
 
 // the sand under the page moves with the pointer
 const sandHost = document.querySelector('.sand')
