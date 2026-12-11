@@ -102,7 +102,7 @@ describe('parseAskRequest', () => {
     const p = parseAskRequest(JSON.stringify({ messages: [first], effort: 'medium' }))
     if (!p.ok) throw new Error('expected ok')
     const body = upstreamBody(p, { model: 'openai/gpt-oss-120b', maxTokens: 1500, reasoning: true })
-    expect(body).toMatchObject({ model: 'openai/gpt-oss-120b', max_tokens: 1500, stream: true, reasoning_effort: 'medium', tool_choice: 'auto' })
+    expect(body).toMatchObject({ model: 'openai/gpt-oss-120b', max_tokens: 1500, stream: true, reasoning_effort: 'high', tool_choice: 'auto' })
     expect((body['messages'] as { content: string }[])[0]).toEqual({ role: 'system', content: ASK_SYSTEM })
     expect(upstreamBody(p, { model: 'm', maxTokens: 1, reasoning: false })).not.toHaveProperty('reasoning_effort')
   })

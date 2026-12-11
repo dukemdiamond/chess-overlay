@@ -1,5 +1,6 @@
 import { GAME } from './game.js'
 import { startSand } from './sand.js'
+import { startEndgame } from './endgame.js'
 
 const $ = (s, el = document) => el.querySelector(s)
 const $$ = (s, el = document) => [...el.querySelectorAll(s)]
@@ -789,28 +790,17 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
   }
 }
 
-// the footer rook: pops up when you reach it, winks, then says its line
-const endRook = $('.end-rook')
-if (endRook) {
-  const rook = mascot($('.mascot', endRook))
-  $('.cta-solo')?.addEventListener('pointerenter', () => rook.set('happy'))
-  $('.cta-solo')?.addEventListener('pointerleave', () => rook.set('idle'))
-  if (!reduceMotion && 'IntersectionObserver' in window) {
-    endRook.classList.add('pre')
-    const io = new IntersectionObserver(
-      async ([e]) => {
-        if (!e.isIntersecting) return
-        io.disconnect()
-        endRook.classList.remove('pre')
-        await wait(650)
-        rook.set('wink')
-        await wait(900)
-        if (rook.face === 'wink') rook.set('idle')
-      },
-      { threshold: 0.6 }
-    )
-    io.observe(endRook)
-  }
+// the end of the page: pieces rise onto a board, and Rooky stands up front
+const scene = $('.gg')
+if (scene) {
+  const rooky = startEndgame({ footer: $('.end'), scene, spacer: $('.gg-space'), reduceMotion, mascot })
+  // he winks while you point at the download button
+  let before = rooky.face
+  $('.cta-solo')?.addEventListener('pointerenter', () => {
+    before = rooky.face
+    rooky.set('wink')
+  })
+  $('.cta-solo')?.addEventListener('pointerleave', () => rooky.set(before))
 }
 
 // the sand under the page moves with the pointer
