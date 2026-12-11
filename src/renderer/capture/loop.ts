@@ -10,6 +10,7 @@ import {
   guessBottom,
   learnTemplates,
   looksLikeStart,
+  orientPenalty,
   readBoard,
   serializeTemplates,
   toPlacement,
@@ -71,6 +72,26 @@ async function fakeStream(fake: NonNullable<CaptureCommand['fakeFrames']>): Prom
   return c.captureStream(20)
 }
 
+/**
+ * True if `b` is the locked board moved by about one or two whole squares at the same size.
+ * A real board doesn't jump by exactly a square; the grid finder matching one file or rank
+ * off does (a dragged piece or a popup can hide an edge). Read that way, every square shows
+ * its neighbor and the game looks like a different one.
+ */
+function slipped(lock: BoardRect, b: BoardRect): boolean {
+  if (Math.abs(b.size - lock.size) > lock.size * 0.03) return false
+  const sq = lock.size / 8
+  const steps = (d: number) => {
+    const n = Math.round(Math.abs(d) / sq)
+    return n >= 1 && n <= 2 && Math.abs(Math.abs(d) - n * sq) < sq * 0.15 ? n : Math.abs(d) < sq * 0.15 ? 0 : -1
+  }
+  const sx = steps(b.x - lock.x)
+  const sy = steps(b.y - lock.y)
+  return sx >= 0 && sy >= 0 && sx + sy > 0
+}
+/** A slip this many checks in a row (about 1.5 s apart) is a real move of the board after all. */
+const SLIP_CHECKS = 4
+
 /** A board more covered than this by our own windows is ours, not the game's. */
 const MASKED_MAX = 0.5
 /** How long the last good board keeps a much smaller one from taking over. */
@@ -96,6 +117,8 @@ export class CaptureLoop {
   private lastChange = 0
   private lastCheck = 0
   private misses = 0
+  /** Checks in a row that found the board a whole square or two away from the lock. */
+  private slips = 0
   private lastTemplatesSent = 0
   /** Square colors of the locked board, to tell whether it's still there when detection misses. */
   private lockColors: ReturnType<typeof boardColors> | null = null
@@ -155,6 +178,7 @@ export class CaptureLoop {
 
   private unlock(): void {
     this.lock = null
+    this.slips = 0
     this.lockColors = null
     this.lastSig = null
     this.last = null
@@ -184,10 +208,15 @@ export class CaptureLoop {
         // a board under our own windows (the tactic or panel board) is never the game
         if (this.lock && this.maskedShare(this.lock, fw, fh) > MASKED_MAX) this.unlock()
       }
+      if (found && this.lock && slipped(this.lock, found) && ++this.slips < SLIP_CHECKS) {
+        // the grid matched a square or two off: keep reading where the board was
+        found = this.lock
+      } else if (found && this.lock && !slipped(this.lock, found)) this.slips = 0
       if (found) {
         this.misses = 0
         const l = this.lock
         if (!l || Math.abs(l.x - found.x) > 2 || Math.abs(l.y - found.y) > 2 || Math.abs(l.size - found.size) > 3) {
+          this.slips = 0
           this.lock = found
           this.lastSig = null
           this.lockColors = null
@@ -202,7 +231,7 @@ export class CaptureLoop {
     }
 
     if (!this.lock) {
-      this.send.report({ board: null, frameWidth: fw, frameHeight: fh, placement: null, confidence: 0, bottom: null, hasTemplates: !!this.templates })
+      this.send.report({ board: null, frameWidth: fw, frameHeight: fh, placement: null, confidence: 0, penalty: null, bottom: null, hasTemplates: !!this.templates })
       return 500
     }
 
@@ -232,10 +261,12 @@ export class CaptureLoop {
 
     let placement: string | null = null
     let confidence = 0
+    let penalty: Float32Array | null = null
     if (this.templates) {
       const r = readBoard(feats, this.templates)
       this.bottom ??= guessBottom(r.screen)
       placement = toPlacement(r.screen, this.bottom)
+      penalty = orientPenalty(r.penalty, this.bottom)
       confidence = r.confidence
       // a poor reading may mean the board moved; look again on the next frame
       if (confidence < 0.1) this.lastCheck = 0
@@ -247,6 +278,7 @@ export class CaptureLoop {
       frameHeight: fh,
       placement,
       confidence,
+      penalty,
       bottom: this.bottom,
       hasTemplates: !!this.templates
     }

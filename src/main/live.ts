@@ -47,9 +47,12 @@ export interface LiveDeps {
   endedOnSite?: (gameId: number, rec: { initialFen: string; ucis: string[]; startedAt: number }) => Promise<GameResult | null>
   /** When to ask, counted from the last move; QUIET_CHECKS_MS unless a test shortens it. */
   quietChecksMs?: number[]
+  /** How long a reading must hold before it counts; STABLE_MS unless a test feeds readings instantly. */
+  stableMs?: number
 }
 
-const MIN_CONFIDENCE = 0.2
+/** How long a reading must hold before the tracker acts on it (capture reads about every 100 ms). */
+const STABLE_MS = 180
 /** How long the board may be missing before the overlay hides. */
 const BOARD_GRACE_MS = 4000
 /** After the last move, when to ask the linked sites whether the game is over. */
@@ -61,7 +64,7 @@ export const QUIET_CHECKS_MS = [8_000, 20_000, 45_000, 90_000, 180_000, 300_000,
  * played its "before" analysis is usually done already.
  */
 export class LiveService {
-  private tracker = new GameTracker()
+  private tracker: GameTracker
   private run: Run | null = null
   /** The game that just ended, still shown until the next one starts. */
   private lastRun: Run | null = null
@@ -80,7 +83,9 @@ export class LiveService {
   private lastEvalAt = 0
   private quiet: ReturnType<typeof setTimeout> | null = null
 
-  constructor(private deps: LiveDeps) {}
+  constructor(private deps: LiveDeps) {
+    this.tracker = new GameTracker({ stableMs: deps.stableMs ?? STABLE_MS })
+  }
 
   get watching(): boolean {
     return this.watch !== 'paused'
@@ -144,8 +149,10 @@ export class LiveService {
       return
     }
     this.setWatch('watching')
-    if (!r.placement || r.confidence < MIN_CONFIDENCE) return
-    for (const ev of this.tracker.push(r.placement)) this.handle(ev)
+    // every reading goes to the tracker, however unsure: it weighs each square, so one
+    // doubtful square can't hide a move, and a garbled frame fits no position and is ignored
+    if (!r.placement) return
+    for (const ev of this.tracker.push({ placement: r.placement, penalty: r.penalty })) this.handle(ev)
   }
 
   /** Closes the current game; used on quit. Resolves once pending grading is saved. */

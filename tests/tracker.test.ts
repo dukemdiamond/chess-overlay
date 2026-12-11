@@ -118,6 +118,22 @@ describe('GameTracker', () => {
     c.move('Nc3')
     expect(moves(feed(t, [placementFromFen(c.fen())]))).toEqual(['Nc3'])
   })
+  it('recovers from an unexplained jump even when a square flickers', () => {
+    const t = new GameTracker({ lostFrames: 6, lostMs: 0 })
+    feed(t, [START_PLACEMENT])
+    feed(t, placements(['e4', 'e5']))
+    const c = new Chess()
+    for (const s of ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6']) c.move(s)
+    const real = placementFromFen(c.fen())
+    // every other frame one empty square reads as a pawn
+    const flick = real.slice(0, 40) + 'p' + real.slice(41)
+    const ev: TrackerEvent[] = []
+    for (let i = 0; i < 8; i++) ev.push(...t.push(i % 2 ? flick : real))
+    expect(ev).toEqual([{ type: 'lost' }])
+    c.move('Nc3')
+    expect(moves(feed(t, [placementFromFen(c.fen())]))).toEqual(['Nc3'])
+  })
+
   it('does not lose track while a dragged piece is held still', () => {
     const t = new GameTracker()
     feed(t, [START_PLACEMENT])
