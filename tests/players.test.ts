@@ -149,6 +149,27 @@ describe('PlayerLookup', () => {
     return id
   }
 
+  it('finds a game still open on screen that the site lists as over, and links it', async () => {
+    const repo = new Repo(':memory:')
+    const id = liveGame(repo)
+    repo.updateGame(id, { endedAt: null })
+    let listed = false
+    const fetchFn = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ games: listed ? archive.games : archive.games.filter((g: { uuid: string }) => g.uuid !== 'uuid-1002') })
+    })
+    const lookup = new PlayerLookup(new ChessComClient(fetchFn), repo, () => 'TestPlayer', () => {})
+    const rec = { initialFen: START_FEN, ucis: ucisOf('uuid-1002').slice(0, -1), startedAt: T - 15 * 60_000 }
+    // still being played: not in the archive yet
+    expect(await lookup.endedOnSite(id, rec)).toBeNull()
+    listed = true
+    expect(await lookup.endedOnSite(id, rec)).toBe(resultOf(byId('uuid-1002')))
+    expect(repo.getGame(id)!.externalId).toBe('uuid-1002')
+    // the lookup after the game closes has nothing left to do
+    expect(await lookup.afterGame(id, [])).toBe(true)
+  })
+
   it('retries with backoff until the game shows up, then stores names, ratings and link', async () => {
     const repo = new Repo(':memory:')
     const id = liveGame(repo)

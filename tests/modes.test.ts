@@ -5,6 +5,7 @@ import {
   allModes,
   cleanModes,
   deleteMode,
+  editMode,
   fromOldSwitches,
   nextMode,
   eloCapOf,
@@ -132,5 +133,22 @@ describe('modes', () => {
     expect(m.eloCap).toBeNull()
     const [n] = cleanModes([{ id: 'y', name: 'Y', view: {}, eloCap: 1800 }])
     expect(n.eloCap).toBe(1800)
+  })
+})
+
+describe('editMode', () => {
+  it('edits a mode that is not active without switching to it', () => {
+    const s = { modeId: 'all', customModes: [] }
+    const made = editMode(s, 'learn', (m) => setViewOption(m, 'badges', false))
+    expect(made.next.modeId).toBe('all')
+    expect(made.id).not.toBe('learn')
+    const copy = made.next.customModes.find((m) => m.id === made.id)!
+    expect(copy.view.badges).toBe(false)
+    expect(copy.view.evalBar).toBe(false)
+
+    const again = editMode(made.next, made.id, (m) => setEloCap(m, 1400))
+    expect(again.id).toBe(made.id)
+    expect(again.next.modeId).toBe('all')
+    expect(again.next.customModes[0].eloCap).toBe(1400)
   })
 })

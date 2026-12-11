@@ -101,17 +101,18 @@ function Status({ g, review }: { g: GameSummary; review: ReviewProgress | undefi
   return <span className="lib-status">Not reviewed</span>
 }
 
-const TIME_NAME: Record<TimeKind | 'bot', string> = {
+const TIME_NAME: Record<TimeKind | 'bot' | 'screen', string> = {
   bullet: 'Bullet',
   blitz: 'Blitz',
   rapid: 'Rapid',
   classical: 'Classical',
   daily: 'Daily',
-  bot: 'Against a computer'
+  bot: 'Against a computer',
+  screen: 'Recorded from the screen. Time control unknown until the game is found on your linked account.'
 }
 
 /** Small icons for each time control, drawn on a 16-unit grid in currentColor. */
-const TIME_ICON: Record<TimeKind | 'bot', ReactNode> = {
+const TIME_ICON: Record<TimeKind | 'bot' | 'screen', ReactNode> = {
   bullet: (
     <g transform="rotate(45 8 8)">
       <path d="M4.6 9.8V7.4c0-2.6 1.4-4.6 3.4-5.9 2 1.3 3.4 3.3 3.4 5.9v2.4z" />
@@ -140,6 +141,7 @@ const TIME_ICON: Record<TimeKind | 'bot', ReactNode> = {
       />
     </>
   ),
+  screen: <path d="M2.5 2h11A1.5 1.5 0 0 1 15 3.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 10.5v-7A1.5 1.5 0 0 1 2.5 2zm.2 1.7v6.6h10.6V3.7zM5 13.4h6V15H5z" />,
   bot: (
     <>
       <rect x="7.2" y="0.8" width="1.6" height="2.6" rx="0.6" />
@@ -152,14 +154,14 @@ const TIME_ICON: Record<TimeKind | 'bot', ReactNode> = {
 function TimeControl({ g }: { g: GameSummary }) {
   const tc = timeInfo(g.timeControl, g.timeClass)
   const bot = isBotName(g.white) || isBotName(g.black)
-  const kind = bot ? 'bot' : tc?.kind
+  const kind = bot ? 'bot' : (tc?.kind ?? (g.source === 'screen' ? 'screen' : undefined))
   if (!kind) return <span className="lib-tc" />
   return (
     <span className="lib-tc" data-tip={bot && tc ? `${TIME_NAME.bot}, ${TIME_NAME[tc.kind].toLowerCase()}` : TIME_NAME[kind]}>
       <svg className={`lib-tc-icon ${kind}`} viewBox="0 0 16 16" aria-hidden="true">
         {TIME_ICON[kind]}
       </svg>
-      <span>{tc?.label ?? 'Bot'}</span>
+      <span>{tc?.label ?? (kind === 'screen' ? 'Screen' : 'Bot')}</span>
     </span>
   )
 }
@@ -183,7 +185,17 @@ const MARK: Record<'win' | 'loss' | 'draw', { glyph: string; label: string }> = 
 /** Each side's score stacked, then a green plus, red minus or gray equals for the user's result. */
 function Result({ g, mine }: { g: GameSummary; mine: Color | null }) {
   const sc = scores(g.result)
-  if (!sc) return <span className="lib-res" />
+  if (!sc) {
+    // a game recorded from the screen that ended without mate: resigned, flagged or left
+    if (g.endedAt === null) return <span className="lib-res" />
+    return (
+      <span className="lib-res">
+        <span className="lib-mark unknown" role="img" aria-label="Result unknown" data-tip="Result unknown. Link your chess.com or Lichess account to fill it in.">
+          ?
+        </span>
+      </span>
+    )
+  }
   const verdict = resultFor(g.result, mine)
   return (
     <span className="lib-res">

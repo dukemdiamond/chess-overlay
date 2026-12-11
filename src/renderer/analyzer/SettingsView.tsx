@@ -4,7 +4,7 @@ import { GRADE_LABEL, GRADE_ORDER } from '@shared/grading'
 import { GradeBadge } from '../ui/GradeBadge'
 import { ConnectChessCom, ConnectLichess } from './ChessComView'
 import type { Settings, ShortcutAction } from '@shared/types'
-import { activeMode, addMode, allModes, deleteMode, ELO_CAPS, isBuiltin, renameMode, setEloCap, setViewOption, SIDE_FILTERS, VIEW_LABELS, type SideFilter, type ViewSwitch } from '@shared/modes'
+import { activeMode, addMode, allModes, deleteMode, editMode, ELO_CAPS, isBuiltin, renameMode, setEloCap, setViewOption, SIDE_FILTERS, VIEW_LABELS, type ModeSettings, type SideFilter, type ViewSwitch } from '@shared/modes'
 
 type Section = 'general' | 'modes' | 'overlay' | 'engine' | 'keybinds' | 'ai' | 'chesscom' | 'lichess' | 'about'
 
@@ -149,14 +149,22 @@ function toAccelerator(e: KeyboardEvent): string | null {
 }
 
 function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<void> | void }) {
-  const mode = activeMode(s)
+  const active = activeMode(s)
+  // the mode open for editing; editing never changes which mode is active
+  const [editId, setEditId] = useState(active.id)
+  const mode = allModes(s).find((m) => m.id === editId) ?? active
   const builtin = isBuiltin(mode.id)
+  const edit = (fn: (m: ModeSettings) => ModeSettings) => {
+    const r = editMode(s, mode.id, fn)
+    setEditId(r.id)
+    void save(r.next)
+  }
   return (
     <>
       <Group title="Mode">
         {allModes(s).map((m) => (
-          <div key={m.id} className={`st-row st-mode ${m.id === mode.id ? 'on' : ''}`} onClick={() => void save({ modeId: m.id })}>
-            <span className="st-radio" />
+          <div key={m.id} className={`st-row st-mode ${m.id === mode.id ? 'editing' : ''}`} onClick={() => setEditId(m.id)}>
+            <span className={`st-radio ${m.id === active.id ? 'on' : ''}`} />
             <div className="st-row-text">
               {isBuiltin(m.id) ? (
                 <div className="st-row-title">{m.name}</div>
@@ -167,7 +175,7 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
                   maxLength={24}
                   aria-label="Mode name"
                   onClick={(e) => e.stopPropagation()}
-                  onFocus={() => void save({ modeId: m.id })}
+                  onFocus={() => setEditId(m.id)}
                   onBlur={(e) => void save(renameMode(s, m.id, e.target.value))}
                   onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 />
@@ -175,11 +183,25 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
               {m.id === 'all' ? <div className="st-row-sub">Everything on.</div> : null}
               {m.id === 'learn' ? <div className="st-row-sub">No eval bar. Only your moves are graded.</div> : null}
             </div>
+            {m.id === active.id ? (
+              <span className="st-mode-active">Active</span>
+            ) : (
+              <button
+                className="btn"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void save({ modeId: m.id })
+                }}
+              >
+                Set as active
+              </button>
+            )}
             {isBuiltin(m.id) ? null : (
               <button
                 className="btn st-mode-delete"
                 onClick={(e) => {
                   e.stopPropagation()
+                  if (editId === m.id) setEditId(active.id === m.id ? 'all' : active.id)
                   void save(deleteMode(s, m.id))
                 }}
               >
@@ -189,7 +211,7 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
           </div>
         ))}
         <div className="st-row">
-          <button className="btn" onClick={() => void save(addMode(s))}>
+          <button className="btn" onClick={() => edit(addMode)}>
             New mode
           </button>
         </div>
@@ -197,11 +219,11 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
       <Group title={`What ${mode.name} shows`}>
         {VIEW_ORDER.map((key) => (
           <Row key={key} className={PANEL_PARTS.has(key) && !mode.view.panel ? 'st-dim' : ''} title={VIEW_LABELS[key].title} sub={VIEW_LABELS[key].sub}>
-            <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => void save(setViewOption(s, key, v))} />
+            <Switch label={VIEW_LABELS[key].title} on={mode.view[key]} onChange={(v) => edit((m) => setViewOption(m, key, v))} />
           </Row>
         ))}
         <Row title={VIEW_LABELS.side.title} sub={VIEW_LABELS.side.sub}>
-          <select aria-label={VIEW_LABELS.side.title} value={mode.view.side} onChange={(e) => void save(setViewOption(s, 'side', e.target.value as SideFilter))}>
+          <select aria-label={VIEW_LABELS.side.title} value={mode.view.side} onChange={(e) => edit((m) => setViewOption(m, 'side', e.target.value as SideFilter))}>
             {SIDE_FILTERS.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
@@ -213,7 +235,10 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
           <select
             aria-label="Elo cap"
             value={mode.eloCap ?? ''}
-            onChange={(e) => void save(setEloCap(s, e.target.value ? Number(e.target.value) : null))}
+            onChange={(e) => {
+              const cap = e.target.value ? Number(e.target.value) : null
+              edit((m) => setEloCap(m, cap))
+            }}
           >
             <option value="">Off</option>
             {ELO_CAPS.map((e) => (
@@ -224,7 +249,7 @@ function ModesSection({ s, save }: { s: Settings; save: (patch: Partial<Settings
           </select>
         </Row>
       </Group>
-      {builtin ? <p className="st-note">Changing anything here makes a new mode, so {mode.name} stays as it is.</p> : null}
+      {builtin ? <p className="st-note">Changing anything here makes a new mode, so {mode.name} stays as it is. Set the new one as active to use it.</p> : null}
     </>
   )
 }

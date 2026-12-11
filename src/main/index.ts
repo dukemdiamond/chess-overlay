@@ -194,7 +194,8 @@ app.whenReady().then(() => {
         sendMask()
       },
       gamesChanged: notifyGames
-    }
+    },
+    endedOnSite: (gameId, rec) => players.endedOnSite(gameId, rec)
   })
 
   /** The grade badge the overlay draws on the board, in overlay-window DIPs. */
@@ -570,6 +571,10 @@ app.whenReady().then(() => {
   if (!process.env['CHESS_OVERLAY_NO_WATCH']) void startWatching()
   // keep the capture mask current as the Analyzer opens, moves and closes
   setInterval(() => live.watching && sendMask(), 1000)
+  // and right away when the bar or panel changes size (the tactic board opens under the bar)
+  for (const w of [windows.bar, windows.panel]) {
+    for (const ev of ['resize', 'move', 'show', 'hide'] as const) w?.on(ev as 'resize', () => live.watching && sendMask())
+  }
 
   // Save the game in progress before quitting.
   let closing = false

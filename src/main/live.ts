@@ -40,11 +40,20 @@ export interface LiveDeps {
     /** A game with `plies` moves ended and was saved; the bar offers its review. */
     ended?: (gameId: number, plies: number) => void
   }
+  /**
+   * The result if a linked chess.com or Lichess account already lists this open
+   * game as over: resignations, timeouts and agreed draws leave the board as it was.
+   */
+  endedOnSite?: (gameId: number, rec: { initialFen: string; ucis: string[]; startedAt: number }) => Promise<GameResult | null>
+  /** When to ask, counted from the last move; QUIET_CHECKS_MS unless a test shortens it. */
+  quietChecksMs?: number[]
 }
 
 const MIN_CONFIDENCE = 0.2
 /** How long the board may be missing before the overlay hides. */
 const BOARD_GRACE_MS = 4000
+/** After the last move, when to ask the linked sites whether the game is over. */
+export const QUIET_CHECKS_MS = [8_000, 20_000, 45_000, 90_000, 180_000, 300_000, 600_000]
 
 /**
  * Turns capture reports into recorded, graded games. Grading searches ahead: the
@@ -69,6 +78,7 @@ export class LiveService {
   private bottom: Color = 'w'
   private eval: Score | null = null
   private lastEvalAt = 0
+  private quiet: ReturnType<typeof setTimeout> | null = null
 
   constructor(private deps: LiveDeps) {}
 
@@ -195,6 +205,7 @@ export class LiveService {
   private endRun(result?: GameResult): void {
     const run = this.run
     if (!run || run.finished) return
+    this.stopQuiet()
     run.finished = true
     this.run = null
     this.lastRun = run
@@ -246,7 +257,37 @@ export class LiveService {
     if (terminal) {
       if (new Chess(ev.fenAfter).isCheckmate()) this.mated.add(run.id)
       this.endRun(terminal)
+    } else {
+      this.listenQuiet(run, 0)
     }
+  }
+
+  /** Asks the linked sites whether the game ended without a move, once the board has been still a while. */
+  private listenQuiet(run: Run, step: number): void {
+    this.stopQuiet()
+    const ask = this.deps.endedOnSite
+    const checks = this.deps.quietChecksMs ?? QUIET_CHECKS_MS
+    if (!ask || step >= checks.length) return
+    const plies = run.ucis.length
+    const delay = checks[step] - (step ? checks[step - 1] : 0)
+    this.quiet = setTimeout(() => {
+      this.quiet = null
+      const still = () => this.run === run && run.ucis.length === plies
+      if (!still()) return
+      const rec = { initialFen: run.fens[0], ucis: [...run.ucis], startedAt: this.deps.repo.getGame(run.id)?.startedAt ?? 0 }
+      ask(run.id, rec)
+        .then((result) => {
+          if (!still()) return
+          if (result) this.endRun(result)
+          else this.listenQuiet(run, step + 1)
+        })
+        .catch(() => still() && this.listenQuiet(run, step + 1))
+    }, delay)
+  }
+
+  private stopQuiet(): void {
+    if (this.quiet) clearTimeout(this.quiet)
+    this.quiet = null
   }
 
   private onTakeback(toPly: number): void {
@@ -256,6 +297,7 @@ export class LiveService {
     run.ucis.length = toPly
     run.moves.length = Math.min(run.moves.length, toPly)
     this.deps.repo.truncateMoves(run.id, toPly)
+    this.listenQuiet(run, 0)
     this.analyseCurrent(run.fens[toPly])
     this.deps.emit.gamesChanged()
     this.push()

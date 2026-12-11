@@ -161,6 +161,16 @@ export function deleteMode(s: ModeSettings, id: string): ModeSettings {
   return { modeId: s.modeId === id ? 'all' : s.modeId, customModes: s.customModes.filter((m) => m.id !== id) }
 }
 
+/**
+ * Applies one of the edits above (which work on the active mode) to mode `id`
+ * instead, leaving the active mode as it was. Returns the settings and the id of
+ * the mode that changed: a new copy when `id` is built in.
+ */
+export function editMode(s: ModeSettings, id: string, edit: (s: ModeSettings) => ModeSettings): { next: ModeSettings; id: string } {
+  const r = edit({ ...s, modeId: id })
+  return { next: { modeId: s.modeId, customModes: r.customModes }, id: r.modeId }
+}
+
 /** The mode after the active one, for the bar's mode button. */
 export function nextMode(s: ModeSettings): string {
   const modes = allModes(s)

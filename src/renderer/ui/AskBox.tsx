@@ -90,7 +90,10 @@ export function AskBox({
     if (!busy) sendRef.current(autoAsk.question ?? whyQuestion(move))
   }, [autoAsk, busy, move, onAutoAsked])
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), [messages.length, streaming])
+  // braces matter: scrollIntoView returns a promise in current Chromium, and React would call it as a cleanup
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [messages.length, streaming])
 
   return (
     <div className="ask">

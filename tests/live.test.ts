@@ -33,7 +33,7 @@ withEngine('LiveService', () => {
   const capped = new CappedEngine(() => ({ path: enginePath!, threads: 1, hashMb: 16 }))
   afterAll(() => capped.shutdown())
 
-  function setup(eloCap: number | null = null) {
+  function setup(eloCap: number | null = null, extra: Partial<ConstructorParameters<typeof LiveService>[0]> = {}) {
     const repo = new Repo(':memory:')
     const games = new GameService(repo, engine, () => undefined, () => 6)
     const states: LiveState[] = []
@@ -55,7 +55,8 @@ withEngine('LiveService', () => {
         board: (b) => boards.push(b),
         gamesChanged: () => undefined,
         mate: (id) => mates.push(id)
-      }
+      },
+      ...extra
     })
     const feed = (p: string) => {
       live.onReport(report(p))
@@ -117,6 +118,31 @@ withEngine('LiveService', () => {
     expect(nf6.capped!.elo).toBe(1400)
     expect(nf6.capped!.uci).not.toBe(nf6.uci)
     expect(nf6.capped!.san).toMatch(/^[A-Za-z]/)
+    await live.close()
+    games.stop()
+  })
+
+  it('ends a game the linked site lists as over, such as a resignation', async () => {
+    const asked: string[][] = []
+    const { live, games, feed, play, repo } = setup(null, {
+      quietChecksMs: [30, 60],
+      // the site lists the game only once it is over
+      endedOnSite: async (_id, rec) => {
+        asked.push(rec.ucis)
+        return rec.ucis.length === 4 ? '0-1' : null
+      }
+    })
+    live.setWatch('searching')
+    feed(START_PLACEMENT)
+    const id = live.state().gameId!
+    play(['e4', 'e5'])
+    await vi.waitFor(() => expect(asked.length).toBe(2), { timeout: 5000 })
+    expect(repo.getGame(id)!.endedAt).toBeNull()
+    play(['Nf3', 'Nc6'], 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2')
+    await vi.waitFor(() => expect(asked.at(-1)?.length).toBe(4), { timeout: 5000 })
+    await vi.waitFor(() => expect(repo.getGame(id)!.endedAt).not.toBeNull(), { timeout: 10000 })
+    expect(repo.getGame(id)!.result).toBe('0-1')
+    expect(asked.at(-1)).toEqual(['e2e4', 'e7e5', 'g1f3', 'b8c6'])
     await live.close()
     games.stop()
   })

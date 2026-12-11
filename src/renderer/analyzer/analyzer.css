@@ -1104,8 +1104,21 @@ select {
   border: 1.5px solid var(--text-2);
 }
 
-.st-mode.on .st-radio {
+.st-radio.on {
   border: 5px solid #2c66aa;
+}
+
+.st-mode.editing {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 #2c66aa;
+}
+
+.st-mode-active {
+  flex: none;
+  color: #2c66aa;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 8px;
 }
 
 .st-mode-name {
@@ -1631,6 +1644,10 @@ select {
   color: #e8913a;
 }
 
+.lib-tc-icon.screen {
+  color: var(--text-2);
+}
+
 @media (prefers-color-scheme: dark) {
   .lib-tc-icon.rapid {
     color: #6cc07a;
@@ -1718,6 +1735,12 @@ select {
 
 .lib-mark.draw {
   background: rgba(127, 127, 127, 0.55);
+}
+
+.lib-mark.unknown {
+  background: none;
+  color: var(--text-2);
+  border: 1px dashed currentColor;
 }
 
 .lib-stack {
