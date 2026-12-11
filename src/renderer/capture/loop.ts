@@ -71,6 +71,11 @@ async function fakeStream(fake: NonNullable<CaptureCommand['fakeFrames']>): Prom
   return c.captureStream(20)
 }
 
+/** A board more covered than this by our own windows is ours, not the game's. */
+const MASKED_MAX = 0.5
+/** How long the last good board keeps a much smaller one from taking over. */
+const MAIN_MEMORY_MS = 20_000
+
 /**
  * Reads the screen a few times a second: finds the board, reads the pieces and
  * reports a placement to main. Unchanged frames reuse the last reading.
@@ -83,6 +88,8 @@ export class CaptureLoop {
   private display = { width: 1, height: 1 }
   private masks: Rect[] = []
   private lock: BoardRect | null = null
+  /** The last board that read well, and when. A much smaller board doesn't replace it right away. */
+  private main: { rect: BoardRect; at: number } | null = null
   private bottom: 'w' | 'b' | null = null
   private lastSig: Uint8Array | null = null
   private last: CaptureReport | null = null
@@ -142,6 +149,7 @@ export class CaptureLoop {
     this.stream?.getTracks().forEach((t) => t.stop())
     this.stream = null
     this.video.srcObject = null
+    this.main = null
     this.unlock()
   }
 
@@ -170,7 +178,12 @@ export class CaptureLoop {
     if (!this.lock || now - this.lastCheck > 1500) {
       this.lastCheck = now
       // keep a board we already follow; only search the whole screen when it's gone
-      const found = (this.lock && this.refine(this.lock, fw, fh)) || this.detect(fw, fh)
+      let found = (this.lock && this.refine(this.lock, fw, fh)) || this.detect(fw, fh)
+      if (found && !this.acceptable(found, fw, fh, now)) {
+        found = null
+        // a board under our own windows (the tactic or panel board) is never the game
+        if (this.lock && this.maskedShare(this.lock, fw, fh) > MASKED_MAX) this.unlock()
+      }
       if (found) {
         this.misses = 0
         const l = this.lock
@@ -207,7 +220,8 @@ export class CaptureLoop {
     const hidden = this.hiddenOnBoard(this.lock, fw, fh)
     this.lockColors ??= boardColors(img, hidden)
     const feats = boardFeatures(img, hidden)
-    if (looksLikeStart(feats)) {
+    // learn piece looks only from the game's board: templates from another board read the real one as empty
+    if (looksLikeStart(feats) && this.mayLearn(this.lock, fw, fh, now)) {
       this.bottom = bottomColor(feats)
       this.templates = learnTemplates(feats, this.bottom)
       if (now - this.lastTemplatesSent > 10000) {
@@ -225,6 +239,7 @@ export class CaptureLoop {
       confidence = r.confidence
       // a poor reading may mean the board moved; look again on the next frame
       if (confidence < 0.1) this.lastCheck = 0
+      if (confidence >= 0.5) this.main = { rect: this.lock, at: now }
     }
     this.last = {
       board: { x, y, size },
@@ -237,6 +252,40 @@ export class CaptureLoop {
     }
     this.send.report(this.last)
     return 100
+  }
+
+  /** Not from a board partly under our windows, or one smaller than the board we were just reading. */
+  private mayLearn(b: BoardRect, fw: number, fh: number, now: number): boolean {
+    // the grade badge and hint squares sit on the board and cover a few percent
+    if (this.maskedShare(b, fw, fh) > 0.15) return false
+    const main = this.main
+    return !main || now - main.at > MAIN_MEMORY_MS || b.size >= main.rect.size * 0.85
+  }
+
+  /**
+   * Whether a board found on screen can be followed. Not one that sits mostly under our
+   * own windows, and not one much smaller than the board we were just reading (a
+   * preview or an animated board on the page), unless that board has been gone a while.
+   */
+  private acceptable(b: BoardRect, fw: number, fh: number, now: number): boolean {
+    if (this.maskedShare(b, fw, fh) > MASKED_MAX) return false
+    const main = this.main
+    if (main && now - main.at < MAIN_MEMORY_MS && b.size < main.rect.size * 0.6) return false
+    return true
+  }
+
+  /** How much of a board (frame pixels) our own windows cover, from 0 to 1. */
+  private maskedShare(b: BoardRect, fw: number, fh: number): number {
+    if (!this.masks.length) return 0
+    const kx = fw / this.display.width
+    const ky = fh / this.display.height
+    let covered = 0
+    for (const m of this.masks) {
+      const w = Math.min(b.x + b.size, (m.x + m.width) * kx) - Math.max(b.x, m.x * kx)
+      const h = Math.min(b.y + b.size, (m.y + m.height) * ky) - Math.max(b.y, m.y * ky)
+      if (w > 0 && h > 0) covered += w * h
+    }
+    return Math.min(1, covered / (b.size * b.size))
   }
 
   /** True if the board image at `lock` still has the square colors it had when locked. */

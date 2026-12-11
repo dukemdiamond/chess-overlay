@@ -13,6 +13,7 @@ import {
 } from '../shared/chesscom'
 import { buildPgn } from '../shared/pgn'
 import type { AccountGame } from '../shared/account'
+import type { GameResult } from '../shared/types'
 import type { Repo } from './db/repo'
 
 const BASE = 'https://api.chess.com/pub/player'
@@ -161,6 +162,8 @@ export class PlayerLookup {
   /** Right after a live game ends. Tries again with backoff while the archive catches up. */
   async afterGame(gameId: number, backoff: number[] = LOOKUP_BACKOFF_MS): Promise<boolean> {
     if (!this.linked() || this.busy.has(gameId)) return false
+    // already found while the game was open
+    if (this.repo.getGame(gameId)?.externalId) return true
     this.busy.add(gameId)
     try {
       for (let i = 0; ; i++) {
@@ -168,6 +171,36 @@ export class PlayerLookup {
         if (r === 'found' || r === 'gone' || i >= backoff.length) return r === 'found'
         await this.wait(backoff[i])
       }
+    } finally {
+      this.busy.delete(gameId)
+    }
+  }
+
+  /**
+   * For a live game still open: whether a linked site already lists it as over,
+   * which is how resignations, timeouts and agreed draws are seen (the board
+   * alone can't show them). Links the game and returns its result, or null.
+   */
+  async endedOnSite(gameId: number, rec: { initialFen: string; ucis: string[]; startedAt: number }): Promise<GameResult | null> {
+    if (!this.linked() || this.busy.has(gameId) || !rec.ucis.length) return null
+    this.busy.add(gameId)
+    try {
+      for (const source of this.sources.filter((s) => s.username())) {
+        const now = Date.now()
+        let candidates: AccountGame[]
+        try {
+          candidates = await source.candidates(source.username(), rec.startedAt, now, true)
+        } catch {
+          continue
+        }
+        const match = matchRecordedGame({ ...rec, endedAt: now }, candidates)
+        if (!match) continue
+        this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
+        this.link(gameId, match)
+        this.notify()
+        return resultOf(match)
+      }
+      return null
     } finally {
       this.busy.delete(gameId)
     }
