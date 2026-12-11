@@ -178,7 +178,7 @@ export function see(fen: string, target: string, side: Color): number {
   return values[0] - score
 }
 
-/** Material total for a colour (king excluded). */
+/** Material total for a color (king excluded). */
 export function material(chess: Chess, color: Color): number {
   let total = 0
   for (const row of chess.board()) {

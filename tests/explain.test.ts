@@ -33,11 +33,11 @@ describe('explainMove', () => {
     // review.ts passes motifs that start from the position before the move.
     const motifs = detectMotifs(start, ['g1f3', 'd7d5'], { by: 'w' })
     expect(motifs[0].kind).toBe('none')
-    expect(explainMove({ grade: 'best', san: 'Nf3', motifs, best: null })).toBe('Develops the knight and controls the centre.')
-    expect(explainMove({ grade: 'good', san: 'Nf3', motifs, best: null })).toBe('Develops the knight and controls the centre.')
-    expect(explainMove({ grade: 'great', san: 'Nf3', motifs, best: null })).toBe('The only good move. Develops the knight and controls the centre.')
+    expect(explainMove({ grade: 'best', san: 'Nf3', motifs, best: null })).toBe('Develops the knight and controls the center.')
+    expect(explainMove({ grade: 'good', san: 'Nf3', motifs, best: null })).toBe('Develops the knight and controls the center.')
+    expect(explainMove({ grade: 'great', san: 'Nf3', motifs, best: null })).toBe('The only good move. Develops the knight and controls the center.')
     // Passing the position directly works too.
-    expect(explainMove({ grade: 'excellent', san: 'Nf3', motifs: [], best: null, fenBefore: start })).toBe('Develops the knight and controls the centre.')
+    expect(explainMove({ grade: 'excellent', san: 'Nf3', motifs: [], best: null, fenBefore: start })).toBe('Develops the knight and controls the center.')
   })
 
   it('falls back to the stock phrase when no reason holds', () => {
@@ -72,14 +72,14 @@ describe('explainMove', () => {
     const said = explainMove({ grade: 'best', san: 'Nxd4', motifs, best: null, fenBefore: fen, recapture: true })
     expect(said).not.toMatch(/^Wins/)
     expect(said).toMatch(/^Recaptures/)
-    expect(explainMove({ grade: 'best', san: 'Nxd4', motifs, best: null, recapture: true })).toBe('Recaptures the pawn and centralises the knight.')
+    expect(explainMove({ grade: 'best', san: 'Nxd4', motifs, best: null, recapture: true })).toBe('Recaptures the pawn and centralizes the knight.')
   })
 })
 
 describe('betterMoveReason', () => {
   const start = new Chess().fen()
   it('says why the better move was better', () => {
-    expect(betterMoveReason(start, { san: ['Nf3'], uci: ['g1f3'] })).toBe('It develops the knight and controls the centre.')
+    expect(betterMoveReason(start, { san: ['Nf3'], uci: ['g1f3'] })).toBe('It develops the knight and controls the center.')
     expect(betterMoveReason(start, { san: ['h3'], uci: ['h2h3'] })).toBe('')
   })
   it('names a tactic the better move plays itself', () => {

@@ -12,10 +12,11 @@ import {
   type ChessComOverview
 } from '../shared/chesscom'
 import { buildPgn } from '../shared/pgn'
+import type { AccountGame } from '../shared/account'
 import type { Repo } from './db/repo'
 
 const BASE = 'https://api.chess.com/pub/player'
-/** chess.com asks API clients to identify themselves. No personal details go in here. */
+/** chess.com and Lichess ask API clients to identify themselves. No personal details go in here. */
 export const USER_AGENT = 'chess-overlay (github.com/dukemdiamond/chess-overlay)'
 const FRESH_MS = 5 * 60_000
 
@@ -108,24 +109,58 @@ export class ChessComClient {
 /** Waits between lookups after a live game ends: chess.com can take a little while to list it. */
 export const LOOKUP_BACKOFF_MS = [5_000, 10_000, 20_000, 40_000]
 
+/** A site PlayerLookup checks for finished live games: chess.com, Lichess. */
+export interface LookupSource {
+  /** The linked username, or empty when none is linked. */
+  username: () => string
+  /** The account's games that could be one recorded between `startedAt` and `endedAt`. */
+  candidates: (username: string, startedAt: number, endedAt: number, fresh: boolean) => Promise<AccountGame[]>
+}
+
+/** chess.com candidates: the monthly archive the game ended in, and the one it started in if different. */
+function chessComLookup(client: ChessComClient, username: () => string): LookupSource {
+  return {
+    username,
+    async candidates(user, startedAt, end, fresh) {
+      const games = await client.month(user, end, fresh)
+      // a game that started late on the last day of a month can end in the next one
+      if (new Date(startedAt).getUTCMonth() === new Date(end).getUTCMonth()) return games
+      return [...games, ...(await client.month(user, startedAt, fresh))]
+    }
+  }
+}
+
 /**
- * Finds live games in the linked account's chess.com archive and copies the
- * players' names, ratings and the game link onto them.
+ * Finds live games in the linked accounts (chess.com, then Lichess once added
+ * with `addSource`) and copies the players' names, ratings and the game link onto them.
  */
 export class PlayerLookup {
   private busy = new Set<number>()
+  private sources: LookupSource[]
 
   constructor(
-    private client: ChessComClient,
+    client: ChessComClient,
     private repo: Repo,
-    private username: () => string,
+    username: () => string,
     private notify: () => void,
     private wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
-  ) {}
+  ) {
+    this.sources = [chessComLookup(client, username)]
+  }
+
+  /** Another site to check after the ones already added. */
+  addSource(source: LookupSource): this {
+    this.sources.push(source)
+    return this
+  }
+
+  private linked(): boolean {
+    return this.sources.some((s) => s.username())
+  }
 
   /** Right after a live game ends. Tries again with backoff while the archive catches up. */
   async afterGame(gameId: number, backoff: number[] = LOOKUP_BACKOFF_MS): Promise<boolean> {
-    if (!this.username() || this.busy.has(gameId)) return false
+    if (!this.linked() || this.busy.has(gameId)) return false
     this.busy.add(gameId)
     try {
       for (let i = 0; ; i++) {
@@ -140,7 +175,7 @@ export class PlayerLookup {
 
   /** For a live game opened in the Analyzer: one lookup, only if it never had one. */
   async ifNeeded(gameId: number): Promise<boolean> {
-    if (!this.username() || this.busy.has(gameId) || this.repo.playersCheckedAt(gameId) !== null) return false
+    if (!this.linked() || this.busy.has(gameId) || this.repo.playersCheckedAt(gameId) !== null) return false
     const g = this.repo.getGame(gameId)
     if (!g || g.source !== 'screen' || g.endedAt === null || (g.white && g.black)) return false
     this.busy.add(gameId)
@@ -151,40 +186,44 @@ export class PlayerLookup {
     }
   }
 
-  /** 'none' means the archive was read but had no such game; 'error' means it could not be read. */
+  /**
+   * Checks each linked site in turn. 'none' means every linked site was read and
+   * had no such game; 'error' means one could not be read and none had it.
+   */
   private async attempt(gameId: number, fresh: boolean): Promise<'found' | 'none' | 'error' | 'gone'> {
     const g = this.repo.getGame(gameId)
     if (!g || g.source !== 'screen' || !g.moves.length) return 'gone'
-    const username = this.username()
-    if (!username) return 'gone'
+    const linked = this.sources.filter((s) => s.username())
+    if (!linked.length) return 'gone'
     const end = g.endedAt ?? g.startedAt
-    let candidates: ChessComGame[]
-    try {
-      candidates = await this.client.month(username, end, fresh)
-      // a game that started late on the last day of a month can end in the next one
-      if (new Date(g.startedAt).getUTCMonth() !== new Date(end).getUTCMonth()) {
-        candidates = [...candidates, ...(await this.client.month(username, g.startedAt, fresh))]
+    const rec = { initialFen: g.initialFen, ucis: g.moves.map((m) => m.uci), startedAt: g.startedAt, endedAt: g.endedAt }
+    let failed = false
+    for (const source of linked) {
+      let candidates: AccountGame[]
+      try {
+        candidates = await source.candidates(source.username(), g.startedAt, end, fresh)
+      } catch {
+        failed = true
+        continue
       }
-    } catch {
-      return 'error'
+      const match = matchRecordedGame(rec, candidates)
+      if (!match) continue
+      this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
+      this.link(gameId, match)
+      this.notify()
+      return 'found'
     }
-    const match = matchRecordedGame(
-      { initialFen: g.initialFen, ucis: g.moves.map((m) => m.uci), startedAt: g.startedAt, endedAt: g.endedAt },
-      candidates
-    )
+    if (failed) return 'error'
     this.repo.updateGame(gameId, { playersCheckedAt: Date.now() })
-    if (!match) return 'none'
-    this.link(gameId, match)
-    this.notify()
-    return 'found'
+    return 'none'
   }
 
   /**
-   * Links finished live games to the chess.com games they were, from a list the
-   * Chess.com screen just fetched, so those games show as saved and are not
-   * imported a second time. Returns how many were linked.
+   * Links finished live games to the site games they were, from a list the
+   * Chess.com or Lichess screen just fetched, so those games show as saved and
+   * are not imported a second time. Returns how many were linked.
    */
-  linkRecorded(candidates: ChessComGame[]): number {
+  linkRecorded(candidates: AccountGame[]): number {
     const ends = candidates.map((c) => c.endTime).filter((t) => t > 0)
     if (!ends.length) return 0
     // a match ends within [started - MATCH_BEFORE, ended + MATCH_AFTER] of the recording
@@ -206,11 +245,11 @@ export class PlayerLookup {
     return n
   }
 
-  /** Copies names, ratings, link and chess.com id from the matching chess.com game onto a live game. */
-  private link(gameId: number, match: ChessComGame): void {
+  /** Copies names, ratings, link and site id from the matching site game onto a live game. */
+  private link(gameId: number, match: AccountGame): void {
     const g = this.repo.getGame(gameId)
     if (!g) return
-    // the chess.com id lets the Chess.com screen open this game instead of importing it again
+    // the site's id lets the Chess.com or Lichess screen open this game instead of importing it again
     const taken = this.repo.gamesByExternalId([match.id]).get(match.id)
     const twin = taken !== undefined && taken !== gameId
     this.repo.updateGame(gameId, {
@@ -220,7 +259,7 @@ export class PlayerLookup {
       blackElo: match.black.rating || null,
       url: match.url || null,
       playerColor: match.color,
-      // already imported from chess.com: this recording is a second copy, so it hides behind that one
+      // already imported from the site: this recording is a second copy, so it hides behind that one
       ...(twin ? { duplicateOf: this.repo.canonicalId(taken) } : { externalId: match.id }),
       ...(g.result === '*' ? { result: resultOf(match) } : {})
     })

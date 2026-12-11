@@ -15,7 +15,7 @@ It watches a 2D board in any browser or app, follows the game, and runs Stockfis
 
 ## What it does
 
-- **Live grading.** Each position is analysed as soon as it appears, so most moves are graded within a second of being played.
+- **Live grading.** Each position is analyzed as soon as it appears, so most moves are graded within a second of being played.
 - **Eval bar** to the left of the board, from your side.
 - **Why panel.** The best move, the line that punishes a mistake (played on a mini board), and a plain-language explanation built from detected tactics: forks, pins, skewers, discovered attacks, hanging pieces and mates.
 - **Ask.** Ask Claude why a move is good or bad, type a question in the bar, or press Why in the panel. Claude can run Stockfish on what-if lines, and the lines it used are shown under the answer.
@@ -24,7 +24,7 @@ It watches a 2D board in any browser or app, follows the game, and runs Stockfis
 - **Review game.** When a game ends, the bar shows a highlighted Review game button that opens it in the Analyzer. Nothing opens on its own. You can turn the button off in Settings > General.
 - **Hint.** Press Hint in the bar and the piece Stockfish would move lights up on your board, until the position changes. With an Elo cap, it's the piece a player at that rating would move.
 - **Tactic.** Press Tactic in the bar to check the current position for a tactic. Rooky first tells you what kind it is (a fork, a pin, a forced mate), then lights up the piece that starts it if you ask for a hint, and only then the move and the line, played on a small board so you can check your calculation.
-- **Out of the way.** The bar, eval bar and panel hide while the Analyzer is open, and come back when you close it or press Back to live game. They stay on the desktop where the board is when you switch desktops.
+- **Out of the way.** The bar, eval bar and panel hide while the Analyzer is open, and come back when you close it or press Start a session. They stay on the desktop where the board is when you switch desktops.
 - **Panel size.** Drag either side edge of the panel to any width, or pick Small, Medium or Large from the button in the panel header. In the Analyzer, drag the line between columns to resize the games list or the side column; double-click it to reset.
 - **Covered boards.** If the bar sits over the board, it moves just off it, because pieces under it can't be read. Squares still covered by Rooky's own windows count as unknown, so a move is only recorded once it can be told apart from the others.
 - **Chess.com account.** Link your username to see your ratings per time control, a rating-over-time chart and your recent games. Send any of them to the Analyzer for a full review. Only chess.com's public API is used: no login, and the app identifies itself with a generic User-Agent.
@@ -34,7 +34,7 @@ It watches a 2D board in any browser or app, follows the game, and runs Stockfis
 
 - macOS (Apple Silicon or Intel). Windows and Linux builds are configured but untested.
 - Stockfish 19. `npm run fetch:stockfish` downloads the official binary into `resources/stockfish/`. A Homebrew install (`brew install stockfish`) or a binary on `PATH` also works.
-- Screen Recording permission (macOS asks the first time).
+- Screen Recording permission (macOS asks the first time). Rooky records the screen only during a session: opening the Analyzer stops it, and Start a session turns it back on.
 - For Ask: an Anthropic API key, pasted in Settings → AI. It is stored with the OS keychain via Electron `safeStorage`.
 
 ## Run from source
@@ -101,4 +101,4 @@ Electron app. A hidden window captures the screen and finds the board from its g
 
 ## License
 
-MIT. Stockfish is a separate GPL-3.0 program; when bundled, its licence ships next to it in `resources/stockfish/`.
+MIT. Stockfish is a separate GPL-3.0 program; when bundled, its license ships next to it in `resources/stockfish/`.

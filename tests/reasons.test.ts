@@ -34,12 +34,12 @@ describe('moveReasons', () => {
     expect(kinds(after(['Nf3', 'e5']), 'Ng5')).not.toContain('develops')
   })
 
-  it('takes or controls the centre, but not in an endgame', () => {
-    expect(text(START, 'e4', 'centre')).toBe('occupies the centre')
-    expect(text(START, 'Nf3', 'centre')).toBe('controls the centre')
-    expect(text(after(['e4', 'e5', 'Nf3', 'Nc6']), 'Bc4', 'centre')).toBe('controls d5')
-    expect(text(after(['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4']), 'Nxd4', 'centre')).toBe('centralises the knight')
-    expect(kinds('8/5k2/8/8/8/8/3P1K2/8 w - - 0 1', 'd4')).not.toContain('centre')
+  it('takes or controls the center, but not in an endgame', () => {
+    expect(text(START, 'e4', 'center')).toBe('occupies the center')
+    expect(text(START, 'Nf3', 'center')).toBe('controls the center')
+    expect(text(after(['e4', 'e5', 'Nf3', 'Nc6']), 'Bc4', 'center')).toBe('controls d5')
+    expect(text(after(['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4']), 'Nxd4', 'center')).toBe('centralizes the knight')
+    expect(kinds('8/5k2/8/8/8/8/3P1K2/8 w - - 0 1', 'd4')).not.toContain('center')
   })
 
   it('does not praise a piece that can be taken for free', () => {
@@ -55,7 +55,7 @@ describe('moveReasons', () => {
   })
 
   it('castles, and says when the rooks are connected', () => {
-    expect(text(after(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']), 'O-O', 'castles')).toBe('castles and gets the king out of the centre')
+    expect(text(after(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']), 'O-O', 'castles')).toBe('castles and gets the king out of the center')
     const ready = after(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'd6', 'Nc3', 'Nf6', 'Be3', 'Be6', 'Qd2', 'Qd7'])
     expect(text(ready, 'O-O', 'castles')).toBe('castles and connects the rooks')
   })
@@ -154,10 +154,10 @@ describe('moveReasons', () => {
     expect(kinds(after(['Nf3', 'd5', 'b3', 'Nf6']), 'e3')).not.toContain('luft')
   })
 
-  it('centralises the king in the endgame only', () => {
-    expect(text('8/5k2/8/8/8/8/5K2/8 w - - 0 1', 'Ke3', 'king-centre')).toBe('brings the king toward the centre')
-    expect(kinds('8/5k2/8/8/8/8/5K2/8 w - - 0 1', 'Kg1')).not.toContain('king-centre')
-    expect(kinds('3qk3/8/8/8/8/8/5K2/3Q4 w - - 0 1', 'Ke3')).not.toContain('king-centre')
+  it('centralizes the king in the endgame only', () => {
+    expect(text('8/5k2/8/8/8/8/5K2/8 w - - 0 1', 'Ke3', 'king-center')).toBe('brings the king toward the center')
+    expect(kinds('8/5k2/8/8/8/8/5K2/8 w - - 0 1', 'Kg1')).not.toContain('king-center')
+    expect(kinds('3qk3/8/8/8/8/8/5K2/3Q4 w - - 0 1', 'Ke3')).not.toContain('king-center')
   })
 
   it('attacks an isolated pawn, not a supported one', () => {
@@ -190,8 +190,8 @@ describe('moveReasons', () => {
 
 describe('reasonSentence', () => {
   it('joins two reasons into one sentence', () => {
-    expect(reasonSentence(moveReasons(START, 'Nf3'))).toBe('Develops the knight and controls the centre.')
-    expect(reasonSentence(moveReasons(START, 'e4'))).toBe('Occupies the centre and opens lines for the bishop and the queen.')
+    expect(reasonSentence(moveReasons(START, 'Nf3'))).toBe('Develops the knight and controls the center.')
+    expect(reasonSentence(moveReasons(START, 'e4'))).toBe('Occupies the center and opens lines for the bishop and the queen.')
   })
   it('keeps one clause when joining would stack up "and"s', () => {
     const fen = after(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'd6', 'Nc3', 'Nf6', 'Be3', 'Be6', 'Qd2', 'Qd7'])
@@ -203,9 +203,9 @@ describe('reasonSentence', () => {
     expect(
       reasonSentence([
         { kind: 'saves', text: 'moves the queen to safety' },
-        { kind: 'centre', text: 'centralises the queen' }
+        { kind: 'center', text: 'centralizes the queen' }
       ] as Reason[])
-    ).toBe('Moves the queen to safety and centralises it.')
+    ).toBe('Moves the queen to safety and centralizes it.')
   })
 
   it('notices the king stepping off the back rank while the opponent has heavy pieces', () => {

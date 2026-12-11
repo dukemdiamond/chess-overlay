@@ -90,7 +90,7 @@ export class CaptureLoop {
   private lastCheck = 0
   private misses = 0
   private lastTemplatesSent = 0
-  /** Square colours of the locked board, to tell whether it's still there when detection misses. */
+  /** Square colors of the locked board, to tell whether it's still there when detection misses. */
   private lockColors: ReturnType<typeof boardColors> | null = null
   private board = canvas(BOARD_PX, BOARD_PX)
 
@@ -239,7 +239,7 @@ export class CaptureLoop {
     return 100
   }
 
-  /** True if the board image at `lock` still has the square colours it had when locked. */
+  /** True if the board image at `lock` still has the square colors it had when locked. */
   private stillThere(lock: BoardRect): boolean {
     if (!this.lockColors) return false
     this.board.ctx.drawImage(this.video, lock.x, lock.y, lock.size, lock.size, 0, 0, BOARD_PX, BOARD_PX)

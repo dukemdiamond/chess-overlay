@@ -68,7 +68,17 @@ function placement(fen) {
 
 const sqIndex = (name) => (8 - +name[1]) * 8 + 'abcdefgh'.indexOf(name[0])
 
-/** Builds 64 squares inside `el`. Returns a function that paints a position on them. */
+const pieceSrc = (p) => `assets/pieces/${p === p.toUpperCase() ? 'l' : 'd'}${p.toLowerCase()}.svg`
+// a piece or badge sits on square i by moving its 1/8-size box i%8 widths right and i/8 heights down
+const place = (node, i) => (node.style.transform = `translate(${(i % 8) * 100}%, ${Math.floor(i / 8) * 100}%)`)
+const fileDist = (a, b) => Math.abs((a % 8) - (b % 8)) + Math.abs(Math.floor(a / 8) - Math.floor(b / 8))
+
+/**
+ * Builds 64 squares inside `el`, with the pieces on a layer above them. Returns a
+ * function that shows a position. Pieces are kept between positions, so a move
+ * slides the piece that moved (and the rook, when castling) instead of redrawing
+ * the board, and a captured piece fades out under the piece that takes it.
+ */
 function makeBoard(el, { coords = true } = {}) {
   const squares = []
   for (let r = 0; r < 8; r++) {
@@ -81,26 +91,104 @@ function makeBoard(el, { coords = true } = {}) {
       squares.push(sq)
     }
   }
-  return (fen, uci, grade) => {
-    const grid = placement(fen)
+  const layer = document.createElement('div')
+  layer.className = 'pieces'
+  const mark = document.createElement('div')
+  mark.className = 'bmark'
+  layer.append(mark)
+  el.append(layer)
+
+  let on = new Array(64).fill(null) // { el, p } per square
+  let lit = []
+  let instantFrame = 0
+
+  const newPiece = (p, i) => {
+    const img = document.createElement('img')
+    img.src = pieceSrc(p)
+    img.alt = ''
+    img.draggable = false
+    place(img, i)
+    layer.insertBefore(img, mark)
+    return { el: img, p }
+  }
+
+  return (fen, uci, grade, { animate = !reduceMotion } = {}) => {
+    const grid = placement(fen).flat()
+    const next = new Array(64).fill(null)
+    let gone = []
     for (let i = 0; i < 64; i++) {
-      const sq = squares[i]
-      const p = grid[Math.floor(i / 8)][i % 8]
-      sq.classList.remove('hi')
-      for (const x of sq.querySelectorAll('img, .g')) x.remove()
-      if (p) {
-        const img = document.createElement('img')
-        img.src = `assets/pieces/${p === p.toUpperCase() ? 'l' : 'd'}${p.toLowerCase()}.svg`
-        img.alt = ''
-        img.draggable = false
-        sq.prepend(img)
+      const cur = on[i]
+      if (!cur) continue
+      if (cur.p === grid[i]) next[i] = cur
+      else gone.push({ ...cur, i })
+    }
+
+    // no transitions for a jump: set it on the layer now, take it off two frames later
+    cancelAnimationFrame(instantFrame)
+    layer.classList.toggle('instant', !animate)
+    if (!animate) instantFrame = requestAnimationFrame(() => (instantFrame = requestAnimationFrame(() => layer.classList.remove('instant'))))
+
+    const from = uci ? sqIndex(uci.slice(0, 2)) : -1
+    const to = uci ? sqIndex(uci.slice(2, 4)) : -1
+    const need = []
+    for (let i = 0; i < 64; i++) if (grid[i] && !next[i]) need.push(i)
+    need.sort((a, b) => (b === to) - (a === to)) // the move itself first
+
+    for (const i of need) {
+      // the piece that moved comes from `from`, even if it promoted; any other
+      // piece comes from the nearest square that lost a piece of its kind
+      let k = i === to ? gone.findIndex((g) => g.i === from) : -1
+      if (k < 0) {
+        let best = Infinity
+        gone.forEach((g, n) => {
+          if (g.p === grid[i] && fileDist(g.i, i) < best) {
+            best = fileDist(g.i, i)
+            k = n
+          }
+        })
+      }
+      if (k >= 0) {
+        const g = gone.splice(k, 1)[0]
+        if (g.p !== grid[i]) g.el.src = pieceSrc(grid[i])
+        g.el.style.zIndex = '2'
+        place(g.el, i)
+        next[i] = { el: g.el, p: grid[i] }
+      } else {
+        next[i] = newPiece(grid[i], i)
+        if (animate) next[i].el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })
       }
     }
+    for (let i = 0; i < 64; i++) if (next[i] && !need.includes(i)) next[i].el.style.zIndex = ''
+
+    // what's left was captured (or isn't in this position): fade it out where it stands
+    for (const g of gone) {
+      g.el.style.zIndex = '1'
+      if (animate) {
+        g.el.classList.add('out')
+        setTimeout(() => g.el.remove(), 320)
+      } else g.el.remove()
+    }
+    on = next
+
+    for (const sq of lit) sq.classList.remove('hi')
+    lit = []
+    mark.textContent = ''
     if (!uci) return
-    squares[sqIndex(uci.slice(0, 2))].classList.add('hi')
-    const to = squares[sqIndex(uci.slice(2, 4))]
-    to.classList.add('hi')
-    if (grade) to.insertAdjacentHTML('beforeend', badge(grade))
+    lit = [squares[from], squares[to]]
+    for (const sq of lit) sq.classList.add('hi')
+    if (!grade) return
+    place(mark, to)
+    mark.innerHTML = badge(grade)
+    // the badge lands as the piece arrives
+    if (animate) {
+      mark.firstChild.animate(
+        [
+          { opacity: 0, transform: 'scale(0.3)' },
+          { opacity: 1, transform: 'scale(1)' }
+        ],
+        { duration: 260, delay: 170, easing: 'cubic-bezier(0.3, 1.5, 0.5, 1)', fill: 'backwards' }
+      )
+    }
   }
 }
 
@@ -118,6 +206,40 @@ function whileVisible(el, step) {
     running = false
   }
 }
+
+/* ---- the rook mascot: one body, faces swapped in from <symbol>s in index.html ---- */
+const FACE_FOR = {
+  brilliant: 'happy', great: 'happy', best: 'happy',
+  excellent: 'idle', good: 'idle', book: 'idle',
+  inaccuracy: 'worry', mistake: 'worry', miss: 'shock', blunder: 'shock'
+}
+function mascot(svg) {
+  const face = $('.face', svg)
+  const host = svg.parentElement.closest('[data-face]') // CSS hangs extras (a "??", a "z") off this
+  let now = face.getAttribute('href').slice(6)
+  return {
+    get face() { return now },
+    set(name) {
+      if (name === now) return false
+      now = name
+      face.setAttribute('href', `#face-${name}`)
+      if (host) host.dataset.face = name
+      return true
+    },
+    hop(px = 10) {
+      if (reduceMotion) return
+      svg.animate(
+        [{ transform: 'none' }, { transform: `translateY(${-px}px)`, offset: 0.4 }, { transform: 'none' }],
+        { duration: 420, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' }
+      )
+    }
+  }
+}
+
+// fades new content in, from a few px below; compositor-only (opacity and transform)
+const settle = (el, dy = 4, ms = 260) =>
+  !reduceMotion &&
+  el.animate([{ opacity: 0.25, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' })
 
 /* ---- review widget: the hero mock and the "try it" card ---- */
 function mountReview(root, { keys = false } = {}) {
@@ -152,11 +274,13 @@ function mountReview(root, { keys = false } = {}) {
   }
 
   const set = (sel, fn) => $$(sel, root).forEach(fn)
+  const rookEl = $('.ri-rook .mascot', root)
+  const rook = rookEl && mascot(rookEl)
 
-  function draw() {
+  function draw(animate = false) {
     const m = moves[ply]
-    paint(m.fen, m.uci, m.grade)
-    set('.evalbar-fill', (el) => (el.style.height = `${winWhite(m.eval)}%`))
+    paint(m.fen, m.uci, m.grade, { animate: animate && !reduceMotion })
+    set('.evalbar-fill', (el) => (el.style.transform = `scaleY(${winWhite(m.eval) / 100})`))
     set('.evalbar-num', (el) => (el.textContent = fmt(m.eval)))
     set('.ri-side', (el) => {
       el.textContent = m.color === 'w' ? 'White' : 'Black'
@@ -167,6 +291,8 @@ function mountReview(root, { keys = false } = {}) {
     set('.ri-eval', (el) => (el.textContent = `${fmt(before)} → ${fmt(m.eval)}`))
     set('.ri-grade', (el) => (el.innerHTML = `${badge(m.grade)}<span style="color:${COLOR[m.grade]}">${LABEL[m.grade].l}</span>`))
     set('.mb-g', (el) => (el.innerHTML = badge(m.grade)))
+    // the rook next to the grade: happy at a best move, worried at a mistake, shocked at a blunder
+    if (rook?.set(FACE_FOR[m.grade]) && animate) rook.hop(6)
     set('.ri-better', (el) => (el.innerHTML = SHOW_BETTER.has(m.grade) && m.best && m.best !== m.san ? `Better: <b>${m.best}</b>` : ''))
     set('.ri-text', (el) => (el.textContent = m.text))
     set('.scrub-num', (el) => (el.textContent = `${ply + 1} / ${moves.length}`))
@@ -184,8 +310,10 @@ function mountReview(root, { keys = false } = {}) {
     // with a side picked, step to that side's nearest move
     while (!allowed(i) && i + dir >= 0 && i + dir < moves.length) i += dir
     if (!allowed(i)) return
+    // a step of a move or two slides the pieces; a longer jump just shows the position
+    const near = Math.abs(i - ply) <= 2
     ply = i
-    draw()
+    draw(near)
   }
 
   range?.addEventListener('input', () => go(+range.value))
@@ -229,10 +357,16 @@ if (film) {
   const BLUNDER = moves.findIndex((m) => m.grade === 'blunder')
   const Q = `Why was ${moves[BLUNDER].san} a blunder?`
   const A =
-    'It let the rook check on e8. After 35.Re8+ Kh7 36.Qa8, White threatens Rh8 mate, and Black has no good defence. 34...Qd1 was the only move that kept the game level.'
+    'It let the rook check on e8. After 35.Re8+ Kh7 36.Qa8, White threatens Rh8 mate, and Black has no good defense. 34...Qd1 was the only move that kept the game level.'
   const one = (sel) => $(sel, film)
   const bar = one('.o-bar')
   const chat = one('.op-chat')
+  const evalFill = one('.f-eval-fill')
+  const evalNum = one('.f-eval-num')
+  const list = one('.f-moves')
+  const peek = one('.peek')
+  const rook = peek && mascot($('.mascot', peek))
+  const pose = (p) => peek && (peek.dataset.pose = p)
 
   // the menu bar shows your own clock
   const tick = () => {
@@ -248,14 +382,16 @@ if (film) {
     return 180
   }
   const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+  const clockEls = { w: one('.pclock[data-c="w"]'), b: one('.pclock[data-c="b"]') }
+  // only touch the DOM when the digits change, about once a second
+  const setText = (el, t) => el.textContent !== t && (el.textContent = t)
   let timer = null
   function clocks(i, ms) {
     clearInterval(timer)
     const toMove = moves[i].color === 'w' ? 'b' : 'w'
     for (const c of ['w', 'b']) {
-      const el = one(`.pclock[data-c="${c}"]`)
-      el.textContent = mmss(clockAt(c, i))
-      el.classList.toggle('run', c === toMove && i < moves.length - 1)
+      setText(clockEls[c], mmss(clockAt(c, i)))
+      clockEls[c].classList.toggle('run', c === toMove && i < moves.length - 1)
     }
     // run the clock of the side to move down to the time it really had at its next move
     const next = moves[i + 1]
@@ -263,10 +399,10 @@ if (film) {
     const from = clockAt(toMove, i)
     const to = next.clk
     const start = performance.now()
-    const el = one(`.pclock[data-c="${toMove}"]`)
+    const el = clockEls[toMove]
     timer = setInterval(() => {
       const k = Math.min(1, (performance.now() - start) / ms)
-      el.textContent = mmss(from + (to - from) * k)
+      setText(el, mmss(from + (to - from) * k))
     }, 100)
   }
 
@@ -279,7 +415,10 @@ if (film) {
       })
       .join(' ')
 
-  function panel(i) {
+  let shown = -1
+  function panel(i, animate = true) {
+    if (i === shown) return
+    shown = i
     const m = moves[i]
     const before = i ? moves[i - 1].eval : GAME.start
     const you = m.color === 'w'
@@ -295,37 +434,76 @@ if (film) {
     one('.op-better').innerHTML = SHOW_BETTER.has(m.grade) && m.best && m.best !== m.san ? `Better: <b>${m.best}</b>` : ''
     one('.op-line').textContent = BAD.has(m.grade) && m.line.length ? numbered(i + 1, m.line.slice(0, 6)) : ''
     one('.op-text').textContent = m.text
+    if (animate) {
+      settle(one('.op-move'))
+      settle(one('.ob-move'), 3, 220)
+    }
   }
 
-  function show(i, ms = 0) {
-    const m = moves[i]
-    paint(m.fen, m.uci, m.grade)
-    one('.f-eval-fill').style.height = `${winWhite(m.eval)}%`
-    one('.f-eval-num').textContent = fmt(m.eval).replace('+', '')
-    panel(i)
-    clocks(i, ms)
-    // the site's move list: the last few move pairs
-    const rows = []
-    for (let k = 0; k <= i; k += 2) {
-      const cls = (j) => (j === i ? ' class="now"' : '')
-      rows.push(`<li><span>${k / 2 + 1}.</span><span${cls(k)}>${moves[k].san}</span><span${cls(k + 1)}>${k + 1 <= i ? moves[k + 1].san : ''}</span></li>`)
+  // the site's move list: the last few move pairs, built once, then one cell at a time
+  const MAX_ROWS = 20
+  let listed = -1 // the last ply in the list
+  function moveList(i, animate) {
+    if (!animate || i !== listed + 1 || !list.lastElementChild) {
+      const rowsWanted = Math.floor(i / 2) + 1
+      const rows = []
+      for (let r = Math.max(0, rowsWanted - MAX_ROWS); r < rowsWanted; r++) {
+        const k = r * 2
+        rows.push(`<li${r % 2 ? '' : ' class="alt"'}><span>${r + 1}.</span><span>${moves[k].san}</span><span>${k + 1 <= i ? moves[k + 1].san : ''}</span></li>`)
+      }
+      list.innerHTML = rows.join('')
+    } else if (i % 2 === 0) {
+      // White's move starts a new row: add it, drop the oldest, and slide the rows up by one
+      const k = i
+      list.insertAdjacentHTML('beforeend', `<li${(k / 2) % 2 ? '' : ' class="alt"'}><span>${k / 2 + 1}.</span><span>${moves[k].san}</span><span></span></li>`)
+      while (list.children.length > MAX_ROWS) list.firstElementChild.remove()
+      for (const li of list.children) li.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' })
+    } else {
+      list.lastElementChild.children[2].textContent = moves[i].san
     }
-    one('.f-moves').innerHTML = rows.slice(-20).join('')
+    listed = i
+    for (const el of list.querySelectorAll('.now')) el.classList.remove('now')
+    list.lastElementChild.children[i % 2 ? 2 : 1].classList.add('now')
+  }
+
+  function show(i, ms = 0, animate = !reduceMotion) {
+    const m = moves[i]
+    paint(m.fen, m.uci, m.grade, { animate })
+    evalFill.style.transform = `scaleY(${winWhite(m.eval) / 100})`
+    evalNum.textContent = fmt(m.eval).replace('+', '')
+    panel(i, animate)
+    clocks(i, ms)
+    moveList(i, animate)
+    if (!rook || !animate) return
+    // the rook above the screen reacts to the big moments
+    if (m.grade === 'blunder') {
+      rook.set('shock')
+      pose('up')
+    } else if (m.grade === 'great' || m.grade === 'brilliant') {
+      rook.set('happy')
+      pose('peek')
+      rook.hop()
+    } else {
+      rook.set('idle')
+      pose('peek')
+    }
   }
 
   function reset() {
     one('.f-end').classList.remove('on')
     chat.className = 'op-chat'
-    one('.op-move').classList.remove('fade')
     one('.ob-q').textContent = ''
     one('.op-you').textContent = ''
     one('.op-a').textContent = ''
+    rook?.set('idle')
+    pose('peek')
   }
 
   async function ask() {
     bar.classList.add('typing')
+    const q = one('.ob-q')
     for (const ch of Q) {
-      one('.ob-q').textContent += ch
+      q.textContent += ch
       await wait(42)
     }
     await wait(450)
@@ -333,31 +511,33 @@ if (film) {
     await wait(220)
     one('.ob-enter').classList.remove('hit')
     bar.classList.remove('typing')
-    one('.ob-q').textContent = ''
+    q.textContent = ''
     panel(BLUNDER)
     one('.op-you').textContent = Q
     chat.className = 'op-chat on thinking'
+    settle(chat, 6, 320)
     await wait(1400)
     chat.className = 'op-chat on'
+    const a = one('.op-a')
     const words = A.split(' ')
     for (let k = 0; k < words.length; k++) {
-      one('.op-a').textContent = words.slice(0, k + 1).join(' ')
+      a.textContent = words.slice(0, k + 1).join(' ')
       await wait(55)
     }
   }
 
   if (reduceMotion) {
-    show(moves.length - 1)
+    show(moves.length - 1, 0, false)
     one('.f-end').classList.add('on')
-    panel(BLUNDER)
+    panel(BLUNDER, false)
     one('.op-you').textContent = Q
     one('.op-a').textContent = A
     chat.className = 'op-chat on'
   } else {
-    show(FROM - 1)
+    show(FROM - 1, 0, false)
     whileVisible(film, async () => {
       reset()
-      show(FROM - 1)
+      show(FROM - 1, 0, false)
       await wait(900)
       for (let i = FROM; i < moves.length; i++) {
         const hold = i === BLUNDER ? 3400 : 1500
@@ -366,9 +546,16 @@ if (film) {
       }
       clearInterval(timer)
       one('.f-end').classList.add('on')
+      rook?.set('happy')
+      rook?.hop(12)
       await wait(1500)
+      rook?.set('idle')
       await ask()
-      await wait(6500)
+      await wait(2600)
+      // the loop starts over in a few seconds; the rook dozes off until then
+      rook?.set('sleep')
+      pose('low')
+      await wait(3900)
     })
   }
 }
@@ -405,21 +592,28 @@ if (ticket) {
   const show = (i) => {
     const m = moves[i]
     const before = i ? moves[i - 1].eval : GAME.start
-    ticket.classList.remove('pop')
-    void ticket.offsetWidth
-    ticket.classList.add('pop')
+    if (!reduceMotion) {
+      ticket.animate(
+        [
+          { opacity: 0.3, transform: 'translateY(6px) scale(0.97)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 450, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
+      )
+    }
     $('.t-g', ticket).innerHTML = badge(m.grade)
     $('.t-san', ticket).textContent = moveName(i)
     $('.t-label', ticket).textContent = LABEL[m.grade].l
     $('.t-label', ticket).style.color = COLOR[m.grade]
     $('.t-eval', ticket).textContent = `${fmt(before)} → ${fmt(m.eval)}`
     $('.t-text', ticket).textContent = m.text + (SHOW_BETTER.has(m.grade) && m.best !== m.san ? ` Better was ${m.best}.` : '')
+    // the bar grows from the eval before the move to the eval after it
     const bar = $('.t-bar i', ticket)
-    bar.style.transition = 'none'
-    bar.style.width = `${winWhite(before)}%`
-    void bar.offsetWidth
-    bar.style.transition = ''
-    requestAnimationFrame(() => (bar.style.width = `${winWhite(m.eval)}%`))
+    const to = `scaleX(${winWhite(m.eval) / 100})`
+    bar.style.transform = to
+    if (!reduceMotion) {
+      bar.animate([{ transform: `scaleX(${winWhite(before) / 100})` }, { transform: to }], { duration: 900, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' })
+    }
   }
   show(picks[0])
   if (!reduceMotion) {
@@ -554,7 +748,7 @@ if (modes) {
   }
 }
 
-// fits: the board changes colours as the site tab changes
+// fits: the board changes colors as the site tab changes
 const sites = $('.art-sites')
 if (sites && !reduceMotion) {
   let k = 0
@@ -592,6 +786,30 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
   for (const el of $$('.reveal')) {
     el.classList.add('pre', 'shown')
     io.observe(el)
+  }
+}
+
+// the footer rook: pops up when you reach it, winks, then says its line
+const endRook = $('.end-rook')
+if (endRook) {
+  const rook = mascot($('.mascot', endRook))
+  $('.cta-solo')?.addEventListener('pointerenter', () => rook.set('happy'))
+  $('.cta-solo')?.addEventListener('pointerleave', () => rook.set('idle'))
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    endRook.classList.add('pre')
+    const io = new IntersectionObserver(
+      async ([e]) => {
+        if (!e.isIntersecting) return
+        io.disconnect()
+        endRook.classList.remove('pre')
+        await wait(650)
+        rook.set('wink')
+        await wait(900)
+        if (rook.face === 'wink') rook.set('idle')
+      },
+      { threshold: 0.6 }
+    )
+    io.observe(endRook)
   }
 }
 

@@ -109,8 +109,8 @@ export interface GameSummary {
   id: number
   startedAt: number
   endedAt: number | null
-  /** screen: watched live. pgn-import: pasted or opened PGN. chesscom: imported from the linked chess.com account. */
-  source: 'screen' | 'pgn-import' | 'chesscom'
+  /** screen: watched live. pgn-import: pasted or opened PGN. chesscom, lichess: imported from the linked account on that site. */
+  source: 'screen' | 'pgn-import' | 'chesscom' | 'lichess'
   playerColor: Color
   result: GameResult
   white: string | null
@@ -165,7 +165,7 @@ export interface BoardLocation {
   rect: Rect
   /** Display the board is on. */
   displayId: number
-  /** Which colour is at the bottom of the board. */
+  /** Which color is at the bottom of the board. */
   bottom: Color
 }
 
@@ -201,6 +201,8 @@ export interface Settings {
   askEffort: 'low' | 'medium'
   /** Linked chess.com account, or empty. */
   chesscomUsername: string
+  /** Linked Lichess account, or empty. */
+  lichessUsername: string
   shortcuts: Record<ShortcutAction, string>
   /** Hide Rooky from the Dock and the app switcher; it stays in the menu bar. macOS only. */
   incognito: boolean

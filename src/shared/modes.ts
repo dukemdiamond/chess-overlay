@@ -1,4 +1,4 @@
-/** Whose moves the badges, the bar and the panel show: both sides, the player's, or one colour. */
+/** Whose moves the badges, the bar and the panel show: both sides, the player's, or one color. */
 export type SideFilter = 'both' | 'mine' | 'white' | 'black'
 
 export const SIDE_FILTERS: { id: SideFilter; label: string }[] = [

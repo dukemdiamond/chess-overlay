@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { parsePgn } from './pgn'
 import type { Color, GameResult } from './types'
+import type { AccountGame, AccountHistory, AccountOutcome, AccountOverview, AccountRating } from './account'
 
 /** Parsing for the chess.com published-data API (https://www.chess.com/news/view/published-data-api). */
 
@@ -8,57 +9,11 @@ export type TimeClass = 'bullet' | 'blitz' | 'rapid' | 'daily'
 export const TIME_CLASSES: TimeClass[] = ['rapid', 'blitz', 'bullet', 'daily']
 export const TIME_CLASS_LABEL: Record<TimeClass, string> = { rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily' }
 
-export interface ChessComRating {
-  timeClass: TimeClass
-  rating: number
-  best: number | null
-  record: { win: number; loss: number; draw: number }
-}
-
-export interface ChessComOverview {
-  username: string
-  name: string | null
-  avatar: string | null
-  url: string
-  joined: number | null
-  /** Only the time classes the player has a rating in, in TIME_CLASSES order. */
-  ratings: ChessComRating[]
-}
-
-export type ChessComOutcome = 'win' | 'loss' | 'draw'
-
-export interface ChessComGame {
-  /** chess.com's game id (uuid, or the URL when there is none). */
-  id: string
-  url: string
-  endTime: number
-  timeClass: TimeClass
-  rated: boolean
-  color: Color
-  outcome: ChessComOutcome
-  /** How it ended, in words: "checkmate", "resignation", "time" and so on. */
-  how: string
-  /** The player's rating after the game. */
-  rating: number
-  opponent: { username: string; rating: number }
-  /** Both players as chess.com spells them, with their ratings after the game. */
-  white: { username: string; rating: number }
-  black: { username: string; rating: number }
-  pgn: string
-  /** Local game id once imported into the library. */
-  gameId: number | null
-}
-
-export interface ChessComHistory {
-  /** Newest first. */
-  games: ChessComGame[]
-  /** Rating after each rated game, oldest first. */
-  series: Record<TimeClass, { t: number; rating: number }[]>
-  /** Start of the period covered, ms. */
-  since: number | null
-  /** The account has games in months before `since`. */
-  hasOlder: boolean
-}
+export type ChessComRating = AccountRating<TimeClass>
+export type ChessComOverview = AccountOverview<TimeClass>
+export type ChessComOutcome = AccountOutcome
+export type ChessComGame = AccountGame<TimeClass>
+export type ChessComHistory = AccountHistory<TimeClass>
 
 type Json = any
 
@@ -148,7 +103,7 @@ export function validUsername(name: string): boolean {
 }
 
 /** The game's result in PGN form, from the player's side and outcome. */
-export function resultOf(g: Pick<ChessComGame, 'color' | 'outcome'>): GameResult {
+export function resultOf(g: Pick<AccountGame, 'color' | 'outcome'>): GameResult {
   if (g.outcome === 'draw') return '1/2-1/2'
   const whiteWon = (g.outcome === 'win') === (g.color === 'w')
   return whiteWon ? '1-0' : '0-1'
@@ -166,7 +121,7 @@ export interface RecordedGame {
 export const MATCH_TAIL = 2
 /** Below this many matching moves, the whole game has to match exactly. */
 const MATCH_SHORT = 10
-/** A chess.com game must end within this window around the recorded one. */
+/** A site's game must end within this window around the recorded one. */
 export const MATCH_BEFORE_MS = 2 * 60_000
 export const MATCH_AFTER_MS = 30 * 60_000
 
@@ -190,7 +145,7 @@ export function compareMoves(recorded: string[], candidate: string[]): number {
   return common
 }
 
-/** UCI moves of a chess.com game from the position `fromFen` on, or null if that position never came up. */
+/** UCI moves of a site's game from the position `fromFen` on, or null if that position never came up. */
 function candidateMoves(pgn: string, fromFen: string): string[] | null {
   let parsed
   try {
@@ -212,15 +167,16 @@ function candidateMoves(pgn: string, fromFen: string): string[] | null {
 }
 
 /**
- * The chess.com game that a recorded game was, from a list of candidates
- * (usually one monthly archive). Moves must agree as `compareMoves` says and the
- * game must have ended near when the recording did. When several fit, the one
- * with the most moves in common wins, then the one that ended closest in time.
+ * The site game (chess.com or Lichess) that a recorded game was, from a list
+ * of candidates (a chess.com monthly archive, or Lichess games from around
+ * then). Moves must agree as `compareMoves` says and the game must have ended
+ * near when the recording did. When several fit, the one with the most moves
+ * in common wins, then the one that ended closest in time.
  */
-export function matchRecordedGame(rec: RecordedGame, candidates: ChessComGame[]): ChessComGame | null {
+export function matchRecordedGame<G extends Pick<AccountGame, 'endTime' | 'pgn'>>(rec: RecordedGame, candidates: G[]): G | null {
   if (!rec.ucis.length) return null
   const end = rec.endedAt ?? rec.startedAt
-  let best: { game: ChessComGame; common: number; gap: number } | null = null
+  let best: { game: G; common: number; gap: number } | null = null
   for (const g of candidates) {
     if (g.endTime && (g.endTime < rec.startedAt - MATCH_BEFORE_MS || g.endTime > end + MATCH_AFTER_MS)) continue
     const moves = candidateMoves(g.pgn, rec.initialFen)

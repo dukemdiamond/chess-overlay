@@ -1,7 +1,7 @@
 import { formatScore, whiteWin } from '@shared/winprob'
 import type { Color, Score } from '@shared/types'
 
-/** Vertical eval bar. `bottom` is the colour shown at the bottom (the player's side). */
+/** Vertical eval bar. `bottom` is the color shown at the bottom (the player's side). */
 export function EvalBar({ score, bottom, mate }: { score: Score | null; bottom: Color; mate?: boolean }) {
   const white = score ? whiteWin(score) : 50
   const bottomShare = bottom === 'w' ? white : 100 - white

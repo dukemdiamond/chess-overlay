@@ -93,9 +93,9 @@ function medianRgb(cs: RGB[]): RGB {
 }
 
 /**
- * Background colour of a square from its corner patches. Coordinate labels can
- * cover up to two corners (in the opposite square colour), so patches are grouped
- * and the group least like the opposite colour wins ties.
+ * Background color of a square from its corner patches. Coordinate labels can
+ * cover up to two corners (in the opposite square color), so patches are grouped
+ * and the group least like the opposite color wins ties.
  */
 function background(patches: RGB[], opposite: RGB, own: RGB): RGB {
   if (!patches.length) return own
@@ -139,21 +139,21 @@ function readSquare(board: Img, row: number, col: number, bg: RGB, hidden?: Uint
   return { mask, valid, validShare: seen / mask.length, rgb, fgShare: seen ? fg / seen : 0, fgLuma: fg ? luma / fg : 0 }
 }
 
-/** The two square colours (screen top-left first), from the corner patches. */
+/** The two square colors (screen top-left first), from the corner patches. */
 function parityColors(patches: RGB[][]): RGB[] {
   return [0, 1].map((par) =>
     medianRgb(patches.filter((ps, i) => ps.length && ((i >> 3) + (i & 7)) % 2 === par).map((ps) => medianRgb(ps)))
   )
 }
 
-/** The two square colours of a normalised board image, for checking it's still the same board. */
+/** The two square colors of a normalised board image, for checking it's still the same board. */
 export function boardColors(board: Img, hidden?: Uint8Array): RGB[] {
   const patches: RGB[][] = []
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) patches.push(cornerPatches(board, c * SQ, r * SQ, hidden))
   return parityColors(patches)
 }
 
-/** True if two boards' square colours match. */
+/** True if two boards' square colors match. */
 export function sameColors(a: RGB[], b: RGB[]): boolean {
   return dist3(a[0], b[0]) < 45 && dist3(a[1], b[1]) < 45 && dist3(a[0], a[1]) > 40
 }
@@ -165,7 +165,7 @@ export function sameColors(a: RGB[], b: RGB[]): boolean {
 export function boardFeatures(board: Img, hidden?: Uint8Array): SquareFeature[] {
   const patches: RGB[][] = []
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) patches.push(cornerPatches(board, c * SQ, r * SQ, hidden))
-  // The two board colours, from squares of each parity (screen top-left is always light).
+  // The two board colors, from squares of each parity (screen top-left is always light).
   const parity = parityColors(patches)
   const out: SquareFeature[] = []
   for (let i = 0; i < 64; i++) {
@@ -198,7 +198,7 @@ export function looksLikeStart(features: SquareFeature[]): boolean {
   return true
 }
 
-/** Which colour sits at the bottom, judged by piece brightness in a starting position. */
+/** Which color sits at the bottom, judged by piece brightness in a starting position. */
 export function bottomColor(features: SquareFeature[]): 'w' | 'b' {
   const avg = (rows: number[]) => {
     let s = 0
@@ -216,7 +216,7 @@ export function bottomColor(features: SquareFeature[]): 'w' | 'b' {
   return avg([6, 7]) >= avg([0, 1]) ? 'w' : 'b'
 }
 
-/** Start-position piece letter for a screen square, given the bottom colour. */
+/** Start-position piece letter for a screen square, given the bottom color. */
 function startPiece(row: number, col: number, bottom: 'w' | 'b'): string {
   const back = 'rnbqkbnr'
   const rank = bottom === 'w' ? 7 - row : row // 0 = rank 1
@@ -274,8 +274,8 @@ export function learnTemplates(features: SquareFeature[], bottom: 'w' | 'b'): Te
     seenShare.set(piece, seen.reduce((a, b) => a + b, 0) / seen.length / Math.max(1, samples.length))
   }
   // A piece our own window hid during the whole start position has nothing to
-  // learn from. Borrow the shape of the same piece in the other colour, and
-  // recolour it the way the two colours' pawns differ (fill to fill, outline to
+  // learn from. Borrow the shape of the same piece in the other color, and
+  // recolor it the way the two colors' pawns differ (fill to fill, outline to
   // outline).
   for (const t of pieces) {
     if ((seenShare.get(t.piece) ?? 0) >= 0.5) continue
@@ -290,7 +290,7 @@ export function learnTemplates(features: SquareFeature[], bottom: 'w' | 'b'): Te
     if (!pairs.length) continue
     t.prob.set(twin.prob)
     for (let k = 0; k < t.prob.length; k++) {
-      // the twin pawn pixel closest in colour stands in for this one
+      // the twin pawn pixel closest in color stands in for this one
       let bestK = pairs[0][0]
       let bestD = Infinity
       for (const [pk] of pairs) {
@@ -396,7 +396,7 @@ export function deserializeTemplates(raw: unknown): Templates | null {
 }
 
 /**
- * Guesses the bottom colour from a read board when the start position wasn't seen:
+ * Guesses the bottom color from a read board when the start position wasn't seen:
  * kings first, then which half holds more of each side's pawns.
  */
 export function guessBottom(screen: string): 'w' | 'b' {

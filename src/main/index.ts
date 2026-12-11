@@ -4,6 +4,8 @@ import { SettingsStore } from './settings-store'
 import { LiveLog } from './livelog'
 import { CappedEngine } from './engine/capped'
 import { ChessComClient, PlayerLookup } from './chesscom'
+import { LichessClient, lichessLookup } from './lichess'
+import type { LichessGame } from '../shared/lichess'
 import { activeMode, eloCapOf, setViewOption } from '../shared/modes'
 import type { ChessComGame } from '../shared/chesscom'
 import { Chess } from 'chess.js'
@@ -55,9 +57,24 @@ app.whenReady().then(() => {
   let incognito: boolean | null = null
   const applyDock = (on: boolean): void => {
     if (on === incognito || !app.dock) return
+    const first = incognito === null
     incognito = on
-    if (on) app.dock.hide()
-    else void app.dock.show()
+    const a = windows.analyzer
+    const wasUp = !first && Boolean(a && !a.isDestroyed() && a.isVisible() && !a.isMinimized())
+    // Dropping the Dock icon deactivates the app, and macOS puts the Analyzer behind every
+    // other window. With no Dock icon to click, that looked like Rooky had quit. Bring it back.
+    const restore = (): void => {
+      const w = windows.analyzer
+      if (!wasUp || !w || w.isDestroyed()) return
+      w.show()
+      app.focus({ steal: true })
+      w.focus()
+      windows.place()
+    }
+    if (on) {
+      app.dock.hide()
+      setTimeout(restore, 200)
+    } else void app.dock.show().then(() => setTimeout(restore, 50))
   }
   applyDock(settings.get().incognito)
 
@@ -227,11 +244,18 @@ app.whenReady().then(() => {
     }
   }
 
+  // Screen capture runs only during a session. The Analyzer is not a session: capture
+  // stops while it's up and starts again when it closes, unless the user paused watching.
+  let wantWatching = false
+
   const startWatching = async (): Promise<void> => {
+    wantWatching = true
+    if (windows.analyzerUp) return
     if (!(await engine.ensureStarted())) {
       live.setWatch('engine-missing')
       return
     }
+    if (windows.analyzerUp) return
     const fakeFrames = fakeScreenFrames()
     if (!fakeFrames && process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') === 'denied') {
       live.setWatch('needs-permission')
@@ -250,16 +274,33 @@ app.whenReady().then(() => {
     sendMask()
   }
 
-  const stopWatching = (): void => {
+  /** Stops the capture stream, so macOS no longer shows Rooky as recording the screen. */
+  const haltCapture = (): void => {
     windows.sendTo('capture', 'capture:command', { type: 'stop' })
     live.pause()
     keepAwake(false)
     windows.hidePanel()
   }
 
+  const stopWatching = (): void => {
+    wantWatching = false
+    haltCapture()
+  }
+
   const toggleWatching = (): void => {
     if (live.watching) stopWatching()
-    else void startWatching()
+    else if (windows.analyzerUp) {
+      // starting from the tray or a shortcut while the Analyzer is up starts a session
+      wantWatching = true
+      windows.closeAnalyzer()
+    } else void startWatching()
+    tray.refresh()
+  }
+
+  windows.onAnalyzer = (up) => {
+    if (up) {
+      if (live.watching) haltCapture()
+    } else if (wantWatching && !live.watching) void startWatching()
     tray.refresh()
   }
 
@@ -385,10 +426,33 @@ app.whenReady().then(() => {
     })
   )
   const players = new PlayerLookup(chesscom, repo, () => settings.get().chesscomUsername, notifyGames)
+
+  const lichess = new LichessClient()
+  players.addSource(lichessLookup(lichess, () => settings.get().lichessUsername))
+  // games from the last Lichess history call, so imports don't fetch them again
+  let lichessGames = new Map<string, LichessGame>()
+  handle('lichess:overview', (username) => lichess.overview(username))
+  handle('lichess:history', async (username, months) => {
+    const h = await lichess.history(username, months)
+    // live games recorded from these, so they show as saved instead of being imported again
+    players.linkRecorded(h.games)
+    const local = repo.gamesByExternalId(h.games.map((g) => g.id))
+    for (const g of h.games) g.gameId = local.get(g.id) ?? null
+    lichessGames = new Map(h.games.map((g) => [g.id, g]))
+    return h
+  })
+  handle('lichess:import', (username, ids) =>
+    ids.flatMap((id) => {
+      const g = lichessGames.get(id)
+      if (!g) return []
+      return games.importPgn(g.pgn, { source: 'lichess', player: username, externalId: g.id, startedAt: g.startTime ?? g.endTime })
+    })
+  )
+
   handle('games:findPlayers', (id) => players.ifNeeded(id))
   handle('window:openUrl', (url) => {
-    // only chess.com pages, opened in the browser
-    if (/^https:\/\/(www\.)?chess\.com\//.test(url)) void shell.openExternal(url)
+    // only chess.com and Lichess pages, opened in the browser
+    if (/^https:\/\/((www\.)?chess\.com|lichess\.org)\//.test(url)) void shell.openExternal(url)
   })
 
   handle('live:get', () => live.state())
@@ -465,7 +529,11 @@ app.whenReady().then(() => {
   })
   handle('window:setPanelExpanded', (expanded) => windows.setPanelExpanded(expanded))
   handle('window:resetPanel', () => windows.resetPanel())
-  handle('window:closeAnalyzer', () => windows.closeAnalyzer())
+  // "Start a session": close the Analyzer and watch the screen again
+  handle('window:closeAnalyzer', () => {
+    wantWatching = true
+    windows.closeAnalyzer()
+  })
   handle('window:resizePanel', (r) => windows.resizePanel(r?.width, r?.edge === 'left' ? 'left' : 'right', Boolean(r?.done)))
   handle('window:setBarHeight', (h, w) => windows.setBarHeight(h, w))
   handle('ask:question', (q) => askWhy(q))

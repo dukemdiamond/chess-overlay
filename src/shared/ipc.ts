@@ -1,4 +1,5 @@
 import type { ChessComHistory, ChessComOverview } from './chesscom'
+import type { LichessHistory, LichessOverview } from './lichess'
 import type { TacticResult } from './tactic'
 import type {
   ReviewProgress,
@@ -33,7 +34,7 @@ export interface CaptureReport {
   placement: string | null
   /** Lowest per-square confidence in the placement, 0-1. */
   confidence: number
-  /** Colour at the bottom of the board, once known. */
+  /** Color at the bottom of the board, once known. */
   bottom: 'w' | 'b' | null
   /** True when the app has piece templates for this board. */
   hasTemplates: boolean
@@ -63,6 +64,11 @@ export interface InvokeMap {
   'chesscom:history': { args: [string, number]; result: ChessComHistory }
   /** Imports chess.com games by id (from the last history call); returns local game ids in the same order. */
   'chesscom:import': { args: [string, string[]]; result: number[] }
+  'lichess:overview': { args: [string]; result: LichessOverview }
+  /** Games from the last N months, newest first, with the ids of those already imported. */
+  'lichess:history': { args: [string, number]; result: LichessHistory }
+  /** Imports Lichess games by id (from the last history call); returns local game ids in the same order. */
+  'lichess:import': { args: [string, string[]]; result: number[] }
   'window:openUrl': { args: [string]; result: void }
   'live:get': { args: []; result: LiveState }
   'live:toggle': { args: []; result: void }
@@ -169,6 +175,9 @@ export const INVOKE_CHANNELS: InvokeChannel[] = [
   'chesscom:overview',
   'chesscom:history',
   'chesscom:import',
+  'lichess:overview',
+  'lichess:history',
+  'lichess:import',
   'window:openUrl',
   'live:get',
   'live:toggle',
