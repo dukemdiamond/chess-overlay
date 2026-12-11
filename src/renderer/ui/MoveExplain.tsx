@@ -25,7 +25,8 @@ export function MoveExplain({
   idPrefix,
   player,
   show = {},
-  eloCap = null
+  eloCap = null,
+  lineBoard
 }: {
   move: GradedMove
   orientation: Color
@@ -34,6 +35,8 @@ export function MoveExplain({
   show?: ExplainParts
   /** The mode's Elo cap: suggest the capped engine's move, never the best one. */
   eloCap?: number | null
+  /** Adds a switch that turns the animated board for the line on and off. The moves stay listed. */
+  lineBoard?: { on: boolean; set: (on: boolean) => void }
 }) {
   const { better = true, line: showLine = true, text = true } = show
   const bad = isBad(move.grade)
@@ -64,16 +67,32 @@ export function MoveExplain({
       {/* the board comes before the lines that come and go, so it stays put from move to move */}
       {showLine && line.uci.length ? (
         <div className="mx-line-box">
-          <MiniLine
-            id={`${idPrefix}-mini`}
-            fen={line.fen}
-            uci={line.uci}
-            orientation={orientation}
-            firstColor={bad ? GRADE_COLOR[move.grade] : GRADE_COLOR.best}
-          />
+          {lineBoard?.on !== false ? (
+            <MiniLine
+              id={`${idPrefix}-mini`}
+              fen={line.fen}
+              uci={line.uci}
+              orientation={orientation}
+              firstColor={bad ? GRADE_COLOR[move.grade] : GRADE_COLOR.best}
+            />
+          ) : null}
           <div className="mx-line-row">
             <span className="mx-line">{formatLine(line.fen, line.san.slice(0, 8))}</span>
             <CopyButton text={formatLine(line.fen, line.san.slice(0, 8))} label="Copy these moves" />
+            {lineBoard ? (
+              <label className="mx-board-toggle">
+                <span>Board</span>
+                <button
+                  role="switch"
+                  aria-checked={lineBoard.on}
+                  data-tip={lineBoard.on ? 'Hide the board that plays the line' : 'Play the line on a board'}
+                  className={`st-switch small ${lineBoard.on ? 'on' : ''}`}
+                  onClick={() => lineBoard.set(!lineBoard.on)}
+                >
+                  <span />
+                </button>
+              </label>
+            ) : null}
           </div>
         </div>
       ) : null}

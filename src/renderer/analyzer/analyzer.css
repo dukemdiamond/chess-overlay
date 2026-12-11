@@ -2019,3 +2019,13 @@ select {
   flex: none;
   padding: 6px 32px 20px;
 }
+
+/* turns the board that plays out the line on and off */
+.mx-board-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+}
