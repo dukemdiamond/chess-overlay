@@ -3043,108 +3043,37 @@ h1 {
   }
 }
 
-/* ---- the end: the word Rooky in gold lines rises letter by letter (js/endgame.js) ----
-   The footer is held above the scene and slides up off it as you scroll. */
-.sheet {
-  z-index: 2;
-}
-
+/* ---- the end of the footer: the word Rooky in gold lines (js/endgame.js) ---- */
 .end {
   position: relative;
-  z-index: 1;
-}
-
-/* fills the gap that opens above the footer while it is held back */
-.end::before {
-  content: '';
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
-  height: 100vh;
-  background: var(--bg-deep);
-}
-
-.gg {
-  --gg-h: clamp(400px, 72vh, 660px);
-  --gg-bg: color-mix(in srgb, var(--bg-deep), #000 38%);
-  position: relative;
-  z-index: 0;
-  height: var(--gg-h);
   overflow: hidden;
-  background: var(--gg-bg);
-  color: #ece8df;
-}
-
-.gg[data-pinned] {
-  position: sticky;
-  bottom: 0;
-  top: calc(100vh - var(--gg-h));
-}
-
-.gg-space {
-  height: 60vh;
-}
-
-.gg.still + .gg-space {
-  display: none;
-}
-
-.gg-sun {
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  bottom: -55%;
-  width: max(1100px, 115vw);
-  aspect-ratio: 1.6;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(246, 196, 112, 0.55), rgba(240, 163, 94, 0.22) 45%, rgba(224, 103, 90, 0.08) 70%, transparent);
-  transform-origin: 50% 100%;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.gg.still .gg-sun {
-  opacity: 1;
-  transform: translateX(-50%);
-}
-
-.gg-top {
-  position: relative;
-  z-index: 2;
-  width: min(var(--wrap), calc(100% - 48px));
-  margin: 0 auto;
-  padding-top: 30px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.gg-top p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: rgba(236, 232, 223, 0.5);
-}
-
-.gg-top .rook {
-  --rook-face: var(--gg-bg);
-  width: 22px;
-  color: rgba(236, 232, 223, 0.7);
 }
 
 .gg-word {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  margin-top: 8px;
   display: flex;
   justify-content: center;
 }
 
+/* a warm light under the word, rising with it */
+.gg-sun {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: -70%;
+  width: min(1400px, 110vw);
+  aspect-ratio: 2.4;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(246, 196, 112, 0.32), rgba(240, 163, 94, 0.12) 50%, rgba(224, 103, 90, 0.04) 75%, transparent);
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
 .gg-letters {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: baseline;
   font-weight: 700;
@@ -3174,12 +3103,3 @@ h1 {
   height: 0;
 }
 
-@media (max-width: 700px) {
-  .gg {
-    --gg-h: clamp(260px, 72vw, 380px);
-  }
-
-  .gg-top p {
-    font-size: 12px;
-  }
-}
