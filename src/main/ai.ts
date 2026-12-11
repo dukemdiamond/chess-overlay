@@ -6,7 +6,7 @@ import type { AskWireError, AskWireRequest, ToolCall } from '../shared/askPrompt
  */
 
 /** The deployed proxy. ROOKY_AI_URL overrides it (for `wrangler dev` or a staging Worker). */
-export const DEFAULT_AI_URL = ''
+export const DEFAULT_AI_URL = 'https://rooky-ai.rooky-ai.workers.dev'
 
 export function aiUrl(): string {
   return (process.env['ROOKY_AI_URL'] ?? DEFAULT_AI_URL).replace(/\/$/, '')

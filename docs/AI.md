@@ -28,7 +28,7 @@ A modified app can only send its own text inside the move context. The prompt, m
 
 ## Next
 
-1. Deploy the Worker and set `DEFAULT_AI_URL` in `src/main/ai.ts`.
+1. Done: the Worker is deployed at `https://rooky-ai.rooky-ai.workers.dev` with gpt-oss-120b on DeepInfra. A first question cost about $0.0001. Answers use engine lines when the model calls the tool, but it still misreads positions (in one test it said a side was a pawn down after an even trade).
 2. Save 50 real questions and compare gpt-oss-120b with gpt-oss-20b and one other host on them: correct moves, no invented lines, length. Switch only if the cheaper one holds up.
 3. Read real token counts from the logs and set `PRICE_IN_PER_M`, `PRICE_OUT_PER_M` and the budget from them.
 4. Paid tier later: accounts, Stripe Checkout, a higher quota and a stronger model for paying users. The quota object per install becomes one per account.

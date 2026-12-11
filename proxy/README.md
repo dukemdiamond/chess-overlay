@@ -37,7 +37,7 @@ Prices below are dollars per million input / output tokens, from third-party lis
 | Groq | `https://api.groq.com/openai/v1` | `openai/gpt-oss-120b` | $0.15 / $0.60, possibly raised in December | Fastest answers |
 | Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1` | `@cf/openai/gpt-oss-120b` | about $0.35 / $0.75, with 10,000 free neurons a day | Same account as the Worker. Cloudflare documents gpt-oss through its Responses endpoint; test tool calls on chat completions before switching |
 
-gpt-oss is a reasoning model. `AI_REASONING = "true"` sends `reasoning_effort` (low by default, medium when the user picks Thorough). Set it to `"false"` for models that don't take that field.
+gpt-oss is a reasoning model. `AI_REASONING = "true"` sends `reasoning_effort`: medium for Fast, high for Thorough. At low, gpt-oss-120b skipped engine checks and guessed lines in testing. Set it to `"false"` for models that don't take that field.
 
 Rough cost per question on gpt-oss-120b at DeepInfra: about 1,300 input and 600 output tokens (reasoning included), so $0.0002 to $0.0004, and about 1.6 times that when the model runs an engine check. At 20 questions a day for 1,000 daily users, that is $4 to $8 a day. Measure the real numbers in the Worker logs once it runs.
 
@@ -68,7 +68,7 @@ You need a Cloudflare account (the free plan works) and an account with the mode
    ```sh
    curl https://rooky-ai.<your-subdomain>.workers.dev/health
    ```
-6. Put the URL in `DEFAULT_AI_URL` in `src/main/ai.ts` and rebuild the app. To try a Worker without rebuilding, start the app with `ROOKY_AI_URL=<url>`.
+6. Put the URL in `DEFAULT_AI_URL` in `src/main/ai.ts` and rebuild the app. (Rooky's own Worker is `https://rooky-ai.rooky-ai.workers.dev`.) To try a Worker without rebuilding, start the app with `ROOKY_AI_URL=<url>`.
 
 ## Running locally
 

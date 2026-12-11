@@ -128,6 +128,7 @@ export function upstreamBody(p: Extract<Parsed, { ok: true }>, cfg: ModelConfig)
     stream: true,
     stream_options: { include_usage: true }
   }
-  if (cfg.reasoning) out['reasoning_effort'] = p.req.effort ?? 'low'
+  // gpt-oss at low effort skips engine checks and guesses lines, so Fast runs at medium and Thorough at high
+  if (cfg.reasoning) out['reasoning_effort'] = p.req.effort === 'medium' ? 'high' : 'medium'
   return out
 }
